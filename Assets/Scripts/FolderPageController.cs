@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 /// <summary>
@@ -10,15 +11,38 @@ using UnityEngine.UI;
 /// </summary>
 public class FolderPageController : MonoBehaviour
 {
+    public event Action<int> MiddleOptionChosen;
+
     private RectTransform folderPanel;
     private readonly List<GameObject> statements = new List<GameObject>();
     private readonly List<GameObject> photos = new List<GameObject>();
+    private readonly List<MiddleOptionView> middleOptionViews = new List<MiddleOptionView>();
     private GameObject middle;
     private GameObject lid;
     private GameObject nextButton;
     private GameObject backButton;
     private GameObject middleDetailRoot;
     private int currentPage;
+
+    public int SelectedMiddleNumber { get; private set; }
+
+    public Transform FolderRoot
+    {
+        get { return folderPanel; }
+    }
+
+    public int CurrentStatementNumber
+    {
+        get
+        {
+            if (currentPage < 0 || currentPage >= statements.Count)
+            {
+                return 0;
+            }
+
+            return GetPageNumber(statements[currentPage].name);
+        }
+    }
 
     public void Initialize(RectTransform folder)
     {
@@ -138,6 +162,8 @@ public class FolderPageController : MonoBehaviour
             graphic.raycastTarget = false;
         }
 
+        SetupMiddleOptions(copy);
+
         GameObject closeObject = new GameObject(
             "MiddleDetailDelete",
             typeof(RectTransform),
@@ -206,13 +232,95 @@ public class FolderPageController : MonoBehaviour
         middleDetailRoot = canvasObject;
     }
 
-    private void CloseMiddleDetail()
+    private void SetupMiddleOptions(GameObject copy)
+    {
+        middleOptionViews.Clear();
+
+        Transform[] all = copy.GetComponentsInChildren<Transform>(true);
+        foreach (Transform candidate in all)
+        {
+            if (candidate == copy.transform)
+            {
+                continue;
+            }
+
+            string lower = candidate.name.ToLowerInvariant();
+            if (!lower.StartsWith("middle"))
+            {
+                continue;
+            }
+
+            int number = GetPageNumber(candidate.name);
+            if (number < 1 || number > 5)
+            {
+                continue;
+            }
+
+            Graphic graphic = candidate.GetComponent<Graphic>();
+            if (graphic == null)
+            {
+                graphic = candidate.GetComponentInChildren<Graphic>(true);
+            }
+
+            if (graphic == null)
+            {
+                continue;
+            }
+
+            graphic.raycastTarget = true;
+
+            MiddleOptionView view = graphic.gameObject.GetComponent<MiddleOptionView>();
+            if (view == null)
+            {
+                view = graphic.gameObject.AddComponent<MiddleOptionView>();
+            }
+
+            view.Initialize(this, number, graphic);
+            middleOptionViews.Add(view);
+        }
+    }
+
+    public void SelectMiddleFromDetail(int number)
+    {
+        SelectedMiddleNumber = number;
+
+        foreach (MiddleOptionView view in middleOptionViews)
+        {
+            view.SetSelected(view.Number == number);
+        }
+
+        MiddleOptionChosen?.Invoke(number);
+    }
+
+    public void ClearMiddleSelection()
+    {
+        SelectedMiddleNumber = 0;
+        foreach (MiddleOptionView view in middleOptionViews)
+        {
+            view.SetSelected(false);
+        }
+    }
+
+    public void HideMiddleForResult()
+    {
+        ClearMiddleSelection();
+
+        if (middle != null)
+        {
+            middle.SetActive(false);
+        }
+    }
+
+    public void CloseMiddleDetail()
     {
         if (middleDetailRoot != null)
         {
             Destroy(middleDetailRoot);
             middleDetailRoot = null;
         }
+
+        middleOptionViews.Clear();
+        SelectedMiddleNumber = 0;
     }
 
 

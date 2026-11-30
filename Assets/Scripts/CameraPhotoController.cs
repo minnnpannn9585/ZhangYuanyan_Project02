@@ -511,6 +511,7 @@ public class CameraPhotoController : MonoBehaviour
             string path = PhotoStorage.Save(photo);
             if (!string.IsNullOrEmpty(path))
             {
+                LevelRunState.RegisterPhoto(path);
                 Debug.Log("CameraPhotoController: photo saved to " + path);
             }
 

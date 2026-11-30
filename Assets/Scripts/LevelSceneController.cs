@@ -25,6 +25,7 @@ public class LevelSceneController : MonoBehaviour
     private Vector2 folderTargetPosition;
     private Vector2 folderHiddenPosition;
     private GameObject folderClickCatcher;
+    private FolderPageController folderPageController;
     private bool isFolderShown;
     private bool isFolderSliding;
 
@@ -35,9 +36,26 @@ public class LevelSceneController : MonoBehaviour
         ConfigureAlbumButton();
         ConfigureFolderPanel();
         CreateCompleteButton();
+        InitializeResultFlow();
         InitializeCamera();
         InitializePropDrag();
         StartCoroutine(AlbumSceneController.PreloadPhotoTextures());
+    }
+
+    private void InitializeResultFlow()
+    {
+        if (folderPageController == null)
+        {
+            return;
+        }
+
+        LevelResultFlow flow = GetComponent<LevelResultFlow>();
+        if (flow == null)
+        {
+            flow = gameObject.AddComponent<LevelResultFlow>();
+        }
+
+        flow.Initialize(folderPageController);
     }
 
     private void ApplySelectedLevel()
@@ -256,6 +274,7 @@ public class LevelSceneController : MonoBehaviour
         }
 
         pageController.Initialize(folderPanel);
+        folderPageController = pageController;
 
         float offscreenOffset = Mathf.Max(2000f, Screen.width + 400f);
         folderHiddenPosition = new Vector2(
@@ -418,8 +437,7 @@ public class LevelSceneController : MonoBehaviour
     }
 
     private void CreateFolderCloseArea(RectTransform folder, Rect area, string objectName)
-    {
-        if (area.width <= 1f || area.height <= 1f)
+    {        if (area.width <= 1f || area.height <= 1f)
         {
             return;
         }
