@@ -9,6 +9,14 @@ public static class LevelProgress
     public const string LevelSelectSceneName = "SampleScene";
     public const string Level1SceneName = "GameScene";
 
+    /// <summary>The level selected from the bag carousel and loaded in GameScene.</summary>
+    public static int SelectedLevel { get; private set; } = 1;
+
+    public static void SetSelectedLevel(int levelNumber)
+    {
+        SelectedLevel = Mathf.Max(1, levelNumber);
+    }
+
     private const string CompletedKeyPrefix = "Progress.Level";
     private const string CompletedKeySuffix = ".Completed";
     private const string Bag1IntroKey = "Progress.Bag1IntroPlayed";
@@ -85,13 +93,12 @@ public static class LevelProgress
 
     public static string GetLevelSceneName(int levelNumber)
     {
-        switch (levelNumber)
+        if (levelNumber >= 1 && levelNumber <= 5)
         {
-            case 1:
-                return Level1SceneName;
-            default:
-                return string.Empty;
+            return Level1SceneName;
         }
+
+        return string.Empty;
     }
 
     private static string GetCompletedKey(int levelNumber)

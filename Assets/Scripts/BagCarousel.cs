@@ -16,7 +16,7 @@ public class BagCarousel : MonoBehaviour
     private const float Bag1SideScale = 0.5f;
     private const float FullCanvasCenterScale = 1.6f;
     private const float FullCanvasSideScale = 1f;
-    private const int MaxBagCount = 5;
+    private const int MaxBagCount = 3;
     private const float CenterEnterOffset = 700f;
 
     // The whole carousel is lifted a little and the side bags are kept close
@@ -28,7 +28,11 @@ public class BagCarousel : MonoBehaviour
     // Level 1's real clear condition is not implemented yet. Until it is,
     // every bag after Bag 1 must stay on its grey "-1" visual and stay locked,
     // even if an old test run left a completion key behind.
-    private const bool NextBagUnlockEnabled = false;
+    private const bool NextBagUnlockEnabled = true;
+    private const bool UnlockAllBags = false;
+
+    private static readonly Vector2 SharedBagSize =
+        new Vector2(1231.6f, 692.7617f);
 
     // Bag 2+ sprites are full 16:9 images and the bag artwork sits slightly
     // below the image centre. Lift the RectTransform by this much (per unit
@@ -49,6 +53,7 @@ public class BagCarousel : MonoBehaviour
         public float CenterScale;
         public float SideScale;
         public float VisualOffsetY;
+        public float ColoredScaleMultiplier;
         public bool IsUnlocked;
         public bool IsColored;
     }
@@ -57,6 +62,8 @@ public class BagCarousel : MonoBehaviour
 
     private GameManager gameManager;
     private Transform sourceShadow;
+    private GameObject leftArrowHit;
+    private GameObject rightArrowHit;
     private Vector2 centerPosition;
     private Vector2 leftPosition;
     private Vector2 rightPosition;
@@ -162,10 +169,22 @@ public class BagCarousel : MonoBehaviour
         for (int i = 0; i < entries.Count; i++)
         {
             BagEntry entry = entries[i];
-            entry.CenterScale = entry.Level == 1 ? Bag1CenterScale : FullCanvasCenterScale;
-            entry.SideScale = entry.Level == 1 ? Bag1SideScale : FullCanvasSideScale;
-            entry.VisualOffsetY = entry.Level == 1 ? 0f : FullCanvasBagVisualOffsetY;
+            entry.CenterScale = FullCanvasCenterScale;
+            entry.SideScale = FullCanvasSideScale;
+            entry.VisualOffsetY = FullCanvasBagVisualOffsetY;
             CreateShadow(entry, i == 0);
+        }
+
+        HideExtraBags();
+
+        if (leftArrowHit != null)
+        {
+            leftArrowHit.transform.SetAsLastSibling();
+        }
+
+        if (rightArrowHit != null)
+        {
+            rightArrowHit.transform.SetAsLastSibling();
         }
 
         centerIndex = 0;
@@ -194,10 +213,24 @@ public class BagCarousel : MonoBehaviour
             return null;
         }
 
+        entry.ColoredScaleMultiplier = Mathf.Max(0.01f, entry.ColoredRect.localScale.x);
+
+        if (level != 1)
+        {
+            entry.ColoredRect.sizeDelta = SharedBagSize;
+            entry.ColoredRect.localRotation = Quaternion.identity;
+        }
+
         if (locked != null)
         {
             entry.LockedRect = locked.GetComponent<RectTransform>();
             entry.LockedImage = locked.GetComponent<Image>();
+
+            if (entry.LockedRect != null)
+            {
+                entry.LockedRect.sizeDelta = SharedBagSize;
+                entry.LockedRect.localRotation = Quaternion.identity;
+            }
         }
 
         // The old single-bag script is replaced by the carousel.
@@ -245,8 +278,30 @@ public class BagCarousel : MonoBehaviour
         return entry;
     }
 
-    private static void AddGlow(GameObject target, int level, bool locked)
+    private void HideExtraBags()
     {
+        string[] prefixes = { "BagButton", "BagBotton", "BackButton" };
+
+        for (int level = MaxBagCount + 1; level <= 5; level++)
+        {
+            foreach (string prefix in prefixes)
+            {
+                GameObject colored = FindAny(prefix + level);
+                if (colored != null)
+                {
+                    colored.SetActive(false);
+                }
+
+                GameObject locked = FindAny(prefix + level + "-1");
+                if (locked != null)
+                {
+                    locked.SetActive(false);
+                }
+            }
+        }
+    }
+
+    private static void AddGlow(GameObject target, int level, bool locked)    {
         if (target == null)
         {
             return;
@@ -350,12 +405,116 @@ public class BagCarousel : MonoBehaviour
         {
             button.onClick.AddListener(MoveRight);
         }
+
+        CreateArrowHitArea(arrow, image, direction);
+    }
+
+    private void CreateArrowHitArea(GameObject arrow, Image image, int direction)
+    {
+        RectTransform arrowRect = arrow.transform as RectTransform;
+        if (arrowRect == null)
+        {
+            return;
+        }
+
+        Sprite sprite = image.sprite;
+        Texture2D texture = sprite != null ? sprite.texture : null;
+        float u0 = 0f;
+        float v0 = 0f;
+        float u1 = 1f;
+        float v1 = 1f;
+
+        if (texture != null && texture.isReadable)
+        {
+            Color32[] pixels = texture.GetPixels32();
+            int minX = texture.width;
+            int maxX = -1;
+            int minY = texture.height;
+            int maxY = -1;
+
+            for (int y = 0; y < texture.height; y++)
+            {
+                for (int x = 0; x < texture.width; x++)
+                {
+                    if (pixels[y * texture.width + x].a <= 10)
+                    {
+                        continue;
+                    }
+
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+
+            if (maxX >= minX && maxY >= minY)
+            {
+                u0 = Mathf.Clamp01((minX - sprite.rect.x) / sprite.rect.width);
+                v0 = Mathf.Clamp01((minY - sprite.rect.y) / sprite.rect.height);
+                u1 = Mathf.Clamp01((maxX + 1 - sprite.rect.x) / sprite.rect.width);
+                v1 = Mathf.Clamp01((maxY + 1 - sprite.rect.y) / sprite.rect.height);
+            }
+        }
+
+        Rect localRect = arrowRect.rect;
+        Vector3 localCentre = new Vector3(
+            Mathf.Lerp(localRect.xMin, localRect.xMax, (u0 + u1) * 0.5f),
+            Mathf.Lerp(localRect.yMin, localRect.yMax, (v0 + v1) * 0.5f),
+            0f);
+        Vector3 worldCentre = arrowRect.TransformPoint(localCentre);
+
+        Transform parent = arrowRect.parent;
+        RectTransform parentRect = parent as RectTransform;
+        if (parentRect == null)
+        {
+            return;
+        }
+
+        GameObject hit = new GameObject(
+            direction < 0 ? "LeftArrowHit" : "RightArrowHit",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(Image),
+            typeof(Button));
+        hit.layer = 5;
+        hit.transform.SetParent(parent, false);
+
+        RectTransform hitRect = hit.GetComponent<RectTransform>();
+        hitRect.anchorMin = new Vector2(0.5f, 0.5f);
+        hitRect.anchorMax = new Vector2(0.5f, 0.5f);
+        hitRect.pivot = new Vector2(0.5f, 0.5f);
+        hitRect.anchoredPosition = parentRect.InverseTransformPoint(worldCentre);
+        hitRect.sizeDelta = new Vector2(
+            Mathf.Max(60f, (u1 - u0) * localRect.width + 20f),
+            Mathf.Max(60f, (v1 - v0) * localRect.height + 20f));
+
+        Image hitImage = hit.GetComponent<Image>();
+        hitImage.color = new Color(1f, 1f, 1f, 0f);
+        hitImage.raycastTarget = true;
+
+        Button hitButton = hit.GetComponent<Button>();
+        hitButton.targetGraphic = hitImage;
+        hitButton.transition = Selectable.Transition.None;
+        hitButton.onClick.RemoveAllListeners();
+        if (direction < 0)
+        {
+            hitButton.onClick.AddListener(MoveLeft);
+            leftArrowHit = hit;
+        }
+        else
+        {
+            hitButton.onClick.AddListener(MoveRight);
+            rightArrowHit = hit;
+        }
     }
 
     private void CreateShadow(BagEntry entry, bool useSourceShadow)
     {
-        if (sourceShadow == null)
+        if (sourceShadow == null || entry.ColoredImage == null)
         {
+            // Empty placeholder slots (bags 3/4 until their art is added)
+            // should not get a shadow.
             return;
         }
 
@@ -387,14 +546,16 @@ public class BagCarousel : MonoBehaviour
         {
             bool previousCleared =
                 NextBagUnlockEnabled && LevelProgress.IsCompleted(entry.Level - 1);
-            bool unlocked = entry.Level == 1 || previousCleared;
+            bool unlocked = UnlockAllBags || entry.Level == 1 || previousCleared;
 
             // Bag 1 gets a one-time grey -> green intro. Every later bag flips
             // to its coloured version only when the previous level's real clear
             // condition has been implemented and satisfied.
-            bool colored = entry.Level == 1
-                ? LevelProgress.IsBag1IntroPlayed
-                : previousCleared;
+            bool colored = UnlockAllBags
+                ? true
+                : entry.Level == 1
+                    ? LevelProgress.IsBag1IntroPlayed
+                    : previousCleared;
 
             entry.IsUnlocked = unlocked;
             entry.IsColored = colored;
@@ -479,7 +640,8 @@ public class BagCarousel : MonoBehaviour
             float pop = 1f + Mathf.Sin(progress * Mathf.PI) * 0.06f;
             if (entry.ColoredRect != null)
             {
-                entry.ColoredRect.localScale = Vector3.one * (baseScale * pop);
+                entry.ColoredRect.localScale = Vector3.one *
+                    (baseScale * pop * entry.ColoredScaleMultiplier);
             }
             if (entry.LockedRect != null)
             {
@@ -496,7 +658,8 @@ public class BagCarousel : MonoBehaviour
         }
         if (entry.ColoredRect != null)
         {
-            entry.ColoredRect.localScale = Vector3.one * baseScale;
+            entry.ColoredRect.localScale = Vector3.one *
+                (baseScale * entry.ColoredScaleMultiplier);
         }
         if (entry.LockedRect != null)
         {
@@ -798,7 +961,8 @@ public class BagCarousel : MonoBehaviour
         if (entry.ColoredRect != null)
         {
             entry.ColoredRect.anchoredPosition = bagPosition;
-            entry.ColoredRect.localScale = Vector3.one * scale;
+            float coloredScale = scale * entry.ColoredScaleMultiplier;
+            entry.ColoredRect.localScale = Vector3.one * coloredScale;
         }
 
         if (entry.LockedRect != null)

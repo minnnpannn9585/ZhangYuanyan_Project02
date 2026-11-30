@@ -1,0 +1,221 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+/// <summary>
+/// One draggable prop that has a small copy above the fold line and a large
+/// copy below it. The two copies are clipped by top/bottom RectMask2D masks,
+/// which produces the paper-fold reveal effect.
+/// </summary>
+public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+{
+    private RectTransform canvasRect;
+    private RectTransform topMaskRect;
+    private RectTransform propRect;
+    private RectTransform cloneRect;
+    private Image cloneImage;
+    private float dividerCanvasY;
+    private float largeScale = 2f;
+    private float currentScale = 1f;
+    private Vector2 dragOffset;
+    private bool isBelow;
+    private bool initialized;
+
+    public void Initialize(
+        RectTransform canvas,
+        RectTransform topMask,
+        RectTransform bottomMask,
+        float dividerY,
+        float scale,
+        Sprite largeSpriteOverride = null)
+    {
+        if (initialized)
+        {
+            return;
+        }
+
+        initialized = true;
+        canvasRect = canvas;
+        topMaskRect = topMask;
+        dividerCanvasY = dividerY;
+        largeScale = scale;
+
+        propRect = transform as RectTransform;
+        Image propImage = GetComponent<Image>();
+        if (propImage != null)
+        {
+            propImage.raycastTarget = true;
+        }
+
+        CreateClone(bottomMask, propImage, largeSpriteOverride);
+    }
+
+    private void CreateClone(RectTransform bottomMask, Image propImage, Sprite largeSpriteOverride)
+    {
+        if (bottomMask == null || propImage == null || propRect == null)
+        {
+            return;
+        }
+
+        GameObject clone = new GameObject(
+            "Large_" + name,
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(Image));
+        clone.layer = gameObject.layer;
+        clone.transform.SetParent(bottomMask, false);
+
+        cloneRect = clone.GetComponent<RectTransform>();
+        cloneRect.anchorMin = new Vector2(0.5f, 0.5f);
+        cloneRect.anchorMax = new Vector2(0.5f, 0.5f);
+        cloneRect.pivot = propRect.pivot;
+        cloneRect.sizeDelta = propRect.sizeDelta;
+        cloneRect.position = propRect.position;
+        cloneRect.rotation = propRect.rotation;
+        cloneRect.localScale = propRect.localScale;
+
+        cloneImage = clone.GetComponent<Image>();
+        cloneImage.sprite = largeSpriteOverride != null
+            ? largeSpriteOverride
+            : propImage.sprite;
+        cloneImage.color = propImage.color;
+        cloneImage.type = propImage.type;
+        cloneImage.preserveAspect = propImage.preserveAspect;
+        cloneImage.material = propImage.material;
+        cloneImage.raycastTarget = true;
+
+        DragFoldProxy proxy = clone.AddComponent<DragFoldProxy>();
+        proxy.Initialize(this);
+
+        clone.SetActive(false);
+    }
+
+    public void BeginFromPointer(PointerEventData eventData)
+    {
+        if (propRect == null || topMaskRect == null)
+        {
+            return;
+        }
+
+        Vector2 localPoint;
+        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            topMaskRect,
+            eventData.position,
+            eventData.pressEventCamera,
+            out localPoint))
+        {
+            dragOffset = (Vector2)propRect.localPosition - localPoint;
+        }
+    }
+
+    public void DragFromPointer(PointerEventData eventData)
+    {
+        if (propRect == null || topMaskRect == null)
+        {
+            return;
+        }
+
+        Vector2 localPoint;
+        if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            topMaskRect,
+            eventData.position,
+            eventData.pressEventCamera,
+            out localPoint))
+        {
+            propRect.localPosition = new Vector3(
+                localPoint.x + dragOffset.x,
+                localPoint.y + dragOffset.y,
+                propRect.localPosition.z);
+        }
+    }
+
+    public void OnBeginDrag(PointerEventData eventData)
+    {
+        BeginFromPointer(eventData);
+    }
+
+    public void OnDrag(PointerEventData eventData)
+    {
+        DragFromPointer(eventData);
+    }
+
+    public void OnEndDrag(PointerEventData eventData)
+    {
+    }
+
+    private void Update()
+    {
+        if (propRect == null || cloneRect == null || canvasRect == null)
+        {
+            return;
+        }
+
+        Vector3 canvasPoint = canvasRect.InverseTransformPoint(propRect.position);
+        bool below = canvasPoint.y < dividerCanvasY;
+
+        if (below != isBelow)
+        {
+            isBelow = below;
+
+            if (below)
+            {
+                currentScale = 1f;
+                cloneRect.gameObject.SetActive(true);
+            }
+            else
+            {
+                cloneRect.gameObject.SetActive(false);
+                currentScale = 1f;
+            }
+        }
+
+        if (!isBelow)
+        {
+            return;
+        }
+
+        currentScale = Mathf.MoveTowards(
+            currentScale,
+            largeScale,
+            Time.unscaledDeltaTime * 5f);
+
+        cloneRect.position = propRect.position;
+        cloneRect.rotation = propRect.rotation;
+        cloneRect.localScale = propRect.localScale * currentScale;
+    }
+}
+
+/// <summary>
+/// Drag handler for the large lower copy. It forwards pointer drags to the
+/// original item because the original lives under the top mask and may not be
+/// raycastable once the pointer is below the fold line.
+/// </summary>
+public class DragFoldProxy : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+{
+    private DragFoldItem source;
+
+    public void Initialize(DragFoldItem item)
+    {
+        source = item;
+    }
+
+    public void OnBeginDrag(PointerEventData eventData)
+    {
+        if (source != null)
+        {
+            source.BeginFromPointer(eventData);
+        }
+    }
+
+    public void OnDrag(PointerEventData eventData)
+    {
+        if (source != null)
+        {
+            source.DragFromPointer(eventData);
+        }
+    }
+
+    public void OnEndDrag(PointerEventData eventData)
+    {
+    }
+}

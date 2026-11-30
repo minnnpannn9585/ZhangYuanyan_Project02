@@ -70,7 +70,7 @@ public class SceneFadeRunner : MonoBehaviour
 
         overlay = imageObject.GetComponent<Image>();
         overlay.color = new Color(0f, 0f, 0f, 0f);
-        overlay.raycastTarget = true;
+        overlay.raycastTarget = false;
     }
 
     public void FadeAndLoad(string sceneName, float fadeOutDuration, float fadeInDuration)
@@ -93,7 +93,7 @@ public class SceneFadeRunner : MonoBehaviour
 
     private IEnumerator FadeAndLoadRoutine(string sceneName, float fadeOutDuration, float fadeInDuration)
     {
-        overlay.raycastTarget = true;
+        overlay.raycastTarget = false;
         yield return Fade(0f, 1f, fadeOutDuration);
 
         SceneManager.LoadScene(sceneName);

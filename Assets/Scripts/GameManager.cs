@@ -82,6 +82,7 @@ public class GameManager : MonoBehaviour
         }
 
         isLeavingLevelSelect = true;
+        LevelProgress.SetSelectedLevel(levelNumber);
 
         if (transitionImage != null)
         {
