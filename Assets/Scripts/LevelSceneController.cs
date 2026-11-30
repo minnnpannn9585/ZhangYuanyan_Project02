@@ -35,6 +35,7 @@ public class LevelSceneController : MonoBehaviour
         ApplySelectedLevel();
         ConfigureAlbumButton();
         ConfigureFolderPanel();
+        SetupOwnerListHover();
         CreateCompleteButton();
         InitializeResultFlow();
         InitializeCamera();
@@ -56,6 +57,74 @@ public class LevelSceneController : MonoBehaviour
         }
 
         flow.Initialize(folderPageController);
+    }
+
+    private void SetupOwnerListHover()
+    {
+        OwnerListHoverController controller = GetComponent<OwnerListHoverController>();
+        if (controller == null)
+        {
+            controller = gameObject.AddComponent<OwnerListHoverController>();
+        }
+
+        controller.Initialize();
+    }
+
+    /// <summary>
+    /// Emergency safe-mode cleanup: hide only the new feedback/selection
+    /// objects, never a Canvas or an ancestor of the folder panel.
+    /// The result flow stays disabled until these roots are confirmed.
+    /// </summary>
+    private void SafeHideResultOverlays()
+    {
+        Transform[] all = FindObjectsByType<Transform>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
+
+        foreach (Transform candidate in all)
+        {
+            if (candidate == null ||
+                candidate.GetComponent<Canvas>() != null ||
+                candidate.GetComponent<LevelSceneController>() != null)
+            {
+                continue;
+            }
+
+            if (folderPanel != null &&
+                (candidate == folderPanel || folderPanel.IsChildOf(candidate)))
+            {
+                continue;
+            }
+
+            string name = candidate.name.ToLowerInvariant()
+                .Replace(" ", string.Empty)
+                .Replace("-", string.Empty)
+                .Replace("_", string.Empty);
+
+            bool hide = name.Contains("selectionbox") ||
+                        name.StartsWith("win1") ||
+                        name.StartsWith("wrong1") ||
+                        name.StartsWith("wrong2") ||
+                        name.StartsWith("wrongchoose");
+
+            if (!hide)
+            {
+                Image image = candidate.GetComponent<Image>();
+                if (image != null && image.sprite != null)
+                {
+                    string sprite = image.sprite.name.ToLowerInvariant();
+                    hide = sprite.Contains("win反馈") ||
+                           sprite.Contains("错一次反馈") ||
+                           sprite.Contains("错两次反馈") ||
+                           sprite.Contains("物归原主选择框");
+                }
+            }
+
+            if (hide)
+            {
+                candidate.gameObject.SetActive(false);
+            }
+        }
     }
 
     private void ApplySelectedLevel()

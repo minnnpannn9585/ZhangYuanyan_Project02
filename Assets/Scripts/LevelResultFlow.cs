@@ -21,20 +21,24 @@ public class LevelResultFlow : MonoBehaviour
     private Transform selectionRoot;
     private Transform yesOption;
     private Transform thinkOption;
-    private Transform selectionDot;
+    private Transform selectionDotYes;
+    private Transform selectionDotThink;
 
     private Transform winRoot;
     private Text winText;
+    private Transform win1TextTransform;
     private Transform wrong1Root;
     private Transform wrong1Retry;
     private Transform wrong1End;
-    private Transform wrongChoose;
+    private Transform wrongChooseRetry;
+    private Transform wrongChooseEnd;
     private Transform wrong2Root;
+    private Transform wrong2Text;
     private GameObject wrong2ClickCatcher;
 
     private bool isResolving;
-    private Vector3 dotInitialWorld;
-    private Vector3 dotOffsetFromYes;
+    private GameObject selectionOverlayCanvas;
+    private Transform selectionGroup;
 
     public void Initialize(FolderPageController pages)
     {
@@ -65,33 +69,40 @@ public class LevelResultFlow : MonoBehaviour
 
     private void FindUi()
     {
-        Transform yes = FindNamed("selectionbox1", "selectionbox-1", "selection1", "selection-1", "yes");
-        Transform think = FindNamed("selectionbox2", "selectionbox-2", "selection2", "selection-2", "thinkagain", "think again");
-        Transform dot = FindNamed("selectionbox3", "selectionbox-3", "selection3", "selection-3", "圆点");
-
+        Transform yes = FindBySprite("yes");
         if (yes == null)
         {
-            yes = FindBySprite("物归原主选择框yes", "yes");
+            yes = FindNamed("selectionbox1", "selectionbox-1", "selection1", "selection-1", "yes");
         }
 
+        Transform think = FindBySprite("think again", "thinkagain");
         if (think == null)
         {
-            think = FindBySprite("物归原主选择框think again", "think again");
+            think = FindNamed("selectionbox2", "selectionbox-2", "selection2", "selection-2", "thinkagain", "think again");
         }
 
-        if (dot == null)
-        {
-            dot = FindBySprite("物归原主选择框圆点", "圆点");
-        }
+        Transform dotYes = FindNamed("selectionbox3", "selectionbox-3", "selection3", "selection-3");
+        Transform dotThink = FindNamed(
+            "selectionbox31",
+            "selectionbox-3(1)",
+            "selection31",
+            "selection-3(1)",
+            "selection3(1)");
 
         yesOption = yes;
         thinkOption = think;
-        selectionDot = dot;
+        selectionDotYes = dotYes;
+        selectionDotThink = dotThink != null ? dotThink : dotYes;
+
+        if (dotYes != null && dotThink == null)
+        {
+            Debug.LogWarning("LevelResultFlow: selectionbox-3 (1) was not found; think-again dot falls back to the yes dot.");
+        }
 
         Transform root = FindNamed("selectionbox", "selection");
         if (root == null)
         {
-            root = FindCommonAncestor(yes, think, dot);
+            root = FindCommonAncestor(yes, think, dotYes, dotThink);
         }
 
         if (root == null && yes != null)
@@ -114,81 +125,53 @@ public class LevelResultFlow : MonoBehaviour
 
         selectionRoot = root;
 
-        winRoot = FindNamed("win1", "win", "胜利", "赢");
-        Transform winTextTransform = FindNamed("win1-1", "win1_1", "win11", "win1文字");
-        if (winRoot == null)
+        winRoot = FindNamed("win1", "win");
+        win1TextTransform = FindNamed("win1-1", "win1_1", "win11", "win1text");
+        if (winRoot != null && win1TextTransform == null)
         {
-            Transform spriteWin = FindBySprite("win反馈", "win");
-            if (spriteWin != null)
-            {
-                winRoot = spriteWin.parent != null ? spriteWin.parent : spriteWin;
-            }
+            win1TextTransform = winRoot.GetComponentInChildren<Text>(true)?.transform;
         }
 
-        if (winRoot != null)
+        if (win1TextTransform != null)
         {
-            if (winTextTransform == null)
-            {
-                winTextTransform = winRoot.GetComponentInChildren<Text>(true)?.transform;
-            }
-
-            if (winTextTransform != null)
-            {
-                winText = winTextTransform.GetComponent<Text>();
-            }
+            winText = win1TextTransform.GetComponent<Text>();
         }
 
-        wrong1Root = FindNamed("wrong1", "wrong", "错一次", "错一次反馈");
-        wrong1Retry = FindNamed("wrong1-1", "wrong1_1", "wrong11", "retry", "重试");
-        wrong1End = FindNamed("wrong1-2", "wrong1_2", "wrong12", "endgame", "end game", "结束");
-        wrongChoose = FindNamed("wrongchoose", "wrongchoose1", "wrongchoose2", "选择框", "frame");
-        wrong2Root = FindNamed("wrong2", "错两次", "错两次反馈");
-
-        if (wrong1Root == null)
-        {
-            Transform spriteWrong1 = FindBySprite("错一次反馈");
-            if (spriteWrong1 != null)
-            {
-                wrong1Root = spriteWrong1.parent != null ? spriteWrong1.parent : spriteWrong1;
-            }
-        }
-
-        if (wrong2Root == null)
-        {
-            Transform spriteWrong2 = FindBySprite("错两次反馈");
-            if (spriteWrong2 != null)
-            {
-                wrong2Root = spriteWrong2.parent != null ? spriteWrong2.parent : spriteWrong2;
-            }
-        }
+        wrong1Root = FindNamed("wrong1");
+        wrong1Retry = FindNamed("wrong1-1", "wrong1_1", "wrong11", "retry");
+        wrong1End = FindNamed("wrong1-2", "wrong1_2", "wrong12", "endgame");
+        wrongChooseRetry = FindNamed("wrongchoose", "wrong-choose");
+        wrongChooseEnd = FindNamed(
+            "wrongchoose1",
+            "wrongchoose(1)",
+            "wrong-choose(1)",
+            "wrong-choose 1");
+        wrong2Root = FindNamed("wrong2");
+        wrong2Text = FindNamed("wrong2-1", "wrong2_1", "wrong21");
 
         if (IsProtectedRoot(winRoot))
         {
-            winRoot = FindBySprite("win反馈") ?? winTextTransform;
+            winRoot = win1TextTransform;
         }
 
         if (IsProtectedRoot(wrong1Root))
         {
-            wrong1Root = FindBySprite("错一次反馈") ?? wrong1Retry;
+            wrong1Root = wrong1Retry;
         }
 
         if (IsProtectedRoot(wrong2Root))
         {
-            wrong2Root = FindBySprite("错两次反馈");
+            wrong2Root = null;
         }
 
-        if (IsProtectedRoot(wrongChoose))
+        if (IsProtectedRoot(wrongChooseRetry))
         {
-            wrongChoose = null;
+            wrongChooseRetry = null;
         }
 
-        if (wrongChoose == null)
+        if (IsProtectedRoot(wrongChooseEnd))
         {
-            Transform spriteChoose = FindBySpriteExact("选择框");
-            if (spriteChoose != null)
-            {
-                wrongChoose = spriteChoose;
-            }
+            wrongChooseEnd = null;
         }
     }
 
@@ -208,41 +191,80 @@ public class LevelResultFlow : MonoBehaviour
             return;
         }
 
-        Canvas canvas = selectionRoot.GetComponent<Canvas>();
-        if (canvas == null)
-        {
-            canvas = selectionRoot.gameObject.AddComponent<Canvas>();
-        }
+        EnsureSelectionOverlay();
 
-        canvas.overrideSorting = true;
-        canvas.sortingOrder = 32710;
+        GameObject groupObject = new GameObject(
+            "SelectionBoxGroup",
+            typeof(RectTransform));
+        groupObject.layer = 5;
+        groupObject.transform.SetParent(selectionOverlayCanvas.transform, false);
+        RectTransform groupRect = groupObject.GetComponent<RectTransform>();
+        groupRect.anchorMin = Vector2.zero;
+        groupRect.anchorMax = Vector2.one;
+        groupRect.offsetMin = Vector2.zero;
+        groupRect.offsetMax = Vector2.zero;
+        selectionGroup = groupObject.transform;
 
-        if (selectionRoot.GetComponent<GraphicRaycaster>() == null)
-        {
-            selectionRoot.gameObject.AddComponent<GraphicRaycaster>();
-        }
+        selectionRoot.SetParent(selectionGroup, true);
+        if (yesOption != null) yesOption.SetParent(selectionGroup, true);
+        if (thinkOption != null) thinkOption.SetParent(selectionGroup, true);
+        if (selectionDotYes != null) selectionDotYes.SetParent(selectionGroup, true);
+        if (selectionDotThink != null) selectionDotThink.SetParent(selectionGroup, true);
 
-        if (selectionDot != null)
-        {
-            dotInitialWorld = selectionDot.position;
-            if (yesOption != null)
-            {
-                dotOffsetFromYes = dotInitialWorld - yesOption.position;
-            }
+        SetDotRaycastOff(selectionDotYes);
+        SetDotRaycastOff(selectionDotThink);
 
-            selectionDot.gameObject.SetActive(false);
-        }
+        if (selectionDotYes != null) selectionDotYes.gameObject.SetActive(false);
+        if (selectionDotThink != null) selectionDotThink.gameObject.SetActive(false);
 
         SetupClickable(yesOption, OnYes);
         SetupClickable(thinkOption, OnThink);
-        selectionRoot.gameObject.SetActive(false);
+        selectionGroup.gameObject.SetActive(false);
+    }
+
+    private static void SetDotRaycastOff(Transform dot)
+    {
+        if (dot == null)
+        {
+            return;
+        }
+
+        Graphic graphic = dot.GetComponent<Graphic>();
+        if (graphic != null)
+        {
+            graphic.raycastTarget = false;
+        }
+    }
+
+    private void EnsureSelectionOverlay()
+    {
+        if (selectionOverlayCanvas != null)
+        {
+            return;
+        }
+
+        selectionOverlayCanvas = new GameObject(
+            "SelectionOverlayCanvas",
+            typeof(Canvas),
+            typeof(CanvasScaler),
+            typeof(GraphicRaycaster));
+
+        Canvas canvas = selectionOverlayCanvas.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 32710;
+
+        CanvasScaler scaler = selectionOverlayCanvas.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
     }
 
     private void HideSelectionPieces()
     {
         if (yesOption != null) yesOption.gameObject.SetActive(false);
         if (thinkOption != null) thinkOption.gameObject.SetActive(false);
-        if (selectionDot != null) selectionDot.gameObject.SetActive(false);
+        if (selectionDotYes != null) selectionDotYes.gameObject.SetActive(false);
+        if (selectionDotThink != null) selectionDotThink.gameObject.SetActive(false);
 
         Transform background = FindBySpriteExact("物归原主选择框");
         if (background != null && !IsProtectedRoot(background))
@@ -253,37 +275,20 @@ public class LevelResultFlow : MonoBehaviour
 
     private void SetupWinAndWrong()
     {
-        if (winRoot != null)
-        {
-            winRoot.gameObject.SetActive(false);
-        }
-
-        if (wrong1Root != null)
-        {
-            wrong1Root.gameObject.SetActive(false);
-        }
-
-        if (wrong2Root != null)
-        {
-            wrong2Root.gameObject.SetActive(false);
-        }
-
-        if (wrongChoose != null)
-        {
-            Image frameImage = wrongChoose.GetComponent<Image>();
-            if (frameImage != null)
-            {
-                frameImage.raycastTarget = false;
-            }
-
-            wrongChoose.gameObject.SetActive(false);
-        }
+        if (winRoot != null) winRoot.gameObject.SetActive(false);
+        if (win1TextTransform != null) win1TextTransform.gameObject.SetActive(false);
+        if (wrong1Root != null) wrong1Root.gameObject.SetActive(false);
+        if (wrong1Retry != null) wrong1Retry.gameObject.SetActive(false);
+        if (wrong1End != null) wrong1End.gameObject.SetActive(false);
+        if (wrongChooseRetry != null) wrongChooseRetry.gameObject.SetActive(false);
+        if (wrongChooseEnd != null) wrongChooseEnd.gameObject.SetActive(false);
+        if (wrong2Root != null) wrong2Root.gameObject.SetActive(false);
+        if (wrong2Text != null) wrong2Text.gameObject.SetActive(false);
 
         SetupClickable(wrong1Retry, OnRetry);
         SetupClickable(wrong1End, OnEndGame);
-
-        AddHover(wrong1Retry, wrong1Retry);
-        AddHover(wrong1End, wrong1End);
+        SetupClickable(wrongChooseRetry, OnRetry);
+        SetupClickable(wrongChooseEnd, OnEndGame);
 
         if (wrong2Root != null)
         {
@@ -313,6 +318,15 @@ public class LevelResultFlow : MonoBehaviour
 
         graphic.raycastTarget = true;
 
+        Image optionImage = graphic as Image;
+        if (optionImage != null &&
+            optionImage.sprite != null &&
+            optionImage.sprite.texture != null &&
+            optionImage.sprite.texture.isReadable)
+        {
+            optionImage.alphaHitTestMinimumThreshold = 0.1f;
+        }
+
         Button button = option.GetComponent<Button>();
         if (button == null)
         {
@@ -323,22 +337,6 @@ public class LevelResultFlow : MonoBehaviour
         button.transition = Selectable.Transition.None;
         button.onClick.RemoveAllListeners();
         button.onClick.AddListener(action);
-    }
-
-    private void AddHover(Transform option, Transform target)
-    {
-        if (option == null)
-        {
-            return;
-        }
-
-        WrongOptionHover hover = option.GetComponent<WrongOptionHover>();
-        if (hover == null)
-        {
-            hover = option.gameObject.AddComponent<WrongOptionHover>();
-        }
-
-        hover.Initialize(this, target);
     }
 
     private void CreateWrong2Catcher()
@@ -375,16 +373,36 @@ public class LevelResultFlow : MonoBehaviour
 
     private void OnMiddleOptionChosen(int number)
     {
-        if (isResolving || selectionRoot == null)
+        ShowSelectionBoxFor(number);
+    }
+
+    public void ShowSelectionBoxFor(int number)
+    {
+        if (isResolving || selectionGroup == null)
         {
+            Debug.LogWarning("LevelResultFlow: selection group is not available. number=" + number);
             return;
         }
 
-        selectionRoot.gameObject.SetActive(true);
-        if (selectionDot != null)
+        selectionGroup.gameObject.SetActive(true);
+
+        if (selectionRoot != null)
         {
-            selectionDot.gameObject.SetActive(false);
+            selectionRoot.gameObject.SetActive(true);
         }
+
+        if (yesOption != null)
+        {
+            yesOption.gameObject.SetActive(true);
+        }
+
+        if (thinkOption != null)
+        {
+            thinkOption.gameObject.SetActive(true);
+        }
+
+        if (selectionDotYes != null) selectionDotYes.gameObject.SetActive(false);
+        if (selectionDotThink != null) selectionDotThink.gameObject.SetActive(false);
 
         Button yesButton = yesOption != null ? yesOption.GetComponent<Button>() : null;
         Button thinkButton = thinkOption != null ? thinkOption.GetComponent<Button>() : null;
@@ -400,7 +418,7 @@ public class LevelResultFlow : MonoBehaviour
         }
 
         isResolving = true;
-        ShowDotAt(thinkOption);
+        ShowThinkDot();
         StartCoroutine(ThinkAfterDelay());
     }
 
@@ -408,15 +426,13 @@ public class LevelResultFlow : MonoBehaviour
     {
         yield return new WaitForSecondsRealtime(0.18f);
 
-        if (selectionRoot != null)
+        if (selectionGroup != null)
         {
-            selectionRoot.gameObject.SetActive(false);
+            selectionGroup.gameObject.SetActive(false);
         }
 
-        if (selectionDot != null)
-        {
-            selectionDot.gameObject.SetActive(false);
-        }
+        if (selectionDotYes != null) selectionDotYes.gameObject.SetActive(false);
+        if (selectionDotThink != null) selectionDotThink.gameObject.SetActive(false);
 
         if (folderPages != null)
         {
@@ -434,7 +450,7 @@ public class LevelResultFlow : MonoBehaviour
         }
 
         isResolving = true;
-        ShowDotAt(yesOption);
+        ShowYesDot();
         StartCoroutine(ResolveAfterDelay());
     }
 
@@ -488,28 +504,27 @@ public class LevelResultFlow : MonoBehaviour
         }
     }
 
-    private void ShowDotAt(Transform option)
+    private void ShowYesDot()
     {
-        if (selectionDot == null || option == null)
-        {
-            return;
-        }
+        if (selectionDotYes != null) selectionDotYes.gameObject.SetActive(true);
+        if (selectionDotThink != null) selectionDotThink.gameObject.SetActive(false);
+    }
 
-        selectionDot.position = option.position + dotOffsetFromYes;
-        selectionDot.gameObject.SetActive(true);
+    private void ShowThinkDot()
+    {
+        if (selectionDotThink != null) selectionDotThink.gameObject.SetActive(true);
+        if (selectionDotYes != null) selectionDotYes.gameObject.SetActive(false);
     }
 
     private void HideSelection()
     {
-        if (selectionRoot != null)
+        if (selectionGroup != null)
         {
-            selectionRoot.gameObject.SetActive(false);
+            selectionGroup.gameObject.SetActive(false);
         }
 
-        if (selectionDot != null)
-        {
-            selectionDot.gameObject.SetActive(false);
-        }
+        if (selectionDotYes != null) selectionDotYes.gameObject.SetActive(false);
+        if (selectionDotThink != null) selectionDotThink.gameObject.SetActive(false);
     }
 
     private void ShowWin()
@@ -523,6 +538,13 @@ public class LevelResultFlow : MonoBehaviour
 
         winRoot.gameObject.SetActive(true);
         winRoot.SetAsLastSibling();
+
+        if (win1TextTransform != null)
+        {
+            win1TextTransform.gameObject.SetActive(true);
+            win1TextTransform.SetAsLastSibling();
+        }
+
         StartCoroutine(WinSequence());
     }
 
@@ -579,11 +601,26 @@ public class LevelResultFlow : MonoBehaviour
             return;
         }
 
+        if (winRoot != null) winRoot.gameObject.SetActive(false);
+        if (win1TextTransform != null) win1TextTransform.gameObject.SetActive(false);
+        if (wrong2Root != null) wrong2Root.gameObject.SetActive(false);
+        if (wrong2Text != null) wrong2Text.gameObject.SetActive(false);
+        if (wrongChooseRetry != null) wrongChooseRetry.gameObject.SetActive(false);
+        if (wrongChooseEnd != null) wrongChooseEnd.gameObject.SetActive(false);
+
         wrong1Root.gameObject.SetActive(true);
         wrong1Root.SetAsLastSibling();
-        if (wrongChoose != null)
+
+        if (wrong1Retry != null)
         {
-            wrongChoose.gameObject.SetActive(false);
+            wrong1Retry.gameObject.SetActive(true);
+            wrong1Retry.SetAsLastSibling();
+        }
+
+        if (wrong1End != null)
+        {
+            wrong1End.gameObject.SetActive(true);
+            wrong1End.SetAsLastSibling();
         }
 
         if (wrong2ClickCatcher != null)
@@ -600,58 +637,52 @@ public class LevelResultFlow : MonoBehaviour
             return;
         }
 
+        if (wrong1Root != null) wrong1Root.gameObject.SetActive(false);
+        if (wrong1Retry != null) wrong1Retry.gameObject.SetActive(false);
+        if (wrong1End != null) wrong1End.gameObject.SetActive(false);
+        if (wrongChooseRetry != null) wrongChooseRetry.gameObject.SetActive(false);
+        if (wrongChooseEnd != null) wrongChooseEnd.gameObject.SetActive(false);
+
         wrong2Root.gameObject.SetActive(true);
         wrong2Root.SetAsLastSibling();
-        if (wrongChoose != null)
+
+        if (wrong2Text != null)
         {
-            wrongChoose.gameObject.SetActive(false);
+            wrong2Text.gameObject.SetActive(true);
+            wrong2Text.SetAsLastSibling();
         }
 
         if (wrong2ClickCatcher != null)
         {
             wrong2ClickCatcher.SetActive(true);
+            wrong2ClickCatcher.transform.SetAsLastSibling();
         }
     }
 
-    private void ShowWrongFrame(Transform target)
+    private void OnSelectWrongRetry()
     {
-        if (wrongChoose == null || target == null)
+        if (wrongChooseEnd != null) wrongChooseEnd.gameObject.SetActive(false);
+        if (wrongChooseRetry == null)
         {
+            OnRetry();
             return;
         }
 
-        RectTransform frameRect = wrongChoose as RectTransform;
-        RectTransform targetRect = target as RectTransform;
-        if (frameRect == null || targetRect == null)
+        wrongChooseRetry.gameObject.SetActive(true);
+        wrongChooseRetry.SetAsLastSibling();
+    }
+
+    private void OnSelectWrongEnd()
+    {
+        if (wrongChooseRetry != null) wrongChooseRetry.gameObject.SetActive(false);
+        if (wrongChooseEnd == null)
         {
+            OnEndGame();
             return;
         }
 
-        frameRect.SetParent(targetRect.parent, true);
-        frameRect.position = targetRect.position;
-        frameRect.rotation = targetRect.rotation;
-        frameRect.sizeDelta = targetRect.rect.size;
-        frameRect.localScale = Vector3.one;
-        frameRect.SetAsLastSibling();
-        wrongChoose.gameObject.SetActive(true);
-    }
-
-    private void HideWrongFrame()
-    {
-        if (wrongChoose != null)
-        {
-            wrongChoose.gameObject.SetActive(false);
-        }
-    }
-
-    public void ShowWrongFrameFor(Transform target)
-    {
-        ShowWrongFrame(target);
-    }
-
-    public void HideWrongFrameFor()
-    {
-        HideWrongFrame();
+        wrongChooseEnd.gameObject.SetActive(true);
+        wrongChooseEnd.SetAsLastSibling();
     }
 
     private void OnRetry()
@@ -680,9 +711,14 @@ public class LevelResultFlow : MonoBehaviour
     private void HideAllResults()
     {
         if (winRoot != null && !IsProtectedRoot(winRoot)) winRoot.gameObject.SetActive(false);
+        if (win1TextTransform != null) win1TextTransform.gameObject.SetActive(false);
         if (wrong1Root != null && !IsProtectedRoot(wrong1Root)) wrong1Root.gameObject.SetActive(false);
+        if (wrong1Retry != null) wrong1Retry.gameObject.SetActive(false);
+        if (wrong1End != null) wrong1End.gameObject.SetActive(false);
+        if (wrongChooseRetry != null) wrongChooseRetry.gameObject.SetActive(false);
+        if (wrongChooseEnd != null) wrongChooseEnd.gameObject.SetActive(false);
         if (wrong2Root != null && !IsProtectedRoot(wrong2Root)) wrong2Root.gameObject.SetActive(false);
-        if (wrongChoose != null && !IsProtectedRoot(wrongChoose)) wrongChoose.gameObject.SetActive(false);
+        if (wrong2Text != null) wrong2Text.gameObject.SetActive(false);
         if (wrong2ClickCatcher != null) wrong2ClickCatcher.SetActive(false);
     }
 
@@ -855,34 +891,5 @@ public class LevelResultFlow : MonoBehaviour
         }
 
         return builder.ToString();
-    }
-}
-
-/// <summary>Moves the wrong-choose frame onto the hovered option.</summary>
-public class WrongOptionHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
-{
-    private LevelResultFlow owner;
-    private Transform target;
-
-    public void Initialize(LevelResultFlow flow, Transform option)
-    {
-        owner = flow;
-        target = option;
-    }
-
-    public void OnPointerEnter(PointerEventData eventData)
-    {
-        if (owner != null)
-        {
-            owner.ShowWrongFrameFor(target);
-        }
-    }
-
-    public void OnPointerExit(PointerEventData eventData)
-    {
-        if (owner != null)
-        {
-            owner.HideWrongFrameFor();
-        }
     }
 }

@@ -267,12 +267,60 @@ public class FolderPageController : MonoBehaviour
                 continue;
             }
 
-            graphic.raycastTarget = true;
+            graphic.raycastTarget = false;
 
-            MiddleOptionView view = graphic.gameObject.GetComponent<MiddleOptionView>();
+            Image labelImage = graphic as Image;
+            if (labelImage != null &&
+                labelImage.sprite != null &&
+                labelImage.sprite.texture != null &&
+                labelImage.sprite.texture.isReadable)
+            {
+                labelImage.alphaHitTestMinimumThreshold = 0.1f;
+            }
+
+            RectTransform labelRect = candidate as RectTransform;
+            if (labelRect == null)
+            {
+                continue;
+            }
+
+            // The hit area must NOT scale with the visual label, otherwise
+            // growing it pushes the pointer out and causes enter/exit flicker.
+            GameObject hitObject = new GameObject(
+                "MiddleHoverHit" + number,
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image));
+            hitObject.layer = 5;
+            hitObject.transform.SetParent(labelRect.parent, false);
+
+            RectTransform hitRect = hitObject.GetComponent<RectTransform>();
+            hitRect.anchorMin = labelRect.anchorMin;
+            hitRect.anchorMax = labelRect.anchorMax;
+            hitRect.pivot = labelRect.pivot;
+            hitRect.anchoredPosition = labelRect.anchoredPosition;
+            hitRect.sizeDelta = labelRect.sizeDelta;
+            hitRect.localRotation = labelRect.localRotation;
+            hitRect.localScale = labelRect.localScale;
+
+            Image hitImage = hitObject.GetComponent<Image>();
+            hitImage.sprite = labelImage != null ? labelImage.sprite : null;
+            hitImage.color = new Color(1f, 1f, 1f, 0f);
+            hitImage.raycastTarget = true;
+
+            if (hitImage.sprite != null &&
+                hitImage.sprite.texture != null &&
+                hitImage.sprite.texture.isReadable)
+            {
+                hitImage.alphaHitTestMinimumThreshold = 0.1f;
+            }
+
+            hitObject.transform.SetAsLastSibling();
+
+            MiddleOptionView view = hitObject.GetComponent<MiddleOptionView>();
             if (view == null)
             {
-                view = graphic.gameObject.AddComponent<MiddleOptionView>();
+                view = hitObject.AddComponent<MiddleOptionView>();
             }
 
             view.Initialize(this, number, graphic);
@@ -290,6 +338,13 @@ public class FolderPageController : MonoBehaviour
         }
 
         MiddleOptionChosen?.Invoke(number);
+
+        // Direct fallback: do not depend only on the event subscription.
+        LevelResultFlow flow = FindFirstObjectByType<LevelResultFlow>();
+        if (flow != null)
+        {
+            flow.ShowSelectionBoxFor(number);
+        }
     }
 
     public void ClearMiddleSelection()

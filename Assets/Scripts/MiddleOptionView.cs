@@ -14,7 +14,6 @@ public class MiddleOptionView : MonoBehaviour, IPointerEnterHandler, IPointerExi
 
     private FolderPageController owner;
     private Graphic target;
-    private Color baseColor;
     private Vector3 baseScale;
     private bool selected;
 
@@ -23,7 +22,6 @@ public class MiddleOptionView : MonoBehaviour, IPointerEnterHandler, IPointerExi
         owner = pageOwner;
         Number = number;
         target = graphic;
-        baseColor = graphic.color;
         baseScale = graphic.transform.localScale;
     }
 
@@ -55,9 +53,6 @@ public class MiddleOptionView : MonoBehaviour, IPointerEnterHandler, IPointerExi
             return;
         }
 
-        target.transform.localScale = baseScale * (highlighted ? 1.08f : 1f);
-        target.color = highlighted
-            ? Color.Lerp(baseColor, Color.black, 0.22f)
-            : baseColor;
+        target.transform.localScale = baseScale * (highlighted ? 1.05f : 1f);
     }
 }
