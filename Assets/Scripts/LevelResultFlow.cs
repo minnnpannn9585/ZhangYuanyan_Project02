@@ -493,13 +493,13 @@ public class LevelResultFlow : MonoBehaviour
 
     private static bool IsCorrect(int middleNumber, int currentLevel, int statementNumber)
     {
-        switch (middleNumber)
+        switch (currentLevel)
         {
-            case 1: return currentLevel == 3 && statementNumber == 1;
-            case 2: return currentLevel == 5 && statementNumber == 2;
-            case 3: return currentLevel == 1 && statementNumber == 3;
-            case 4: return currentLevel == 2 && statementNumber == 4;
-            case 5: return currentLevel == 4 && statementNumber == 5;
+            case 1: return middleNumber == 3;
+            case 2: return middleNumber == 4;
+            case 3: return middleNumber == 1;
+            case 4: return middleNumber == 5;
+            case 5: return middleNumber == 2;
             default: return false;
         }
     }
