@@ -27,6 +27,9 @@ public class LevelResultFlow : MonoBehaviour
     private Transform winRoot;
     private Text winText;
     private Transform win1TextTransform;
+    private Transform ellipsis1;
+    private Transform ellipsis2;
+    private Transform ellipsis3;
     private Transform wrong1Root;
     private Transform wrong1Retry;
     private Transform wrong1End;
@@ -136,6 +139,14 @@ public class LevelResultFlow : MonoBehaviour
         {
             winText = win1TextTransform.GetComponent<Text>();
         }
+
+        ellipsis1 = FindImageBySpriteName("\u7701\u7565\u53f71");
+        ellipsis2 = FindImageBySpriteName("\u7701\u7565\u53f72");
+        ellipsis3 = FindImageBySpriteName("\u7701\u7565\u53f73");
+
+        if (ellipsis1 == null) ellipsis1 = FindByRawName("...1", "\u20261");
+        if (ellipsis2 == null) ellipsis2 = FindByRawName("...2", "\u20262");
+        if (ellipsis3 == null) ellipsis3 = FindByRawName("...3", "\u20263");
 
         wrong1Root = FindNamed("wrong1");
         wrong1Retry = FindNamed("wrong1-1", "wrong1_1", "wrong11", "retry");
@@ -293,6 +304,33 @@ public class LevelResultFlow : MonoBehaviour
         if (wrong2Root != null)
         {
             CreateWrong2Catcher();
+        }
+
+        HideEllipsisDots();
+    }
+
+    private void HideEllipsisDots()
+    {
+        if (ellipsis1 != null) ellipsis1.gameObject.SetActive(false);
+        if (ellipsis2 != null) ellipsis2.gameObject.SetActive(false);
+        if (ellipsis3 != null) ellipsis3.gameObject.SetActive(false);
+    }
+
+    private void ShowEllipsisDot(Transform dot)
+    {
+        if (dot == null)
+        {
+            return;
+        }
+
+        // Cumulative: previous dots stay visible while the next one appears.
+        dot.gameObject.SetActive(true);
+        dot.SetAsLastSibling();
+
+        Graphic graphic = dot.GetComponent<Graphic>();
+        if (graphic != null)
+        {
+            graphic.raycastTarget = false;
         }
     }
 
@@ -550,23 +588,31 @@ public class LevelResultFlow : MonoBehaviour
 
     private IEnumerator WinSequence()
     {
-        string baseText = null;
-        if (winText != null)
+        HideEllipsisDots();
+        yield return new WaitForSecondsRealtime(0.3f);
+
+        if (ellipsis1 == null || ellipsis2 == null || ellipsis3 == null)
         {
-            baseText = winText.text.TrimEnd('.', '。', '…', ' ');
+            Debug.LogWarning("LevelResultFlow: ellipsis UI (...1 / ...2 / ...3) was not found.");
+            GoToNextLevel();
+            yield break;
         }
 
         for (int loop = 0; loop < 2; loop++)
         {
-            for (int dots = 1; dots <= 3; dots++)
-            {
-                if (winText != null && baseText != null)
-                {
-                    winText.text = baseText + new string('.', dots);
-                }
+            HideEllipsisDots();
 
-                yield return new WaitForSecondsRealtime(0.25f);
-            }
+            ShowEllipsisDot(ellipsis1);
+            yield return new WaitForSecondsRealtime(0.3f);
+
+            ShowEllipsisDot(ellipsis2);
+            yield return new WaitForSecondsRealtime(0.3f);
+
+            ShowEllipsisDot(ellipsis3);
+            yield return new WaitForSecondsRealtime(0.35f);
+
+            HideEllipsisDots();
+            yield return new WaitForSecondsRealtime(0.15f);
         }
 
         yield return new WaitForSecondsRealtime(0.1f);
@@ -710,6 +756,7 @@ public class LevelResultFlow : MonoBehaviour
 
     private void HideAllResults()
     {
+        HideEllipsisDots();
         if (winRoot != null && !IsProtectedRoot(winRoot)) winRoot.gameObject.SetActive(false);
         if (win1TextTransform != null) win1TextTransform.gameObject.SetActive(false);
         if (wrong1Root != null && !IsProtectedRoot(wrong1Root)) wrong1Root.gameObject.SetActive(false);
@@ -832,6 +879,49 @@ public class LevelResultFlow : MonoBehaviour
                 if (Normalize(image.sprite.name) == wanted)
                 {
                     return image.transform;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static Transform FindImageBySpriteName(string normalizedSpriteName)
+    {
+        string wanted = Normalize(normalizedSpriteName);
+        Image[] images = FindObjectsByType<Image>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
+
+        foreach (Image image in images)
+        {
+            if (image.sprite == null)
+            {
+                continue;
+            }
+
+            if (Normalize(image.sprite.name) == wanted)
+            {
+                return image.transform;
+            }
+        }
+
+        return null;
+    }
+
+    private static Transform FindByRawName(params string[] names)
+    {
+        Transform[] all = FindObjectsByType<Transform>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
+
+        foreach (string raw in names)
+        {
+            foreach (Transform candidate in all)
+            {
+                if (candidate.name.IndexOf(raw, System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return candidate;
                 }
             }
         }
