@@ -57,8 +57,25 @@ public class FolderPageController : MonoBehaviour
         OrderLayers();
         DisablePageRaycasts();
         SetupMiddleClick();
-        CreatePageButtons();
+        SetupPageButtons();
         ShowPage(0);
+        HideSceneDeleteSource();
+    }
+
+    private static void HideSceneDeleteSource()
+    {
+        Transform[] all = FindObjectsByType<Transform>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
+
+        foreach (Transform candidate in all)
+        {
+            string name = candidate.name.ToLowerInvariant();
+            if (name == "delete" || name.StartsWith("delete "))
+            {
+                candidate.gameObject.SetActive(false);
+            }
+        }
     }
 
     private void SetupMiddleClick()
@@ -191,7 +208,12 @@ public class FolderPageController : MonoBehaviour
         closeImage.preserveAspect = true;
         closeImage.raycastTarget = true;
 
-        Sprite deleteSprite = Resources.Load<Sprite>("相册-delete");
+        Sprite deleteSprite = FindSceneDeleteSprite();
+        if (deleteSprite == null)
+        {
+            deleteSprite = Resources.Load<Sprite>("相册-delete");
+        }
+
         if (deleteSprite != null)
         {
             closeImage.sprite = deleteSprite;
@@ -323,9 +345,166 @@ public class FolderPageController : MonoBehaviour
                 view = hitObject.AddComponent<MiddleOptionView>();
             }
 
-            view.Initialize(this, number, graphic);
+            view.Initialize(
+                this,
+                number,
+                graphic,
+                null);
             middleOptionViews.Add(view);
         }
+    }
+
+    private static Sprite LoadCheckmarkSprite()
+    {
+        Sprite source = Resources.Load<Sprite>("\u52fe\u52fe");
+        if (source == null)
+        {
+            Debug.LogWarning("FolderPageController: checkmark sprite (勾勾) was not found.");
+            return null;
+        }
+
+        Texture2D texture = source.texture;
+        if (texture == null || !texture.isReadable)
+        {
+            return source;
+        }
+
+        Color32[] pixels = texture.GetPixels32();
+        int minX = texture.width;
+        int maxX = -1;
+        int minY = texture.height;
+        int maxY = -1;
+
+        for (int y = 0; y < texture.height; y++)
+        {
+            for (int x = 0; x < texture.width; x++)
+            {
+                if (pixels[y * texture.width + x].a <= 10)
+                {
+                    continue;
+                }
+
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+        }
+
+        if (maxX < minX || maxY < minY)
+        {
+            return source;
+        }
+
+        Sprite cropped = Sprite.Create(
+            texture,
+            new Rect(minX, minY, maxX - minX + 1, maxY - minY + 1),
+            new Vector2(0.5f, 0.5f),
+            100f);
+        cropped.name = "MiddleCheckmark";
+        return cropped;
+    }
+
+    private static GameObject CreateMiddleCheckmark(
+        Transform label,
+        Image labelImage,
+        int number,
+        Sprite checkSprite,
+        GameObject copyRoot)
+    {
+        if (checkSprite == null || label == null || copyRoot == null)
+        {
+            return null;
+        }
+
+        RectTransform labelRect = label as RectTransform;
+        if (labelRect == null)
+        {
+            return null;
+        }
+
+        float boxSize = 26f;
+        Vector3 localPoint = new Vector3(
+            labelRect.rect.xMin + labelRect.rect.width * 0.24f,
+            labelRect.rect.center.y,
+            0f);
+
+        if (labelImage != null &&
+            labelImage.sprite != null &&
+            labelImage.sprite.texture != null &&
+            labelImage.sprite.texture.isReadable)
+        {
+            Texture2D texture = labelImage.sprite.texture;
+            Color32[] pixels = texture.GetPixels32();
+            int minX = texture.width;
+            int maxX = -1;
+            int minY = texture.height;
+            int maxY = -1;
+
+            for (int y = 0; y < texture.height; y++)
+            {
+                for (int x = 0; x < texture.width; x++)
+                {
+                    if (pixels[y * texture.width + x].a <= 10)
+                    {
+                        continue;
+                    }
+
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+
+            if (maxX >= minX && maxY >= minY)
+            {
+                float u0 = (float)minX / texture.width;
+                float u1 = (float)(maxX + 1) / texture.width;
+                float v0 = (float)minY / texture.height;
+                float v1 = (float)(maxY + 1) / texture.height;
+                Rect rect = labelRect.rect;
+                float left = Mathf.Lerp(rect.xMin, rect.xMax, u0);
+                float right = Mathf.Lerp(rect.xMin, rect.xMax, u1);
+                float bottom = Mathf.Lerp(rect.yMin, rect.yMax, v0);
+                float top = Mathf.Lerp(rect.yMin, rect.yMax, v1);
+                float nameHeight = Mathf.Max(1f, top - bottom);
+
+                boxSize = Mathf.Clamp(nameHeight * 1.45f, 18f, 70f);
+                localPoint = new Vector3(
+                    left - nameHeight * 1.45f,
+                    (bottom + top) * 0.5f,
+                    0f);
+            }
+        }
+
+        Vector3 world = labelRect.TransformPoint(localPoint);
+        Vector3 groupLocal = copyRoot.transform.InverseTransformPoint(world);
+
+        GameObject checkObject = new GameObject(
+            "MiddleCheckmark" + number,
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(Image));
+        checkObject.layer = 5;
+        checkObject.transform.SetParent(copyRoot.transform, false);
+
+        RectTransform checkRect = checkObject.GetComponent<RectTransform>();
+        checkRect.anchorMin = new Vector2(0.5f, 0.5f);
+        checkRect.anchorMax = new Vector2(0.5f, 0.5f);
+        checkRect.pivot = new Vector2(0.5f, 0.5f);
+        checkRect.anchoredPosition = groupLocal;
+        checkRect.sizeDelta = Vector2.one * boxSize;
+
+        Image checkImage = checkObject.GetComponent<Image>();
+        checkImage.sprite = checkSprite;
+        checkImage.color = Color.white;
+        checkImage.preserveAspect = true;
+        checkImage.raycastTarget = false;
+
+        checkObject.transform.SetAsLastSibling();
+        checkObject.SetActive(false);
+        return checkObject;
     }
 
     public void SelectMiddleFromDetail(int number)
@@ -579,39 +758,69 @@ public class FolderPageController : MonoBehaviour
         }
     }
 
-    private void CreatePageButtons()
+    private void SetupPageButtons()
     {
-        nextButton = CreateButton("FolderNextButton", true);
-        backButton = CreateButton("FolderBackButton", false);
+        nextButton = FindSceneButton("next");
+        backButton = FindSceneButton("back2");
+
+        SetupNavigationButton(nextButton, true);
+        SetupNavigationButton(backButton, false);
     }
 
-    private GameObject CreateButton(string objectName, bool next)
+    private GameObject FindSceneButton(string objectName)
     {
-        GameObject buttonObject = new GameObject(
-            objectName,
-            typeof(RectTransform),
-            typeof(CanvasRenderer),
-            typeof(Image),
-            typeof(Button));
-        buttonObject.layer = 5;
-        buttonObject.transform.SetParent(folderPanel, false);
+        Transform[] all = FindObjectsByType<Transform>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
+
+        string wanted = objectName.ToLowerInvariant();
+        foreach (Transform candidate in all)
+        {
+            if (candidate.name.ToLowerInvariant() == wanted)
+            {
+                return candidate.gameObject;
+            }
+        }
+
+        Debug.LogWarning("FolderPageController: '" + objectName + "' button was not found.");
+        return null;
+    }
+
+    private void SetupNavigationButton(GameObject buttonObject, bool next)
+    {
+        if (buttonObject == null)
+        {
+            return;
+        }
+
+        // Use the UI that is already placed in the scene. Keeping it under the
+        // folder makes it slide with the folder and appear above the pages.
+        buttonObject.transform.SetParent(folderPanel, true);
         buttonObject.transform.SetAsLastSibling();
 
-        RectTransform rect = buttonObject.GetComponent<RectTransform>();
-        rect.anchorMin = new Vector2(1f, 0f);
-        rect.anchorMax = new Vector2(1f, 0f);
-        rect.pivot = new Vector2(1f, 0f);
-        rect.anchoredPosition = next
-            ? new Vector2(-40f, 40f)
-            : new Vector2(-442f, 40f);
-        rect.sizeDelta = new Vector2(180f, 72f);
-
         Image image = buttonObject.GetComponent<Image>();
-        image.color = new Color(1f, 1f, 1f, 0.16f);
-        image.raycastTarget = true;
+        if (image != null)
+        {
+            image.raycastTarget = true;
+            if (image.sprite != null &&
+                image.sprite.texture != null &&
+                image.sprite.texture.isReadable)
+            {
+                image.alphaHitTestMinimumThreshold = 0.1f;
+            }
+        }
 
         Button button = buttonObject.GetComponent<Button>();
-        button.targetGraphic = image;
+        if (button == null)
+        {
+            button = buttonObject.AddComponent<Button>();
+        }
+
+        if (image != null)
+        {
+            button.targetGraphic = image;
+        }
+
         button.transition = Selectable.Transition.None;
         button.onClick.RemoveAllListeners();
         if (next)
@@ -622,24 +831,77 @@ public class FolderPageController : MonoBehaviour
         {
             button.onClick.AddListener(PreviousPage);
         }
+    }
 
-        GameObject label = new GameObject("Label", typeof(RectTransform), typeof(Text));
-        label.transform.SetParent(buttonObject.transform, false);
-        RectTransform labelRect = label.GetComponent<RectTransform>();
-        labelRect.anchorMin = Vector2.zero;
-        labelRect.anchorMax = Vector2.one;
-        labelRect.offsetMin = Vector2.zero;
-        labelRect.offsetMax = Vector2.zero;
+    private static Sprite FindSceneDeleteSprite()
+    {
+        Transform[] all = FindObjectsByType<Transform>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
 
-        Text text = label.GetComponent<Text>();
-        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        text.fontSize = 30;
-        text.alignment = TextAnchor.MiddleCenter;
-        text.color = Color.black;
-        text.raycastTarget = false;
-        text.text = next ? "NEXT  >" : "<  BACK";
+        foreach (Transform candidate in all)
+        {
+            string name = candidate.name.ToLowerInvariant();
+            if (name != "delete" && !name.StartsWith("delete "))
+            {
+                continue;
+            }
 
-        return buttonObject;
+            Image image = candidate.GetComponent<Image>();
+            if (image == null || image.sprite == null)
+            {
+                continue;
+            }
+
+            Sprite source = image.sprite;
+            Texture2D texture = source.texture;
+            if (texture != null && texture.isReadable)
+            {
+                Color32[] pixels = texture.GetPixels32();
+                int minX = texture.width;
+                int maxX = -1;
+                int minY = texture.height;
+                int maxY = -1;
+
+                for (int y = 0; y < texture.height; y++)
+                {
+                    for (int x = 0; x < texture.width; x++)
+                    {
+                        if (pixels[y * texture.width + x].a <= 10)
+                        {
+                            continue;
+                        }
+
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+                }
+
+                if (maxX >= minX && maxY >= minY)
+                {
+                    Rect rect = new Rect(
+                        minX,
+                        minY,
+                        maxX - minX + 1,
+                        maxY - minY + 1);
+                    Sprite cropped = Sprite.Create(
+                        texture,
+                        rect,
+                        new Vector2(0.5f, 0.5f),
+                        100f);
+                    cropped.name = "MiddleDeleteIcon";
+                    candidate.gameObject.SetActive(false);
+                    return cropped;
+                }
+            }
+
+            candidate.gameObject.SetActive(false);
+            return source;
+        }
+
+        return null;
     }
 
     private void NextPage()

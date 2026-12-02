@@ -40,6 +40,8 @@ public class LevelResultFlow : MonoBehaviour
     private GameObject wrong2ClickCatcher;
 
     private bool isResolving;
+    private bool isWrongChoiceResolving;
+    private bool isLeavingLevel;
     private GameObject selectionOverlayCanvas;
     private Transform selectionGroup;
 
@@ -159,6 +161,16 @@ public class LevelResultFlow : MonoBehaviour
             "wrong-choose 1");
         wrong2Root = FindNamed("wrong2");
         wrong2Text = FindNamed("wrong2-1", "wrong2_1", "wrong21");
+
+        if (wrongChooseRetry == null)
+        {
+            Debug.LogWarning("LevelResultFlow: wrong-choose was not found.");
+        }
+
+        if (wrongChooseEnd == null)
+        {
+            Debug.LogWarning("LevelResultFlow: wrong-choose (1) was not found.");
+        }
 
         if (IsProtectedRoot(winRoot))
         {
@@ -296,8 +308,8 @@ public class LevelResultFlow : MonoBehaviour
         if (wrong2Root != null) wrong2Root.gameObject.SetActive(false);
         if (wrong2Text != null) wrong2Text.gameObject.SetActive(false);
 
-        SetupClickable(wrong1Retry, OnRetry);
-        SetupClickable(wrong1End, OnEndGame);
+        SetupClickable(wrong1Retry, OnSelectWrongRetry);
+        SetupClickable(wrong1End, OnSelectWrongEnd);
         SetupClickable(wrongChooseRetry, OnRetry);
         SetupClickable(wrongChooseEnd, OnEndGame);
 
@@ -386,7 +398,8 @@ public class LevelResultFlow : MonoBehaviour
             typeof(Image),
             typeof(Button));
         catcher.layer = 5;
-        catcher.transform.SetParent(wrong2Root, false);
+        Transform catcherParent = wrong2Root.parent != null ? wrong2Root.parent : wrong2Root;
+        catcher.transform.SetParent(catcherParent, false);
         catcher.transform.SetAsLastSibling();
 
         RectTransform rect = catcher.GetComponent<RectTransform>();
@@ -707,40 +720,80 @@ public class LevelResultFlow : MonoBehaviour
 
     private void OnSelectWrongRetry()
     {
-        if (wrongChooseEnd != null) wrongChooseEnd.gameObject.SetActive(false);
-        if (wrongChooseRetry == null)
+        if (isWrongChoiceResolving || isLeavingLevel)
         {
-            OnRetry();
             return;
         }
 
-        wrongChooseRetry.gameObject.SetActive(true);
-        wrongChooseRetry.SetAsLastSibling();
+        isWrongChoiceResolving = true;
+        if (wrongChooseEnd != null) wrongChooseEnd.gameObject.SetActive(false);
+
+        if (wrongChooseRetry != null)
+        {
+            wrongChooseRetry.gameObject.SetActive(true);
+            wrongChooseRetry.SetAsLastSibling();
+        }
+
+        StartCoroutine(ConfirmWrongChoice(true));
     }
 
     private void OnSelectWrongEnd()
     {
-        if (wrongChooseRetry != null) wrongChooseRetry.gameObject.SetActive(false);
-        if (wrongChooseEnd == null)
+        if (isWrongChoiceResolving || isLeavingLevel)
         {
-            OnEndGame();
             return;
         }
 
-        wrongChooseEnd.gameObject.SetActive(true);
-        wrongChooseEnd.SetAsLastSibling();
+        isWrongChoiceResolving = true;
+        if (wrongChooseRetry != null) wrongChooseRetry.gameObject.SetActive(false);
+
+        if (wrongChooseEnd != null)
+        {
+            wrongChooseEnd.gameObject.SetActive(true);
+            wrongChooseEnd.SetAsLastSibling();
+        }
+
+        StartCoroutine(ConfirmWrongChoice(false));
+    }
+
+    private IEnumerator ConfirmWrongChoice(bool retry)
+    {
+        yield return new WaitForSecondsRealtime(0.55f);
+
+        if (retry)
+        {
+            OnRetry();
+        }
+        else
+        {
+            OnEndGame();
+        }
     }
 
     private void OnRetry()
     {
-        // Retry keeps the current run's photos and the failure count.
+        if (isLeavingLevel)
+        {
+            return;
+        }
+
+        isLeavingLevel = true;
+        // Retry returns to the start of this level and keeps the photos taken
+        // in this level plus the failure count.
         LevelRunState.BeginLevel(level);
         SceneFadeOverlay.FadeOutAndLoad(
-            SceneManager.GetActiveScene().name, 0.2f);
+            LevelProgress.GetLevelSceneName(level), 0.2f);
     }
 
     private void OnEndGame()
     {
+        if (isLeavingLevel)
+        {
+            return;
+        }
+
+        isLeavingLevel = true;
+        LevelRunState.ClearCurrentLevelPhotos();
         LevelRunState.ResetFailure(level);
         LevelRunState.ResetPhotoTracking();
         SceneFadeOverlay.FadeOutAndLoad("StartMenu", 0.2f);

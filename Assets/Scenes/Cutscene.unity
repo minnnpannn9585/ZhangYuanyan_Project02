@@ -287,7 +287,9 @@ MonoBehaviour:
     - {fileID: 349472513}
     imagesToFadeOut: []
   - dialogue: 
-    imagesToFadeIn: []
+    imagesToFadeIn:
+    - {fileID: 1615860897}
+    - {fileID: 1551910537}
     imagesToFadeOut:
     - {fileID: 1854251239}
     - {fileID: 1440035510}

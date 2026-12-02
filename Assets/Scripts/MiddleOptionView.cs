@@ -14,24 +14,41 @@ public class MiddleOptionView : MonoBehaviour, IPointerEnterHandler, IPointerExi
 
     private FolderPageController owner;
     private Graphic target;
+    private GameObject checkmark;
     private Vector3 baseScale;
     private bool selected;
 
-    public void Initialize(FolderPageController pageOwner, int number, Graphic graphic)
+    public void Initialize(FolderPageController pageOwner, int number, Graphic graphic, GameObject check)
     {
         owner = pageOwner;
         Number = number;
         target = graphic;
+        checkmark = check;
         baseScale = graphic.transform.localScale;
+
+        if (checkmark != null)
+        {
+            checkmark.SetActive(false);
+        }
     }
 
     public void OnPointerEnter(PointerEventData eventData)
     {
+        if (checkmark != null)
+        {
+            checkmark.SetActive(true);
+        }
+
         Apply(true);
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
+        if (checkmark != null)
+        {
+            checkmark.SetActive(false);
+        }
+
         Apply(selected);
     }
 
