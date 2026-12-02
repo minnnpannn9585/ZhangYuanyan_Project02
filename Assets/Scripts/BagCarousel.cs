@@ -11,12 +11,16 @@ using UnityEngine.UI;
 /// </summary>
 public class BagCarousel : MonoBehaviour
 {
-    private const float MoveDuration = 0.55f;
-    private const float Bag1CenterScale = 1f;
-    private const float Bag1SideScale = 0.5f;
-    private const float FullCanvasCenterScale = 1.6f;
-    private const float FullCanvasSideScale = 1f;
-    private const int MaxBagCount = 3;
+    [Header("Carousel Look")]
+    [Tooltip("Duration of the left/right switching animation in seconds.")]
+    [SerializeField] private float moveDuration = 0.55f;
+    [Tooltip("Scale of the bag in the centre slot.")]
+    [SerializeField] private float centerBagScale = 1.6f;
+    [Tooltip("Scale of the bags in the side slots (left and right share this size).")]
+    [SerializeField] private float sideBagScale = 1f;
+    [Tooltip("How many level bags the carousel manages.")]
+    [SerializeField] private int maxBagCount = 5;
+
     private const float CenterEnterOffset = 700f;
 
     // The whole carousel is lifted a little and the side bags are kept close
@@ -24,12 +28,6 @@ public class BagCarousel : MonoBehaviour
     private const float BagVerticalOffset = 68f;
     private const float SideVerticalOffset = 30f;
     private const float SideDistanceFactor = 1f;
-
-    // Level 1's real clear condition is not implemented yet. Until it is,
-    // every bag after Bag 1 must stay on its grey "-1" visual and stay locked,
-    // even if an old test run left a completion key behind.
-    private const bool NextBagUnlockEnabled = true;
-    private const bool UnlockAllBags = false;
 
     private static readonly Vector2 SharedBagSize =
         new Vector2(1231.6f, 692.7617f);
@@ -64,6 +62,12 @@ public class BagCarousel : MonoBehaviour
     private Transform sourceShadow;
     private GameObject leftArrowHit;
     private GameObject rightArrowHit;
+    private GameObject leftArrow;
+    private GameObject rightArrow;
+    private Button leftArrowButton;
+    private Button rightArrowButton;
+    private Image leftArrowImage;
+    private Image rightArrowImage;
     private Vector2 centerPosition;
     private Vector2 leftPosition;
     private Vector2 rightPosition;
@@ -111,7 +115,7 @@ public class BagCarousel : MonoBehaviour
         SetupArrow("LeftArrow", -1);
         SetupArrow("RightArrow", 1);
 
-        for (int level = 1; level <= MaxBagCount; level++)
+        for (int level = 1; level <= maxBagCount; level++)
         {
             GameObject colored =
                 FindAny("BagButton" + level) ??
@@ -169,13 +173,11 @@ public class BagCarousel : MonoBehaviour
         for (int i = 0; i < entries.Count; i++)
         {
             BagEntry entry = entries[i];
-            entry.CenterScale = FullCanvasCenterScale;
-            entry.SideScale = FullCanvasSideScale;
+            entry.CenterScale = centerBagScale;
+            entry.SideScale = sideBagScale;
             entry.VisualOffsetY = FullCanvasBagVisualOffsetY;
             CreateShadow(entry, i == 0);
         }
-
-        HideExtraBags();
 
         if (leftArrowHit != null)
         {
@@ -228,7 +230,7 @@ public class BagCarousel : MonoBehaviour
 
             if (entry.LockedRect != null)
             {
-                entry.LockedRect.sizeDelta = SharedBagSize;
+                entry.LockedRect.sizeDelta = entry.ColoredRect.sizeDelta;
                 entry.LockedRect.localRotation = Quaternion.identity;
             }
         }
@@ -276,29 +278,6 @@ public class BagCarousel : MonoBehaviour
         AddGlow(locked, level, true);
 
         return entry;
-    }
-
-    private void HideExtraBags()
-    {
-        string[] prefixes = { "BagButton", "BagBotton", "BackButton" };
-
-        for (int level = MaxBagCount + 1; level <= 5; level++)
-        {
-            foreach (string prefix in prefixes)
-            {
-                GameObject colored = FindAny(prefix + level);
-                if (colored != null)
-                {
-                    colored.SetActive(false);
-                }
-
-                GameObject locked = FindAny(prefix + level + "-1");
-                if (locked != null)
-                {
-                    locked.SetActive(false);
-                }
-            }
-        }
     }
 
     private static void AddGlow(GameObject target, int level, bool locked)    {
@@ -399,10 +378,16 @@ public class BagCarousel : MonoBehaviour
         button.onClick.RemoveAllListeners();
         if (direction < 0)
         {
+            leftArrow = arrow;
+            leftArrowImage = image;
+            leftArrowButton = button;
             button.onClick.AddListener(MoveLeft);
         }
         else
         {
+            rightArrow = arrow;
+            rightArrowImage = image;
+            rightArrowButton = button;
             button.onClick.AddListener(MoveRight);
         }
 
@@ -544,18 +529,12 @@ public class BagCarousel : MonoBehaviour
 
         foreach (BagEntry entry in entries)
         {
-            bool previousCleared =
-                NextBagUnlockEnabled && LevelProgress.IsCompleted(entry.Level - 1);
-            bool unlocked = UnlockAllBags || entry.Level == 1 || previousCleared;
+            bool previousCleared = LevelProgress.IsCompleted(entry.Level - 1);
+            bool unlocked = entry.Level == 1 || previousCleared;
 
-            // Bag 1 gets a one-time grey -> green intro. Every later bag flips
-            // to its coloured version only when the previous level's real clear
-            // condition has been implemented and satisfied.
-            bool colored = UnlockAllBags
-                ? true
-                : entry.Level == 1
-                    ? LevelProgress.IsBag1IntroPlayed
-                    : previousCleared;
+            // A bag only turns to its coloured version once that level has
+            // actually been cleared; everything else stays on the grey "-1".
+            bool colored = LevelProgress.IsCompleted(entry.Level);
 
             entry.IsUnlocked = unlocked;
             entry.IsColored = colored;
@@ -785,6 +764,8 @@ public class BagCarousel : MonoBehaviour
                 }
             }
         }
+
+        UpdateArrowState();
     }
 
     private static void ApplyRaycastState(BagEntry entry)
@@ -798,6 +779,45 @@ public class BagCarousel : MonoBehaviour
         if (entry.LockedImage != null)
         {
             entry.LockedImage.raycastTarget = !entry.IsColored;
+        }
+    }
+
+    /// <summary>
+    /// The left arrow is disabled on the first bag and the right arrow on the
+    /// last one. Disabled arrows are dimmed so they read as "not pressable".
+    /// </summary>
+    private void UpdateArrowState()
+    {
+        bool canLeft = centerIndex > 0;
+        bool canRight = entries.Count > 0 && centerIndex < entries.Count - 1;
+
+        SetArrowState(leftArrowButton, leftArrowImage, canLeft);
+        SetArrowState(rightArrowButton, rightArrowImage, canRight);
+
+        Button hit;
+        if (leftArrowHit != null && leftArrowHit.TryGetComponent(out hit))
+        {
+            hit.interactable = canLeft;
+        }
+
+        if (rightArrowHit != null && rightArrowHit.TryGetComponent(out hit))
+        {
+            hit.interactable = canRight;
+        }
+    }
+
+    private static void SetArrowState(Button button, Image image, bool enabled)
+    {
+        if (button != null)
+        {
+            button.interactable = enabled;
+        }
+
+        if (image != null)
+        {
+            Color color = image.color;
+            color.a = enabled ? 1f : 0.35f;
+            image.color = color;
         }
     }
 
@@ -882,10 +902,10 @@ public class BagCarousel : MonoBehaviour
         }
 
         float timer = 0f;
-        while (timer < MoveDuration)
+        while (timer < moveDuration)
         {
             timer += Time.unscaledDeltaTime;
-            float progress = Mathf.Clamp01(timer / MoveDuration);
+            float progress = Mathf.Clamp01(timer / moveDuration);
             float eased = Mathf.SmoothStep(0f, 1f, progress);
 
             for (int i = 0; i < count; i++)
@@ -937,6 +957,7 @@ public class BagCarousel : MonoBehaviour
         }
 
         isAnimating = false;
+        UpdateArrowState();
     }
 
     private Vector2 GetSlotPosition(int offset)

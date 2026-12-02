@@ -173,6 +173,7 @@ public class StartMenu : MonoBehaviour
     private void StartNewGame()
     {
         LevelProgress.ResetBag1Intro();
+        LevelProgress.ResetAll();
 
         string sceneName = string.IsNullOrWhiteSpace(newGameSceneName)
             ? DefaultStartSceneName

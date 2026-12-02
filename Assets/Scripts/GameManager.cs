@@ -47,11 +47,6 @@ public class GameManager : MonoBehaviour
     private void Start()
     {
         RefreshLevelSelect();
-
-        if (bagCarousel != null)
-        {
-            bagCarousel.BeginIntroIfNeeded();
-        }
     }
 
     public void RefreshLevelSelect()
