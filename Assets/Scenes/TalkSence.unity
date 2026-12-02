@@ -1253,7 +1253,7 @@ MonoBehaviour:
   contentTmpText: {fileID: 0}
   nextButton: {fileID: 0}
   nextHint: {fileID: 0}
-  dialogueFont: {fileID: 0}
+  dialogueFont: {fileID: 12800000, guid: 2063d863a2444a17924df3550a649f30, type: 3}
   onFinished:
     m_PersistentCalls:
       m_Calls: []

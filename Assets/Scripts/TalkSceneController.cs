@@ -171,6 +171,8 @@ public class TalkSceneController : MonoBehaviour
             speakerTmpText.text = hasSpeaker ? value : string.Empty;
             speakerTmpText.gameObject.SetActive(hasSpeaker);
         }
+
+        WarnMissingGlyphs(value);
     }
 
     private void SetContent(string value)
@@ -185,6 +187,30 @@ public class TalkSceneController : MonoBehaviour
         if (contentTmpText != null)
         {
             contentTmpText.text = content;
+        }
+
+        WarnMissingGlyphs(content);
+    }
+
+    /// <summary>
+    /// Logs a warning for every character the assigned font cannot render,
+    /// so a missing glyph shows up as a clear message instead of a silent box.
+    /// </summary>
+    private void WarnMissingGlyphs(string value)
+    {
+        if (dialogueFont == null || string.IsNullOrEmpty(value))
+        {
+            return;
+        }
+
+        foreach (char c in value)
+        {
+            if (!dialogueFont.HasCharacter(c))
+            {
+                Debug.LogWarning(
+                    $"TalkSceneController: font '{dialogueFont.name}' has no glyph for " +
+                    $"'{c}' (U+{(int)c:X4}), it will render as an empty box.");
+            }
         }
     }
 

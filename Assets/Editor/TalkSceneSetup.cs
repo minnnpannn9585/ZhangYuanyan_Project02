@@ -146,6 +146,12 @@ public static class TalkSceneSetup
         serialized.FindProperty("nextSceneName").stringValue = "SampleScene";
         serialized.FindProperty("advanceWithSpace").boolValue = true;
         serialized.FindProperty("advanceWithClick").boolValue = true;
+
+        Font dialogueFont = AssetDatabase.LoadAssetAtPath<Font>("Assets/Fonts/BrandonGrotesque-Black.ttf");
+        if (dialogueFont != null)
+        {
+            serialized.FindProperty("dialogueFont").objectReferenceValue = dialogueFont;
+        }
         serialized.ApplyModifiedPropertiesWithoutUndo();
 
         Selection.activeGameObject = uiRoot;
