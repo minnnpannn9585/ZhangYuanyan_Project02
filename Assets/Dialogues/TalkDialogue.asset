@@ -14,42 +14,91 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   lines:
   - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
-    character: {fileID: 21300000, guid: 3e268c43a54c6124696b6dcd98d4d2cf, type: 3}
-    speakerName: 警官
-    dialogueText: 你好, 我是值班警官。有什么可以帮你的吗?
-  - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
     character: {fileID: 0}
-    speakerName: 我
-    dialogueText: 你好, 警官。我是来报失的。
+    speakerName: 
+    dialogueText: 'Footsteps.
+
+      A car comes to a stop.
+
+      The car door clicks
+      shut.'
   - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
     character: {fileID: 21300000, guid: 326d1d5975d3dfc4fa99aa536cb2c9c0, type: 3}
-    speakerName: 警官
-    dialogueText: 别着急, 慢慢说。丢了什么?
-  - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
-    character: {fileID: 0}
-    speakerName: 我
-    dialogueText: 一个黑色的手提包, 里面有很重要的东西。
-  - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
-    character: {fileID: 21300000, guid: 4434f804f5f75014a8d18496a2ec9e82, type: 3}
-    speakerName: 警官
-    dialogueText: 我们今天早上确实捡到一个包。
+    speakerName: "          \uFF1F"
+    dialogueText: "You\u2019re Tian Xiaocan, right? I just got back from a call.
+      Didn\u2019t expect to run into you here."
+    fadeInCharacterOnShow: 1
   - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
     character: {fileID: 21300000, guid: 069e5c8ff0ae2be4fba241c5c638aa24, type: 3}
-    speakerName: 警官
-    dialogueText: 你跟我来确认一下, 看看是不是你的。
-  - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
-    character: {fileID: 0}
-    speakerName: 我
-    dialogueText: 好的, 麻烦您了。
+    speakerName: Officer Wang
+    dialogueText: "Welcome aboard. I\u2019m Officer Wang, your field training officer.
+      My name\u2019s Wang Hai. You can call me Master Wang."
   - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
     character: {fileID: 21300000, guid: 628678150f114f047af381da558183f4, type: 3}
-    speakerName: 警官
-    dialogueText: 就是这里, 你仔细看看。
+    speakerName: '        Me'
+    dialogueText: "Hello, Officer Wang. I\u2019m Tian Xiaocan, a recent graduate
+      from the Municipal Police Academy. I\u2019d appreciate your guidance \ngoing
+      forward."
   - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
+    character: {fileID: 21300000, guid: 628678150f114f047af381da558183f4, type: 3}
+    speakerName: Officer Wang
+    dialogueText: Haha, hello. I know about you. The academy sent over your file
+      already. Impressive work, kid.
+  - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
+    character: {fileID: 21300000, guid: 628678150f114f047af381da558183f4, type: 3}
+    speakerName: Officer Wang
+    dialogueText: Let me show you around and walk you through the work.
+  - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
+    character: {fileID: 21300000, guid: 069e5c8ff0ae2be4fba241c5c638aa24, type: 3}
+    speakerName: Officer Wang
+    dialogueText: This is the office. We usually gather here to discuss cases. We
+      also handle smaller matters here on a day-to-day basis...
+  - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
+    character: {fileID: 21300000, guid: 628678150f114f047af381da558183f4, type: 3}
+    speakerName: Officer Wang
+    dialogueText: "This county stays pretty quiet most days. Work is usually laid-back.
+      We get the occasional lost-and-found calls. That\u2019ll likely be \nyour starting
+      work."
+  - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
+    character: {fileID: 21300000, guid: 4434f804f5f75014a8d18496a2ec9e82, type: 3}
+    speakerName: Officer Wang
+    dialogueText: "We won\u2019t pile tough assignments on you as the new recruit.
+      Just start small, take it step by step."
+  - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
+    character: {fileID: 21300000, guid: 069e5c8ff0ae2be4fba241c5c638aa24, type: 3}
+    speakerName: '        Me'
+    dialogueText: Thanks, sir. Is there anything I can get started on today?
+  - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
+    character: {fileID: 21300000, guid: 4434f804f5f75014a8d18496a2ec9e82, type: 3}
+    speakerName: Officer Wang
+    dialogueText: "You\u2019re eager! That\u2019s the spirit for a young officer.
+      Speaking of work, a few locals reported missing bags recently. You can help
+      \nthem claim their belongings."
+  - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
+    character: {fileID: 21300000, guid: 628678150f114f047af381da558183f4, type: 3}
+    speakerName: '        Me'
+    dialogueText: "Oh\u2026 Alright. Thanks\u2026 Master Wang."
+  - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
+    character: {fileID: 21300000, guid: 4434f804f5f75014a8d18496a2ec9e82, type: 3}
+    speakerName: Officer Wang
+    dialogueText: "Alright, go ahead and get to it. I\u2019ve got other things to
+      take care of, so I\u2019ll leave you to it. Look around, get settled, and do
+      good \nwork."
+  - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
+    character: {fileID: 21300000, guid: 4434f804f5f75014a8d18496a2ec9e82, type: 3}
+    speakerName: '        Me'
+    dialogueText: Ah, over here...
+    fadeOutCharacterOnAdvance: 1
+  - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
     character: {fileID: 0}
-    speakerName: 我
-    dialogueText: 没错, 就是它! 太感谢你们了!
-  - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
-    character: {fileID: 21300000, guid: 0b445dd3ed22d0743aa1407dc04a639d, type: 3}
-    speakerName: 警官
-    dialogueText: 不客气, 这是我们应该做的。
+    speakerName: '        Me'
+    dialogueText: "Everything looks so worn\u2026 Nothing seems updated. It feels
+      like stepping back more than a decade ago\u2026"
+  - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
+    character: {fileID: 0}
+    speakerName: '        Me'
+    dialogueText: "\uFF08Stares at the bags piled on the bench by the entrance\uFF09"
+  - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
+    character: {fileID: 0}
+    speakerName: '        Me'
+    dialogueText: Better get to work!

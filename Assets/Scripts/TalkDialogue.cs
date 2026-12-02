@@ -13,6 +13,12 @@ public class TalkDialogueLine
     public Sprite character;
     public string speakerName;
     [TextArea(2, 8)] public string dialogueText;
+
+    [Tooltip("When checked, advancing from this line fades the character out before showing the next line.")]
+    public bool fadeOutCharacterOnAdvance;
+
+    [Tooltip("When checked, this line's character fades in before the text starts typing (only when the character was previously hidden).")]
+    public bool fadeInCharacterOnShow;
 }
 
 /// <summary>
