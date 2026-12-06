@@ -52,27 +52,28 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
     private string line;
     private float elapsed;
     private int visibleCharacters;
-    private int stepStartedFrame;
     private GameObject cycle1;
     private GameObject cycle2;
     private RectTransform folderTipTarget;
-    private RectTransform folderEntryTrigger;
-    private Vector3 folderEntryBaseScale;
+    private GameObject inputShield;
     private CanvasGroup pulse;
     private float pulseBaseAlpha;
     private float pulseStartedAt;
     private RectTransform middleTarget;
 
     public bool CanToggleCamera =>
-        step == Step.Complete || step == Step.Viewfinder ||
-        (step == Step.Camera && Time.frameCount != stepStartedFrame);
+        !TutorialInputShield.IsActive &&
+        (step == Step.Complete || step == Step.Viewfinder || step == Step.Camera);
 
-    public bool CanOpenAlbum => step == Step.Album || step == Step.Complete;
+    public bool CanOpenAlbum =>
+        !TutorialInputShield.IsActive && (step == Step.Album || step == Step.Complete);
     private bool FolderTutorialInactive => step < Step.FolderEntry || step == Step.Complete;
-    public bool CanOpenFolder => FolderTutorialInactive || step == Step.FolderEntry;
+    public bool CanOpenFolder =>
+        !TutorialInputShield.IsActive && (FolderTutorialInactive || step == Step.FolderEntry);
     public bool CanCloseFolder =>
         FolderTutorialInactive || step == Step.WrapUp || step == Step.WrapUpEnd;
-    public bool CanOpenMiddle => FolderTutorialInactive || step == Step.Middle;
+    public bool CanOpenMiddle =>
+        !TutorialInputShield.IsActive && (FolderTutorialInactive || step == Step.Middle);
     public bool IsInspectingMiddle => step == Step.MiddleDetail;
     public static bool WaitingForBoardReturn => session == SessionStep.Intro || session == SessionStep.Board;
 
@@ -106,80 +107,67 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
 
     private void Update()
     {
-        if (folderEntryTrigger != null)
-        {
-            // Highlight the folder itself while the entry prompt is active:
-            // a repeating scale bump so it "moves", on top of the SetPulse
-            // alpha flash so it "blinks".
-            float bump = TutorialTip.PulseBump(pulseStartedAt);
-            folderEntryTrigger.localScale = folderEntryBaseScale * (1f + 0.18f * bump);
-        }
-
         if (pulse != null)
         {
             pulse.alpha = pulseBaseAlpha * TutorialTip.PulseAlpha(pulseStartedAt);
         }
 
-        if (step == Step.Welcome && Input.GetMouseButtonUp(0))
+        if (inputShield != null && inputShield.activeSelf)
         {
-            step = Step.Camera;
-            stepStartedFrame = Time.frameCount;
-            PlayLine(CameraLine);
-            ShowTip(cameraIcon, -40f);
+            UpdateTyping();
+            if (visibleCharacters == line.Length)
+            {
+                TutorialInputShield.Hide(inputShield);
+                OnLineFinished();
+            }
+
+            return;
         }
 
-        if (step == Step.Confirmation && Time.frameCount != stepStartedFrame && Input.GetMouseButtonUp(0))
+        if (!Input.GetMouseButtonDown(0))
         {
-            if (visibleCharacters < line.Length)
-            {
-                visibleCharacters = line.Length;
-                subtitle.text = line;
-            }
-            else
-            {
+            return;
+        }
+
+        switch (step)
+        {
+            case Step.Welcome:
+                step = Step.Camera;
+                PlayLine(CameraLine);
+                break;
+            case Step.Confirmation:
                 step = Step.ClearCondition;
                 ShowPortrait(false);
                 PlayLine(ClearConditionLine);
-            }
-        }
-
-        if ((step == Step.WrapUp || step == Step.WrapUpEnd) &&
-            Time.frameCount != stepStartedFrame && Input.GetMouseButtonUp(0))
-        {
-            if (visibleCharacters < line.Length)
-            {
-                visibleCharacters = line.Length;
-                subtitle.text = line;
-            }
-            else if (step == Step.WrapUp)
-            {
-                // First wrap-up line done: swap the portrait to cycle2 and
-                // show the second line.
+                break;
+            case Step.WrapUp:
                 step = Step.WrapUpEnd;
-                stepStartedFrame = Time.frameCount;
                 ShowPortrait(true);
                 PlayLine(WrapUpLine2);
-            }
-            else
-            {
+                break;
+            case Step.WrapUpEnd:
                 FinishTutorial();
-            }
+                break;
         }
+    }
 
-        if (step == Step.Welcome || step == Step.Camera || step == Step.Album ||
-            step == Step.FolderEntry || step == Step.Confirmation || step == Step.ClearCondition ||
-            step == Step.WrapUp || step == Step.WrapUpEnd)
+    private void OnLineFinished()
+    {
+        if (step == Step.Camera)
         {
-            UpdateTyping();
+            ShowTip(cameraIcon, -40f);
         }
-
-        if (step == Step.ClearCondition && visibleCharacters == line.Length)
+        else if (step == Step.Album)
+        {
+            ShowTip(albumIcon, 40f);
+        }
+        else if (step == Step.ClearCondition)
         {
             step = Step.Middle;
             SetPulse(middleTarget);
         }
 
-        if (step == Step.FolderEntry && folderTipTarget != null && visibleCharacters == line.Length)
+        else if (step == Step.FolderEntry && folderTipTarget != null)
         {
             tip.ShowBeside(folderTipTarget);
             folderTipTarget = null;
@@ -210,7 +198,6 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         {
             step = Step.Album;
             PlayLine(AlbumLine);
-            ShowTip(albumIcon, 40f);
         }
         else
         {
@@ -244,9 +231,6 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         }
 
         folderTipTarget = trigger;
-        folderEntryTrigger = trigger;
-        folderEntryBaseScale = trigger.localScale;
-        SetPulse(trigger);
     }
 
     public bool BeginFolderTutorial()
@@ -258,7 +242,6 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
 
         step = Step.FolderOpening;
         folderTipTarget = null;
-        StopFolderEntryPulse();
         SetDialogueVisible(false);
         tip.Hide();
         return true;
@@ -269,13 +252,13 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         if (step == Step.FolderOpening)
         {
             step = Step.FolderBack;
-            StopFolderEntryPulse();
             SetPulse(back);
         }
     }
 
     public bool CanTurnFolderPage(bool next) =>
-        FolderTutorialInactive || (next ? step == Step.FolderNext : step == Step.FolderBack);
+        !TutorialInputShield.IsActive &&
+        (FolderTutorialInactive || (next ? step == Step.FolderNext : step == Step.FolderBack));
 
     public void OnFolderPageTurned(bool next, RectTransform nextButton, RectTransform middle)
     {
@@ -287,7 +270,6 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         else if (next && step == Step.FolderNext)
         {
             step = Step.Confirmation;
-            stepStartedFrame = Time.frameCount;
             middleTarget = middle;
             SetPulse(null);
             ShowPortrait(true);
@@ -315,7 +297,6 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         // The file-folder part of the tutorial is over. Show the wrap-up
         // dialogue before freeing the scene for normal play.
         step = Step.WrapUp;
-        stepStartedFrame = Time.frameCount;
         ShowPortrait(false);
         PlayLine(WrapUpLine1);
         return true;
@@ -331,7 +312,8 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
     {
         step = Step.Complete;
         SetDialogueVisible(false);
-        StopFolderEntryPulse();
+        SetPulse(null);
+        TutorialInputShield.Hide(inputShield);
         tip.Hide();
     }
 
@@ -342,21 +324,6 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         SetDialogueVisible(true);
         dialogueBox.transform.SetAsLastSibling();
         portraitBox.transform.SetAsLastSibling();
-    }
-
-    /// <summary>
-    /// Ends the folder-entry highlight: restores the icon's scale and stops
-    /// the alpha pulse started in <see cref="GuideFolderEntry"/>.
-    /// </summary>
-    private void StopFolderEntryPulse()
-    {
-        if (folderEntryTrigger != null)
-        {
-            folderEntryTrigger.localScale = folderEntryBaseScale;
-            folderEntryTrigger = null;
-        }
-
-        SetPulse(null);
     }
 
     private void SetPulse(RectTransform target)
@@ -391,10 +358,11 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
 
     private void PlayLine(string text)
     {
-        line = text;
+        line = text ?? string.Empty;
         elapsed = 0f;
         visibleCharacters = 0;
         subtitle.text = string.Empty;
+        TutorialInputShield.Show(ref inputShield, transform);
     }
 
     private void UpdateTyping()

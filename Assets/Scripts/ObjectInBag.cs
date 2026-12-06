@@ -27,7 +27,7 @@ public class ObjectInBag : MonoBehaviour
 
     private void Update()
     {
-        if (isDragging && Input.GetMouseButtonUp(0))
+        if (isDragging && (TutorialInputShield.IsActive || Input.GetMouseButtonUp(0)))
         {
             EndDrag();
         }
@@ -44,6 +44,11 @@ public class ObjectInBag : MonoBehaviour
 
     public void BeginDrag()
     {
+        if (TutorialInputShield.IsActive)
+        {
+            return;
+        }
+
         if (mainCamera == null)
         {
             mainCamera = Camera.main;

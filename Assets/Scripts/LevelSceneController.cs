@@ -167,7 +167,7 @@ public class LevelSceneController : MonoBehaviour
 
     private void Update()
     {
-        if (!isLeaving && Input.GetKeyDown(KeyCode.Escape))
+        if (!isLeaving && !TutorialInputShield.IsActive && Input.GetKeyDown(KeyCode.Escape))
         {
             ReturnToLevelSelect(false);
         }

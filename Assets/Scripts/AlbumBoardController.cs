@@ -63,6 +63,7 @@ public sealed class AlbumBoardController : MonoBehaviour
     private BoardThread previewThread;
     private bool connecting;
     private bool transitioning;
+    private GameObject guideInputShield;
 
     private bool IsOpen => boardOverlay.gameObject.activeSelf;
     public bool BlocksAlbumInput => !guideCompleted || IsOpen;
@@ -200,7 +201,7 @@ public sealed class AlbumBoardController : MonoBehaviour
         guideSubtitle.text = string.Empty;
         guide.SetActive(true);
         guide.transform.SetAsLastSibling();
-        tip.Show(boardIcon.rectTransform.anchoredPosition + new Vector2(63f, 56f));
+        TutorialInputShield.Show(ref guideInputShield, boardIcon.transform.parent);
 
         float elapsed = 0f;
         int visible = 0;
@@ -216,11 +217,14 @@ public sealed class AlbumBoardController : MonoBehaviour
 
             yield return null;
         }
+
+        TutorialInputShield.Hide(guideInputShield);
+        tip.Show(boardIcon.rectTransform.anchoredPosition + new Vector2(63f, 56f));
     }
 
     private void OpenBoard()
     {
-        if (transitioning || IsOpen || album?.IsViewingPhoto == true)
+        if (TutorialInputShield.IsActive || transitioning || IsOpen || album?.IsViewingPhoto == true)
         {
             return;
         }
