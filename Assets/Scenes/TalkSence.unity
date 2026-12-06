@@ -1406,7 +1406,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   dialogue: {fileID: 11400000, guid: edb023e254f0b53418bfc3d87ec05df2, type: 2}
-  nextSceneName: SampleScene
+  nextSceneName: LevelSelectScene
   advanceWithSpace: 1
   advanceWithClick: 1
   typewriter: 1

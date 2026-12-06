@@ -6,7 +6,7 @@ using UnityEngine;
 /// </summary>
 public static class LevelProgress
 {
-    public const string LevelSelectSceneName = "SampleScene";
+    public const string LevelSelectSceneName = "LevelSelectScene";
     public const string Level1SceneName = "GameScene";
 
     /// <summary>The level selected from the bag carousel and loaded in GameScene.</summary>

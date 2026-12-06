@@ -854,7 +854,7 @@ public class LevelSceneController : MonoBehaviour
         {
             Debug.LogError(
                 $"Scene '{levelSelectSceneName}' is not available in Build Settings. " +
-                "Add SampleScene to the build settings list.");
+                "Add the level-select scene to the build settings list.");
             isLeaving = false;
             return;
         }

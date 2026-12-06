@@ -24,7 +24,7 @@ public class TalkSceneController : MonoBehaviour
 {
     [Header("Content")]
     [SerializeField] private TalkDialogue dialogue;
-    [SerializeField] private string nextSceneName = "SampleScene";
+    [SerializeField] private string nextSceneName = LevelProgress.LevelSelectSceneName;
     [SerializeField] private bool advanceWithSpace = true;
     [SerializeField] private bool advanceWithClick = true;
 

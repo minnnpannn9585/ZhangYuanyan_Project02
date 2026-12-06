@@ -143,7 +143,7 @@ public static class TalkSceneSetup
         serialized.FindProperty("speakerText").objectReferenceValue = speaker;
         serialized.FindProperty("contentText").objectReferenceValue = content;
         serialized.FindProperty("nextButton").objectReferenceValue = nextButton;
-        serialized.FindProperty("nextSceneName").stringValue = "SampleScene";
+        serialized.FindProperty("nextSceneName").stringValue = LevelProgress.LevelSelectSceneName;
         serialized.FindProperty("advanceWithSpace").boolValue = true;
         serialized.FindProperty("advanceWithClick").boolValue = true;
 

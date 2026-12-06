@@ -3509,7 +3509,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   levelNumber: 1
-  levelSelectSceneName: SampleScene
+  levelSelectSceneName: LevelSelectScene
   albumSceneName: AlbumScene
   completeButtonText: Complete Level
 --- !u!1 &1115604984

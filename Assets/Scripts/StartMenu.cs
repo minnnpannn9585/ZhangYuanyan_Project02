@@ -7,7 +7,7 @@ public class StartMenu : MonoBehaviour
 {
     public const string MenuSceneName = "StartMenu";
     internal const string CutsceneSceneName = "Cutscene";
-    internal const string LevelSelectSceneName = "SampleScene";
+    private const string LegacyLevelSelectSceneName = "SampleScene";
     private const string DefaultStartSceneName = CutsceneSceneName;
     internal const string SavedSceneKey = "MainMenu.LastScene";
     internal const string MusicVolumeKey = "MainMenu.MusicVolume";
@@ -437,6 +437,11 @@ public class StartMenu : MonoBehaviour
         }
 
         string savedSceneName = PlayerPrefs.GetString(SavedSceneKey, string.Empty);
+        if (savedSceneName == LegacyLevelSelectSceneName)
+        {
+            savedSceneName = LevelProgress.LevelSelectSceneName;
+        }
+
         return IsResumableScene(savedSceneName) ? savedSceneName : string.Empty;
     }
 

@@ -45,10 +45,13 @@ public class BagCardCarousel : MonoBehaviour
     [Header("Chapter Labels")]
     [Tooltip("Name pattern of the chapter labels; '{n}' is replaced by the level number.")]
     [SerializeField] private string chapterLabelPattern = "ChapterLabel{n}";
-    [Tooltip("Offset of the label relative to its bag slot (scaled together with the bag).")]
-    [SerializeField] private Vector2 labelOffset = new Vector2(-140f, 120f);
     [Tooltip("Colour of the label while its bag is in a side slot.")]
     [SerializeField] private Color labelSideGrey = new Color(0.55f, 0.55f, 0.55f, 1f);
+
+    [Header("Background Rings")]
+    [SerializeField] private SelectionRingFeedback leftRings;
+    [SerializeField] private SelectionRingFeedback centerRings;
+    [SerializeField] private SelectionRingFeedback rightRings;
 
     private class Entry
     {
@@ -62,11 +65,8 @@ public class BagCardCarousel : MonoBehaviour
         public GameObject LockedObject;
         public RectTransform LockedRect;
         public Image LockedImage;
-        public float LockedScaleMultiplier = 1f;
-        public GameObject LabelObject;
-        public RectTransform LabelRect;
         public Text LabelText;
-        public Shadow[] LabelShadows;
+        public Vector2 ArtworkCenter;
     }
 
     private readonly List<Entry> entries = new List<Entry>();
@@ -140,11 +140,6 @@ public class BagCardCarousel : MonoBehaviour
                 {
                     entry.LockedRect = locked.GetComponent<RectTransform>();
                     entry.LockedImage = locked.GetComponent<Image>();
-
-                    if (entry.LockedRect != null)
-                    {
-                        entry.LockedScaleMultiplier = Mathf.Max(0.01f, entry.LockedRect.localScale.x);
-                    }
                 }
 
                 if (entry.Image != null)
@@ -182,12 +177,21 @@ public class BagCardCarousel : MonoBehaviour
                 GameObject label = FindObject(chapterLabelPattern.Replace("{n}", level.ToString()));
                 if (label != null)
                 {
-                    entry.LabelObject = label;
-                    entry.LabelRect = label.GetComponent<RectTransform>();
+                    // The local offset is authored on the bag artwork in the scene.
+                    var visibleBag = !entry.IsCompleted && entry.LockedRect != null ? entry.LockedRect : rect;
+                    label.transform.SetParent(visibleBag, false);
                     entry.LabelText = label.GetComponent<Text>();
-                    entry.LabelShadows = label.GetComponents<Shadow>();
                 }
 
+                Image artwork = !entry.IsCompleted && entry.LockedImage != null ? entry.LockedImage : entry.Image;
+                if (artwork != null && artwork.sprite != null)
+                {
+                    // Some bags have much more transparent padding above them than below.
+                    Vector4 pad = UnityEngine.Sprites.DataUtility.GetPadding(artwork.sprite);
+                    Vector2 pixels = artwork.sprite.rect.size;
+                    entry.ArtworkCenter = Vector2.Scale(artwork.rectTransform.rect.size,
+                        new Vector2((pad.x - pad.z) / (2f * pixels.x), (pad.y - pad.w) / (2f * pixels.y)));
+                }
                 entries.Add(entry);
             }
         }
@@ -221,6 +225,8 @@ public class BagCardCarousel : MonoBehaviour
         SetupArrow("RightArrow", 1);
 
         centerIndex = 0;
+        if (centerRings != null)
+            ((RectTransform)centerRings.transform).anchoredPosition = GetRingPosition(centerIndex);
         ApplyLayout(true);
     }
 
@@ -252,10 +258,16 @@ public class BagCardCarousel : MonoBehaviour
 
         if (index != centerIndex)
         {
+            PlayRingFeedback(index - centerIndex, true);
             StartCoroutine(AnimateTo(index));
             return;
         }
 
+        // Locked bags acknowledge the click without starting a level.
+        float strength = entry.IsUnlocked ? 1.15f : 0.52f;
+        centerRings?.Play(-1f, strength);
+        leftRings?.Play(1f, strength * 0.35f);
+        rightRings?.Play(-1f, strength * 0.35f);
         if (!entry.IsUnlocked)
         {
             return;
@@ -291,7 +303,25 @@ public class BagCardCarousel : MonoBehaviour
             return;
         }
 
+        PlayRingFeedback(direction, false);
         StartCoroutine(AnimateTo(next));
+    }
+
+    private void PlayRingFeedback(int direction, bool bagClicked)
+    {
+        // Moving right turns the broken outer ring clockwise. The far arrow echoes softly.
+        float turn = -Mathf.Sign(direction);
+        var near = direction < 0 ? leftRings : rightRings;
+        var far = direction < 0 ? rightRings : leftRings;
+        near?.Play(turn, bagClicked ? 0.65f : 1.15f);
+        centerRings?.Play(turn, bagClicked ? 1.10f : 0.8f);
+        far?.Play(turn, 0.30f);
+    }
+
+    private Vector2 GetRingPosition(int index)
+    {
+        Entry entry = entries[index];
+        return centerPosition + entry.ArtworkCenter * (centerScale * entry.BaseScaleMultiplier);
     }
 
     private void SetupArrow(string objectName, int direction)
@@ -309,7 +339,7 @@ public class BagCardCarousel : MonoBehaviour
         }
 
         image.raycastTarget = true;
-        TryEnableAlphaHitTest(image, 0.5f);
+        // The Image raycast padding in the scene encloses the visible arrow and its glow.
 
         Button button = arrow.GetComponent<Button>();
         if (button == null)
@@ -352,10 +382,6 @@ public class BagCardCarousel : MonoBehaviour
                 {
                     entry.LockedObject.SetActive(false);
                 }
-                if (entry.LabelObject != null)
-                {
-                    entry.LabelObject.SetActive(false);
-                }
             }
         }
 
@@ -369,7 +395,7 @@ public class BagCardCarousel : MonoBehaviour
     /// </summary>
     private void ApplySlotVisual(Entry entry, int offset)
     {
-        entry.Object.SetActive(entry.IsCompleted);
+        entry.Object.SetActive(entry.IsCompleted || entry.LockedObject == null);
 
         if (entry.LockedObject != null)
         {
@@ -383,9 +409,13 @@ public class BagCardCarousel : MonoBehaviour
     private IEnumerator AnimateTo(int newCenterIndex)
     {
         isAnimating = true;
+        UpdateArrowState();
 
         int oldCenterIndex = centerIndex;
         int count = entries.Count;
+        RectTransform ringRect = centerRings != null ? (RectTransform)centerRings.transform : null;
+        Vector2 ringStart = GetRingPosition(oldCenterIndex);
+        Vector2 ringEnd = GetRingPosition(newCenterIndex);
 
         Vector2[] startPositions = new Vector2[count];
         Vector2[] targetPositions = new Vector2[count];
@@ -412,14 +442,14 @@ public class BagCardCarousel : MonoBehaviour
             }
 
             animate[i] = true;
-            entry.Object.SetActive(entry.IsCompleted);
+            entry.Object.SetActive(entry.IsCompleted || entry.LockedObject == null);
             if (entry.LockedObject != null)
             {
                 entry.LockedObject.SetActive(!entry.IsCompleted);
             }
 
             Vector2 start = entry.Rect.anchoredPosition;
-            float startScale = entry.Rect.localScale.x;
+            float startScale = GetSlotScale(oldOffset);
 
             if (!wasVisible && willVisible)
             {
@@ -466,6 +496,8 @@ public class BagCardCarousel : MonoBehaviour
             timer += Time.unscaledDeltaTime;
             float progress = Mathf.Clamp01(timer / moveDuration);
             float eased = Mathf.SmoothStep(0f, 1f, progress);
+            if (ringRect != null)
+                ringRect.anchoredPosition = Vector2.Lerp(ringStart, ringEnd, eased);
 
             for (int i = 0; i < count; i++)
             {
@@ -492,8 +524,10 @@ public class BagCardCarousel : MonoBehaviour
         }
 
         centerIndex = newCenterIndex;
-        ApplyLayout(true);
+        if (ringRect != null)
+            ringRect.anchoredPosition = ringEnd;
         isAnimating = false;
+        ApplyLayout(true);
     }
 
     private Vector2 GetSlotPosition(int offset)
@@ -544,7 +578,7 @@ public class BagCardCarousel : MonoBehaviour
         if (entry.LockedRect != null)
         {
             entry.LockedRect.anchoredPosition = position;
-            entry.LockedRect.localScale = Vector3.one * (scale * entry.LockedScaleMultiplier);
+            entry.LockedRect.localScale = Vector3.one * (scale * entry.BaseScaleMultiplier);
             entry.LockedRect.localRotation = Quaternion.Euler(0f, tiltY, 0f);
 
             if (entry.LockedImage != null)
@@ -555,41 +589,16 @@ public class BagCardCarousel : MonoBehaviour
             }
         }
 
-        if (entry.LabelRect != null)
+        if (entry.LabelText != null)
         {
-            // The chapter label follows its bag: same slide, scale and tilt.
-            // In the centre it is white with the glow shadows enabled; on the
-            // sides it turns grey and the glow is switched off.
-            entry.LabelRect.anchoredPosition = position + labelOffset * scale;
-            entry.LabelRect.localScale = Vector3.one * scale;
-            entry.LabelRect.localRotation = Quaternion.Euler(0f, tiltY, 0f);
-
-            bool isCenter = offset == 0;
-
-            if (entry.LabelObject != null)
-            {
-                entry.LabelObject.SetActive(true);
-            }
-
-            if (entry.LabelText != null)
-            {
-                entry.LabelText.color = isCenter ? Color.white : labelSideGrey;
-            }
-
-            if (entry.LabelShadows != null)
-            {
-                foreach (Shadow shadow in entry.LabelShadows)
-                {
-                    shadow.enabled = isCenter;
-                }
-            }
+            entry.LabelText.color = offset == 0 ? Color.white : labelSideGrey;
         }
     }
 
     private void UpdateArrowState()
     {
-        bool canLeft = centerIndex > 0;
-        bool canRight = entries.Count > 0 && centerIndex < entries.Count - 1;
+        bool canLeft = !isAnimating && centerIndex > 0;
+        bool canRight = !isAnimating && entries.Count > 0 && centerIndex < entries.Count - 1;
 
         SetArrowState(leftButton, leftImage, canLeft);
         SetArrowState(rightButton, rightImage, canRight);
