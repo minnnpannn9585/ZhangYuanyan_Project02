@@ -964,10 +964,9 @@ public class TalkSceneController : MonoBehaviour
             autoText.font = font;
         }
 
-        if (backText != null)
-        {
-            backText.font = font;
-        }
+        // backText keeps whatever font is assigned in the scene (the user
+        // picked a different weight for it), so it is intentionally NOT
+        // overridden here.
 
         if (settingText != null)
         {

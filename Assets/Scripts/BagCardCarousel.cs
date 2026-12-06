@@ -1,0 +1,659 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+/// <summary>
+/// Figma-style card carousel for the level-select page.
+/// Auto-discovers the level bags (bag1..bag5 / BagButton1..5 / Bag1..5) and
+/// the LeftArrow / RightArrow objects, then applies the card interaction:
+/// the centre card is biggest and fully opaque, the side cards are smaller,
+/// tilted in 3D and slightly dimmed. The arrows slide the cards horizontally
+/// with a smooth eased animation. The objects' scene sizeDelta is never
+/// touched; only position, localScale, rotation and image alpha change.
+/// </summary>
+public class BagCardCarousel : MonoBehaviour
+{
+    [Header("Slots")]
+    [Tooltip("Scale of the bag in the centre slot.")]
+    [SerializeField] private float centerScale = 1f;
+    [Tooltip("Scale of the bags in the side slots.")]
+    [SerializeField] private float sideScale = 0.6f;
+    [Tooltip("Horizontal distance between centre and side slot, used when the side offset cannot be derived from the scene.")]
+    [SerializeField] private float slotSpacing = 560f;
+    [Tooltip("Vertical drop of the side slots relative to the centre.")]
+    [SerializeField] private float sideDrop = 40f;
+
+    [Header("Card Interaction Look")]
+    [Tooltip("3D tilt in degrees (around Y) of the side cards.")]
+    [SerializeField] private float sideTiltDegrees = 12f;
+    [Tooltip("Opacity of the side cards; the centre card is fully opaque.")]
+    [SerializeField] private float sideOpacity = 0.9f;
+    [Tooltip("Subtle overshoot pop of the centre card when it arrives.")]
+    [SerializeField] private float centerPopAmount = 0.05f;
+
+    [Header("Animation")]
+    [Tooltip("Slide duration in seconds.")]
+    [SerializeField] private float moveDuration = 0.55f;
+    [Tooltip("How far outside the screen entering cards start from.")]
+    [SerializeField] private float enterOffset = 700f;
+
+    [Header("Auto Discovery")]
+    [Tooltip("Comma separated name patterns for the level bags. '{n}' is replaced by the level number.")]
+    [SerializeField] private string bagNamePatterns = "bag{n},BagButton{n},Bag{n},包{n}";
+
+    [Header("Chapter Labels")]
+    [Tooltip("Name pattern of the chapter labels; '{n}' is replaced by the level number.")]
+    [SerializeField] private string chapterLabelPattern = "ChapterLabel{n}";
+    [Tooltip("Offset of the label relative to its bag slot (scaled together with the bag).")]
+    [SerializeField] private Vector2 labelOffset = new Vector2(-140f, 120f);
+    [Tooltip("Colour of the label while its bag is in a side slot.")]
+    [SerializeField] private Color labelSideGrey = new Color(0.55f, 0.55f, 0.55f, 1f);
+
+    private class Entry
+    {
+        public int Level;
+        public GameObject Object;
+        public RectTransform Rect;
+        public Image Image;
+        public float BaseScaleMultiplier = 1f;
+        public bool IsUnlocked;
+        public bool IsCompleted;
+        public GameObject LockedObject;
+        public RectTransform LockedRect;
+        public Image LockedImage;
+        public float LockedScaleMultiplier = 1f;
+        public GameObject LabelObject;
+        public RectTransform LabelRect;
+        public Text LabelText;
+        public Shadow[] LabelShadows;
+    }
+
+    private readonly List<Entry> entries = new List<Entry>();
+
+    private Button leftButton;
+    private Button rightButton;
+    private Image leftImage;
+    private Image rightImage;
+
+    private Vector2 centerPosition;
+    private Vector2 rightPosition;
+    private Vector2 leftPosition;
+    private int centerIndex;
+    private bool isAnimating;
+
+    private void Awake()
+    {
+        Build();
+    }
+
+    private void Build()
+    {
+        foreach (string rawPattern in bagNamePatterns.Split(','))
+        {
+            string pattern = rawPattern.Trim();
+            if (pattern.Length == 0)
+            {
+                continue;
+            }
+
+            for (int level = 1; level <= 5; level++)
+            {
+                if (GetEntry(level) != null)
+                {
+                    continue;
+                }
+
+                string baseName = pattern.Replace("{n}", level.ToString());
+                GameObject go = FindObject(baseName);
+                GameObject locked = FindObject(baseName + "-1");
+
+                if (go == null && locked == null)
+                {
+                    continue;
+                }
+
+                if (go == null)
+                {
+                    go = locked;
+                }
+
+                RectTransform rect = go.GetComponent<RectTransform>();
+                if (rect == null)
+                {
+                    continue;
+                }
+
+                Entry entry = new Entry
+                {
+                    Level = level,
+                    Object = go,
+                    Rect = rect,
+                    Image = go.GetComponent<Image>(),
+                    BaseScaleMultiplier = Mathf.Max(0.01f, rect.localScale.x),
+                    IsUnlocked = level == 1 || LevelProgress.IsCompleted(level - 1),
+                    IsCompleted = LevelProgress.IsCompleted(level),
+                    LockedObject = locked != go ? locked : null
+                };
+
+                if (entry.LockedObject != null)
+                {
+                    entry.LockedRect = locked.GetComponent<RectTransform>();
+                    entry.LockedImage = locked.GetComponent<Image>();
+
+                    if (entry.LockedRect != null)
+                    {
+                        entry.LockedScaleMultiplier = Mathf.Max(0.01f, entry.LockedRect.localScale.x);
+                    }
+                }
+
+                if (entry.Image != null)
+                {
+                    entry.Image.raycastTarget = true;
+                    TryEnableAlphaHitTest(entry.Image, 0.15f);
+                }
+
+                Button button = go.GetComponent<Button>();
+                if (button == null)
+                {
+                    button = go.AddComponent<Button>();
+                }
+
+                button.targetGraphic = entry.Image;
+                button.onClick.RemoveAllListeners();
+                button.onClick.AddListener(() => OnBagClicked(entry));
+
+                if (entry.LockedObject != null && entry.LockedImage != null)
+                {
+                    entry.LockedImage.raycastTarget = true;
+                    TryEnableAlphaHitTest(entry.LockedImage, 0.15f);
+
+                    Button lockedButton = locked.GetComponent<Button>();
+                    if (lockedButton == null)
+                    {
+                        lockedButton = locked.AddComponent<Button>();
+                    }
+
+                    lockedButton.targetGraphic = entry.LockedImage;
+                    lockedButton.onClick.RemoveAllListeners();
+                    lockedButton.onClick.AddListener(() => OnBagClicked(entry));
+                }
+
+                GameObject label = FindObject(chapterLabelPattern.Replace("{n}", level.ToString()));
+                if (label != null)
+                {
+                    entry.LabelObject = label;
+                    entry.LabelRect = label.GetComponent<RectTransform>();
+                    entry.LabelText = label.GetComponent<Text>();
+                    entry.LabelShadows = label.GetComponents<Shadow>();
+                }
+
+                entries.Add(entry);
+            }
+        }
+
+        entries.Sort((a, b) => a.Level.CompareTo(b.Level));
+
+        if (entries.Count == 0)
+        {
+            Debug.LogWarning("BagCardCarousel: no bag objects found. Looked for names: " + bagNamePatterns);
+            return;
+        }
+
+        centerPosition = entries[0].Rect.anchoredPosition;
+
+        if (entries.Count > 1)
+        {
+            Vector2 sideOffset = entries[1].Rect.anchoredPosition - entries[0].Rect.anchoredPosition;
+            float horizontal = Mathf.Abs(sideOffset.x) >= 120f ? sideOffset.x : slotSpacing;
+            rightPosition = centerPosition + new Vector2(horizontal, sideDrop);
+        }
+        else
+        {
+            rightPosition = centerPosition + new Vector2(slotSpacing, sideDrop);
+        }
+
+        leftPosition = new Vector2(
+            centerPosition.x - (rightPosition.x - centerPosition.x),
+            rightPosition.y);
+
+        SetupArrow("LeftArrow", -1);
+        SetupArrow("RightArrow", 1);
+
+        centerIndex = 0;
+        ApplyLayout(true);
+    }
+
+    private Entry GetEntry(int level)
+    {
+        foreach (Entry entry in entries)
+        {
+            if (entry.Level == level)
+            {
+                return entry;
+            }
+        }
+
+        return null;
+    }
+
+    private void OnBagClicked(Entry entry)
+    {
+        if (isAnimating || entry == null)
+        {
+            return;
+        }
+
+        int index = entries.IndexOf(entry);
+        if (index < 0)
+        {
+            return;
+        }
+
+        if (index != centerIndex)
+        {
+            StartCoroutine(AnimateTo(index));
+            return;
+        }
+
+        if (!entry.IsUnlocked)
+        {
+            return;
+        }
+
+        GameManager manager = FindFirstObjectByType<GameManager>();
+        if (manager != null)
+        {
+            manager.EnterLevel(entry.Level);
+        }
+    }
+
+    public void MoveLeft()
+    {
+        Move(-1);
+    }
+
+    public void MoveRight()
+    {
+        Move(1);
+    }
+
+    private void Move(int direction)
+    {
+        if (isAnimating || entries.Count == 0)
+        {
+            return;
+        }
+
+        int next = Mathf.Clamp(centerIndex + direction, 0, entries.Count - 1);
+        if (next == centerIndex)
+        {
+            return;
+        }
+
+        StartCoroutine(AnimateTo(next));
+    }
+
+    private void SetupArrow(string objectName, int direction)
+    {
+        GameObject arrow = FindObject(objectName);
+        if (arrow == null)
+        {
+            return;
+        }
+
+        Image image = arrow.GetComponent<Image>();
+        if (image == null)
+        {
+            return;
+        }
+
+        image.raycastTarget = true;
+        TryEnableAlphaHitTest(image, 0.5f);
+
+        Button button = arrow.GetComponent<Button>();
+        if (button == null)
+        {
+            button = arrow.AddComponent<Button>();
+        }
+
+        button.targetGraphic = image;
+        button.onClick.RemoveAllListeners();
+        if (direction < 0)
+        {
+            leftButton = button;
+            leftImage = image;
+            button.onClick.AddListener(MoveLeft);
+        }
+        else
+        {
+            rightButton = button;
+            rightImage = image;
+            button.onClick.AddListener(MoveRight);
+        }
+    }
+
+    private void ApplyLayout(bool instant)
+    {
+        for (int i = 0; i < entries.Count; i++)
+        {
+            Entry entry = entries[i];
+            int offset = i - centerIndex;
+            bool visible = offset >= -1 && offset <= 1;
+
+            if (visible)
+            {
+                ApplySlotVisual(entry, offset);
+            }
+            else if (instant)
+            {
+                entry.Object.SetActive(false);
+                if (entry.LockedObject != null)
+                {
+                    entry.LockedObject.SetActive(false);
+                }
+                if (entry.LabelObject != null)
+                {
+                    entry.LabelObject.SetActive(false);
+                }
+            }
+        }
+
+        UpdateArrowState();
+    }
+
+    /// <summary>
+    /// Shows the coloured bag only when the level has been completed; the
+    /// grey "-1" bag shows while it has not (including level 1 before its
+    /// first clear). Both share the same slot transform.
+    /// </summary>
+    private void ApplySlotVisual(Entry entry, int offset)
+    {
+        entry.Object.SetActive(entry.IsCompleted);
+
+        if (entry.LockedObject != null)
+        {
+            entry.LockedObject.SetActive(!entry.IsCompleted);
+        }
+
+        ApplyVisual(entry, offset, GetSlotPosition(offset), GetSlotScale(offset),
+            GetSlotTilt(offset), GetSlotAlpha(offset));
+    }
+
+    private IEnumerator AnimateTo(int newCenterIndex)
+    {
+        isAnimating = true;
+
+        int oldCenterIndex = centerIndex;
+        int count = entries.Count;
+
+        Vector2[] startPositions = new Vector2[count];
+        Vector2[] targetPositions = new Vector2[count];
+        float[] startScales = new float[count];
+        float[] targetScales = new float[count];
+        float[] startTilts = new float[count];
+        float[] targetTilts = new float[count];
+        float[] startAlphas = new float[count];
+        float[] targetAlphas = new float[count];
+        bool[] animate = new bool[count];
+
+        for (int i = 0; i < count; i++)
+        {
+            Entry entry = entries[i];
+            int oldOffset = i - oldCenterIndex;
+            int newOffset = i - newCenterIndex;
+            bool wasVisible = oldOffset >= -1 && oldOffset <= 1;
+            bool willVisible = newOffset >= -1 && newOffset <= 1;
+
+            if (!wasVisible && !willVisible)
+            {
+                animate[i] = false;
+                continue;
+            }
+
+            animate[i] = true;
+            entry.Object.SetActive(entry.IsCompleted);
+            if (entry.LockedObject != null)
+            {
+                entry.LockedObject.SetActive(!entry.IsCompleted);
+            }
+
+            Vector2 start = entry.Rect.anchoredPosition;
+            float startScale = entry.Rect.localScale.x;
+
+            if (!wasVisible && willVisible)
+            {
+                start = newOffset > 0
+                    ? new Vector2(rightPosition.x + enterOffset, rightPosition.y)
+                    : new Vector2(leftPosition.x - enterOffset, leftPosition.y);
+                startScale = GetSlotScale(newOffset);
+            }
+
+            Vector2 target;
+            float targetScale;
+
+            if (willVisible)
+            {
+                target = GetSlotPosition(newOffset);
+                targetScale = GetSlotScale(newOffset);
+            }
+            else
+            {
+                target = newOffset < 0
+                    ? new Vector2(leftPosition.x - enterOffset, leftPosition.y)
+                    : new Vector2(rightPosition.x + enterOffset, rightPosition.y);
+                targetScale = GetSlotScale(Mathf.Clamp(newOffset, -1, 1));
+            }
+
+            float startTilt = wasVisible ? GetSlotTilt(oldOffset) : GetSlotTilt(newOffset);
+            float startAlpha = wasVisible ? GetSlotAlpha(oldOffset) : GetSlotAlpha(newOffset);
+            float targetTilt = GetSlotTilt(Mathf.Clamp(newOffset, -1, 1));
+            float targetAlpha = GetSlotAlpha(Mathf.Clamp(newOffset, -1, 1));
+
+            startPositions[i] = start;
+            targetPositions[i] = target;
+            startScales[i] = startScale;
+            targetScales[i] = targetScale;
+            startTilts[i] = startTilt;
+            targetTilts[i] = targetTilt;
+            startAlphas[i] = startAlpha;
+            targetAlphas[i] = targetAlpha;
+        }
+
+        float timer = 0f;
+        while (timer < moveDuration)
+        {
+            timer += Time.unscaledDeltaTime;
+            float progress = Mathf.Clamp01(timer / moveDuration);
+            float eased = Mathf.SmoothStep(0f, 1f, progress);
+
+            for (int i = 0; i < count; i++)
+            {
+                if (!animate[i])
+                {
+                    continue;
+                }
+
+                Entry entry = entries[i];
+                Vector2 position = Vector2.LerpUnclamped(startPositions[i], targetPositions[i], eased);
+                float scale = Mathf.LerpUnclamped(startScales[i], targetScales[i], eased);
+                float tilt = Mathf.LerpUnclamped(startTilts[i], targetTilts[i], eased);
+                float alpha = Mathf.LerpUnclamped(startAlphas[i], targetAlphas[i], eased);
+
+                if (i - newCenterIndex == 0)
+                {
+                    scale *= 1f + Mathf.Sin(progress * Mathf.PI) * centerPopAmount;
+                }
+
+                ApplyVisual(entry, i - newCenterIndex, position, scale, tilt, alpha);
+            }
+
+            yield return null;
+        }
+
+        centerIndex = newCenterIndex;
+        ApplyLayout(true);
+        isAnimating = false;
+    }
+
+    private Vector2 GetSlotPosition(int offset)
+    {
+        if (offset == 0)
+        {
+            return centerPosition;
+        }
+
+        return offset < 0 ? leftPosition : rightPosition;
+    }
+
+    private float GetSlotScale(int offset)
+    {
+        return offset == 0 ? centerScale : sideScale;
+    }
+
+    private float GetSlotTilt(int offset)
+    {
+        if (offset == 0)
+        {
+            return 0f;
+        }
+
+        return offset < 0 ? sideTiltDegrees : -sideTiltDegrees;
+    }
+
+    private float GetSlotAlpha(int offset)
+    {
+        return offset == 0 ? 1f : sideOpacity;
+    }
+
+    private void ApplyVisual(Entry entry, int offset, Vector2 position, float scale, float tiltY, float alpha)
+    {
+        entry.Rect.anchoredPosition = position;
+        entry.Rect.localScale = Vector3.one * (scale * entry.BaseScaleMultiplier);
+        entry.Rect.localRotation = Quaternion.Euler(0f, tiltY, 0f);
+
+        if (entry.Image != null)
+        {
+            entry.Image.material = null;
+
+            Color color = entry.Image.color;
+            color.a = Mathf.Clamp01(alpha);
+            entry.Image.color = color;
+        }
+
+        if (entry.LockedRect != null)
+        {
+            entry.LockedRect.anchoredPosition = position;
+            entry.LockedRect.localScale = Vector3.one * (scale * entry.LockedScaleMultiplier);
+            entry.LockedRect.localRotation = Quaternion.Euler(0f, tiltY, 0f);
+
+            if (entry.LockedImage != null)
+            {
+                Color lockedColor = entry.LockedImage.color;
+                lockedColor.a = Mathf.Clamp01(alpha);
+                entry.LockedImage.color = lockedColor;
+            }
+        }
+
+        if (entry.LabelRect != null)
+        {
+            // The chapter label follows its bag: same slide, scale and tilt.
+            // In the centre it is white with the glow shadows enabled; on the
+            // sides it turns grey and the glow is switched off.
+            entry.LabelRect.anchoredPosition = position + labelOffset * scale;
+            entry.LabelRect.localScale = Vector3.one * scale;
+            entry.LabelRect.localRotation = Quaternion.Euler(0f, tiltY, 0f);
+
+            bool isCenter = offset == 0;
+
+            if (entry.LabelObject != null)
+            {
+                entry.LabelObject.SetActive(true);
+            }
+
+            if (entry.LabelText != null)
+            {
+                entry.LabelText.color = isCenter ? Color.white : labelSideGrey;
+            }
+
+            if (entry.LabelShadows != null)
+            {
+                foreach (Shadow shadow in entry.LabelShadows)
+                {
+                    shadow.enabled = isCenter;
+                }
+            }
+        }
+    }
+
+    private void UpdateArrowState()
+    {
+        bool canLeft = centerIndex > 0;
+        bool canRight = entries.Count > 0 && centerIndex < entries.Count - 1;
+
+        SetArrowState(leftButton, leftImage, canLeft);
+        SetArrowState(rightButton, rightImage, canRight);
+    }
+
+    private static void SetArrowState(Button button, Image image, bool enabled)
+    {
+        if (button != null)
+        {
+            button.interactable = enabled;
+        }
+
+        if (image != null)
+        {
+            Color color = image.color;
+            color.a = enabled ? 1f : 0.35f;
+            image.color = color;
+        }
+    }
+
+    /// <summary>
+    /// Makes the transparent pixels of a full-screen sprite unclickable when
+    /// the texture is Read/Write enabled, so invisible areas never block
+    /// clicks meant for other UI. Logs a helpful warning otherwise.
+    /// </summary>
+    private void TryEnableAlphaHitTest(Image image, float threshold)
+    {
+        if (image == null || image.sprite == null)
+        {
+            return;
+        }
+
+        Texture2D texture = image.sprite.texture;
+        if (texture != null && texture.isReadable)
+        {
+            image.alphaHitTestMinimumThreshold = threshold;
+            return;
+        }
+
+        Debug.LogWarning(
+            "BagCardCarousel: sprite '" + image.sprite.name +
+            "' is not Read/Write enabled, so its transparent area still blocks clicks. " +
+            "Enable Read/Write on the texture to fix this.", image);
+    }
+
+    private GameObject FindObject(string objectName)
+    {
+        if (string.IsNullOrEmpty(objectName))
+        {
+            return null;
+        }
+
+        Transform[] transforms = FindObjectsByType<Transform>(
+            FindObjectsInactive.Include,
+            FindObjectsSortMode.None);
+
+        foreach (Transform t in transforms)
+        {
+            if (string.Equals(t.name, objectName, System.StringComparison.OrdinalIgnoreCase))
+            {
+                return t.gameObject;
+            }
+        }
+
+        return null;
+    }
+}

@@ -15,7 +15,6 @@ public class GameManager : MonoBehaviour
     [Header("Scenes")]
     [SerializeField] private string level1SceneName = LevelProgress.Level1SceneName;
 
-    private BagCarousel bagCarousel;
     private bool isLeavingLevelSelect;
 
     private void Awake()
@@ -33,14 +32,6 @@ public class GameManager : MonoBehaviour
         if (levelSelectCanvas != null)
         {
             levelSelectCanvas.SetActive(true);
-
-            bagCarousel = levelSelectCanvas.GetComponent<BagCarousel>();
-            if (bagCarousel == null)
-            {
-                bagCarousel = levelSelectCanvas.AddComponent<BagCarousel>();
-            }
-
-            bagCarousel.Initialize(this);
         }
     }
 
@@ -54,11 +45,6 @@ public class GameManager : MonoBehaviour
         if (levelSelectCanvas != null)
         {
             levelSelectCanvas.SetActive(true);
-        }
-
-        if (bagCarousel != null)
-        {
-            bagCarousel.Refresh();
         }
     }
 
