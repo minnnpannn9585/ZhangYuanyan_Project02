@@ -53,6 +53,7 @@ public class DragFoldScene : MonoBehaviour
         }
 
         List<RectTransform> props = new List<RectTransform>();
+        Dictionary<string, Image> imagesByName = new Dictionary<string, Image>();
         foreach (Image image in levelRoot.GetComponentsInChildren<Image>(true))
         {
             Transform child = image.transform;
@@ -62,6 +63,11 @@ public class DragFoldScene : MonoBehaviour
             }
 
             props.Add(child as RectTransform);
+            string key = child.name;
+            if (!string.IsNullOrEmpty(key) && !imagesByName.ContainsKey(key))
+            {
+                imagesByName[key] = image;
+            }
         }
 
         if (props.Count == 0)
@@ -120,6 +126,19 @@ public class DragFoldScene : MonoBehaviour
                 }
 
                 largeSpriteOverride = towel1 != null ? towel1 : originalSprite;
+            }
+
+            if (image != null && largeSpriteOverride == null)
+            {
+                // A prop with a "...1" partner (like the hospital workbook)
+                // reveals the partner's large artwork below the fold instead
+                // of its own small sprite scaled up.
+                Image partner;
+                if (imagesByName.TryGetValue(prop.name + "1", out partner) &&
+                    partner != null)
+                {
+                    largeSpriteOverride = partner.sprite;
+                }
             }
 
             DragFoldItem item = prop.GetComponent<DragFoldItem>();

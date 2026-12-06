@@ -20,6 +20,7 @@ public class CameraPhotoController : MonoBehaviour
         new Vector4(0.03646f, 0.03704f, 0.96354f, 0.82963f);
 
     private Canvas canvas;
+    private TutorialDialogueIntro tutorial;
     private RectTransform canvasRect;
     private RectTransform frameRect;
     private Image frameImage;
@@ -64,6 +65,7 @@ public class CameraPhotoController : MonoBehaviour
         }
 
         canvasRect = canvas != null ? canvas.transform as RectTransform : null;
+        tutorial = canvas != null ? canvas.GetComponent<TutorialDialogueIntro>() : null;
 
         frame = FindUi("ImageCamera1");
         if (frame == null)
@@ -343,6 +345,9 @@ public class CameraPhotoController : MonoBehaviour
             case "ImageCamera1":
             case "CompleteLevelButton":
             case "FolderClickCatcher":
+            case "DialogueBox1":
+            case "DialogueBox2":
+            case "tip":
                 return true;
             default:
                 return false;
@@ -351,14 +356,14 @@ public class CameraPhotoController : MonoBehaviour
 
     private void ToggleCameraMode()
     {
-        if (isCapturing)
+        if (isCapturing || (tutorial != null && !tutorial.CanToggleCamera))
         {
             return;
         }
 
         if (cameraActive)
         {
-            ExitCameraMode();
+            ExitCameraMode(true);
         }
         else
         {
@@ -395,9 +400,16 @@ public class CameraPhotoController : MonoBehaviour
         {
             frame.SetActive(true);
         }
+
+        tutorial?.OnCameraOpened();
     }
 
     public void ExitCameraMode()
+    {
+        ExitCameraMode(false);
+    }
+
+    private void ExitCameraMode(bool usedCameraButton)
     {
         if (!cameraActive || isCapturing)
         {
@@ -426,6 +438,8 @@ public class CameraPhotoController : MonoBehaviour
         {
             frame.SetActive(false);
         }
+
+        tutorial?.OnCameraClosed(usedCameraButton);
     }
 
     private void Update()

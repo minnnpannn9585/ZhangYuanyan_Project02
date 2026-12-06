@@ -457,8 +457,11 @@ public class TalkSceneController : MonoBehaviour
 
     /// <summary>
     /// Applies character, speaker and text (with the typewriter) of a line.
+    /// When <paramref name="deferTyping"/> is set the text typing is skipped;
+    /// the caller is responsible for starting it later (used while a
+    /// character fade-in is still running).
     /// </summary>
-    private void ApplyLineContent(TalkDialogueLine line)
+    private void ApplyLineContent(TalkDialogueLine line, bool deferTyping = false)
     {
         GameObject characterObject = characterRoot != null
             ? characterRoot
@@ -482,7 +485,11 @@ public class TalkSceneController : MonoBehaviour
         SetSpeaker(line.speakerName);
         WarnMissingGlyphs(line.speakerName);
         WarnMissingGlyphs(line.dialogueText);
-        StartTyping(line.dialogueText);
+
+        if (!deferTyping)
+        {
+            StartTyping(line.dialogueText);
+        }
 
         if (nextHint != null)
         {
@@ -503,6 +510,9 @@ public class TalkSceneController : MonoBehaviour
     /// <summary>
     /// Fades the overlay to black, swaps in the new line (background, character,
     /// speaker, text), then fades back out. Input is blocked while fading.
+    /// When the line wants the character to fade in, the character stays
+    /// transparent under the overlay, fades in after the background does, and
+    /// only then does the text start typing.
     /// </summary>
     private IEnumerator FadeToLine(TalkDialogueLine line)
     {
@@ -524,10 +534,21 @@ public class TalkSceneController : MonoBehaviour
         color.a = 1f;
         fadeOverlayImage.color = color;
 
+        bool fadeCharacterIn = line.fadeInCharacterOnShow
+            && line.character != null
+            && characterImage != null;
+
         currentBackground = line.background;
         backgroundImage.sprite = line.background;
         backgroundImage.gameObject.SetActive(true);
-        ApplyLineContent(line);
+        ApplyLineContent(line, deferTyping: fadeCharacterIn);
+
+        if (fadeCharacterIn)
+        {
+            Color charColor = characterImage.color;
+            charColor.a = 0f;
+            characterImage.color = charColor;
+        }
 
         t = 0f;
         while (t < half)
@@ -540,6 +561,26 @@ public class TalkSceneController : MonoBehaviour
 
         color.a = 0f;
         fadeOverlayImage.color = color;
+
+        if (fadeCharacterIn)
+        {
+            float duration = Mathf.Max(0.05f, characterFadeDuration);
+            t = 0f;
+            while (t < duration)
+            {
+                t += Time.unscaledDeltaTime;
+                Color charColor = characterImage.color;
+                charColor.a = Mathf.Clamp01(t / duration);
+                characterImage.color = charColor;
+                yield return null;
+            }
+
+            Color finalColor = characterImage.color;
+            finalColor.a = 1f;
+            characterImage.color = finalColor;
+
+            StartTyping(line.dialogueText);
+        }
 
         fading = false;
         fadeCoroutine = null;

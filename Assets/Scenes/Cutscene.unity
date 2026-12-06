@@ -266,7 +266,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   dialogueText: {fileID: 524954944}
   fadeDuration: 0.6
-  nextSceneName: SampleScene
+  nextSceneName: TalkSence
   steps:
   - dialogue: 'My name is Tian Xiaocan. '
     imagesToFadeIn:
@@ -286,7 +286,7 @@ MonoBehaviour:
     - {fileID: 1223818221}
     - {fileID: 349472513}
     imagesToFadeOut: []
-  - dialogue: 
+  - dialogue: Fortunately...
     imagesToFadeIn:
     - {fileID: 1615860897}
     - {fileID: 1551910537}
@@ -296,8 +296,8 @@ MonoBehaviour:
     - {fileID: 1071639787}
     - {fileID: 1223818221}
     - {fileID: 349472513}
-  - dialogue: Fortunately, the adoptive parents who picked me up were the kindest
-      people in the world.
+  - dialogue: the adoptive parents who picked me up were the kindest people in the
+      world.
     imagesToFadeIn:
     - {fileID: 1615860897}
     - {fileID: 1551910537}
@@ -308,43 +308,32 @@ MonoBehaviour:
     - {fileID: 1101829164}
     - {fileID: 1904471381}
     imagesToFadeOut: []
-  - dialogue: 
-    imagesToFadeIn: []
+  - dialogue: "Thankfully, I wasn\u2019t stupid."
+    imagesToFadeIn:
+    - {fileID: 618292279}
     imagesToFadeOut:
     - {fileID: 1615860897}
     - {fileID: 1551910537}
     - {fileID: 1101829164}
     - {fileID: 1904471381}
-  - dialogue: "Thankfully, I wasn\u2019t stupid."
-    imagesToFadeIn:
-    - {fileID: 618292279}
-    imagesToFadeOut: []
   - dialogue: ' I tried my utmost to get admitted to the police academy. I have long
       harbored a wish: to use police resources to find my birth parents and learn
       the truth of that year.'
     imagesToFadeIn:
     - {fileID: 1178822180}
     imagesToFadeOut: []
-  - dialogue: 
-    imagesToFadeIn: []
-    imagesToFadeOut:
-    - {fileID: 618292279}
-    - {fileID: 1178822180}
   - dialogue: At my graduation defense, I chose a rather unwelcome topic. Needless
       to say, the professors were deeply dissatisfied.
     imagesToFadeIn:
     - {fileID: 1808734949}
-    imagesToFadeOut: []
+    imagesToFadeOut:
+    - {fileID: 618292279}
+    - {fileID: 1178822180}
   - dialogue: "My supervisor asked me to change my topic, and even stated clearly:
       \u201CFailure to revise it will impact your graduation and job placement.\u201D"
     imagesToFadeIn:
     - {fileID: 2039715080}
     imagesToFadeOut: []
-  - dialogue: 
-    imagesToFadeIn: []
-    imagesToFadeOut:
-    - {fileID: 1808734949}
-    - {fileID: 2039715080}
   - dialogue: I turned it down.
     imagesToFadeIn:
     - {fileID: 1774417440}
@@ -356,17 +345,16 @@ MonoBehaviour:
   - dialogue: "They said I was too stubborn...\r"
     imagesToFadeIn:
     - {fileID: 1847973753}
-    imagesToFadeOut: []
-  - dialogue: "\r"
-    imagesToFadeIn: []
+    imagesToFadeOut:
+    - {fileID: 1808734949}
+    - {fileID: 2039715080}
+  - dialogue: So... my first real job...
+    imagesToFadeIn:
+    - {fileID: 80134485}
     imagesToFadeOut:
     - {fileID: 1774417440}
     - {fileID: 1313614108}
     - {fileID: 1847973753}
-  - dialogue: So... my first real job...
-    imagesToFadeIn:
-    - {fileID: 80134485}
-    imagesToFadeOut: []
   - dialogue: I was assigned to this police station in a remote county and became
       an ordinary community police officer...
     imagesToFadeIn:

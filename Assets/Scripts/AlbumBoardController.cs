@@ -1,0 +1,633 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+public sealed class AlbumBoardController : MonoBehaviour
+{
+    private const int Columns = 4;
+    private const int Rows = 3;
+    private const float SlideSeconds = 0.45f;
+    private const float DimOpacity = 0.56f;
+    private const string BoardLayoutKey = "AlbumBoard.Layout";
+    private static readonly Vector2 CardSize = new Vector2(174f, 118f);
+    private static readonly Vector2 PinOffset = new Vector2(0f, CardSize.y * 0.5f + 5f);
+    private static readonly Color ThreadColor = new Color(0.65f, 0.06f, 0.09f);
+    private static readonly Dictionary<string, Vector2> PinnedPhotos = new Dictionary<string, Vector2>();
+    private static readonly List<(string From, string To)> Connections = new List<(string, string)>();
+    private static bool guideCompleted;
+    private static int boardRows = Rows;
+
+    [Serializable]
+    private sealed class BoardLayout
+    {
+        public int RowCount;
+        public List<SavedPhoto> Photos = new List<SavedPhoto>();
+        public List<SavedConnection> Links = new List<SavedConnection>();
+    }
+
+    [Serializable]
+    private struct SavedPhoto
+    {
+        public string Path;
+        public Vector2 Position;
+    }
+
+    [Serializable]
+    private struct SavedConnection
+    {
+        public string From;
+        public string To;
+    }
+
+    [SerializeField] private Image boardIcon;
+    [SerializeField] private RectTransform boardOverlay;
+    [SerializeField] private RectTransform evidenceArea;
+    [SerializeField] private Image backdrop;
+    [SerializeField] private Button connectButton;
+    [SerializeField] private Text connectLabel;
+    [SerializeField] private RectTransform removeDropZone;
+    [SerializeField] private GameObject guide;
+    [SerializeField] private Text guideSubtitle;
+    [SerializeField] private TutorialTip tip;
+
+    private readonly Dictionary<string, RectTransform> cards = new Dictionary<string, RectTransform>();
+    private readonly List<BoardThread> threadViews = new List<BoardThread>();
+    private RectTransform threadLayer;
+    private RectTransform threadProjectionLayer;
+    private AlbumSceneController album;
+    private RectTransform draggedCard;
+    private Vector2 dragOffset;
+    private BoardThread previewThread;
+    private bool connecting;
+    private bool transitioning;
+
+    private bool IsOpen => boardOverlay.gameObject.activeSelf;
+    public bool BlocksAlbumInput => !guideCompleted || IsOpen;
+    private float CardScale => Mathf.Clamp((evidenceArea.rect.height / boardRows - 10f) / CardSize.y, 0.16f, 1f);
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetSession()
+    {
+        PinnedPhotos.Clear();
+        Connections.Clear();
+        guideCompleted = false;
+        boardRows = Rows;
+    }
+
+    private void Awake()
+    {
+        Button button = boardIcon.GetComponent<Button>();
+        if (button == null)
+        {
+            button = boardIcon.gameObject.AddComponent<Button>();
+        }
+
+        button.targetGraphic = boardIcon;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        button.onClick.AddListener(OpenBoard);
+        connectButton.onClick.AddListener(ToggleConnectMode);
+
+        Button dismiss = backdrop.gameObject.AddComponent<Button>();
+        dismiss.targetGraphic = backdrop;
+        dismiss.navigation = new Navigation { mode = Navigation.Mode.None };
+        dismiss.transition = Selectable.Transition.None;
+        dismiss.onClick.AddListener(CloseBoard);
+
+        threadProjectionLayer = CreateThreadLayer("Red Thread Shadows");
+        threadProjectionLayer.SetAsFirstSibling();
+        threadLayer = CreateThreadLayer("Red Threads");
+    }
+
+    private RectTransform CreateThreadLayer(string name)
+    {
+        var layer = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+        layer.SetParent(evidenceArea, false);
+        layer.anchorMin = Vector2.zero;
+        layer.anchorMax = Vector2.one;
+        layer.sizeDelta = Vector2.zero;
+        return layer;
+    }
+
+    private void Start()
+    {
+        album = GetComponent<AlbumSceneController>();
+        LoadBoardLayout();
+        var available = new HashSet<string>(PhotoStorage.GetPhotoPaths());
+        bool removedMissingPhotos = false;
+        foreach (string path in new List<string>(PinnedPhotos.Keys))
+        {
+            if (!available.Contains(path) || !CreateCard(path, PinnedPhotos[path]))
+            {
+                ForgetPhoto(path);
+                removedMissingPhotos = true;
+            }
+        }
+
+        if (removedMissingPhotos)
+        {
+            SaveBoardLayout();
+        }
+        RebuildThreads();
+        if (!guideCompleted)
+        {
+            StartCoroutine(PlayGuide());
+        }
+    }
+
+    public void PinPhoto(string path)
+    {
+        if (PinnedPhotos.ContainsKey(path))
+        {
+            return;
+        }
+
+        for (int index = 0; index < Columns * boardRows; index++)
+        {
+            Vector2 position = SlotPosition(index);
+            if (IsFreePosition(position))
+            {
+                if (CreateCard(path, position))
+                {
+                    PinnedPhotos.Add(path, position);
+                    SaveBoardLayout();
+                }
+                return;
+            }
+        }
+
+        if (!CreateCard(path, Vector2.zero))
+        {
+            return;
+        }
+
+        PinnedPhotos.Add(path, Vector2.zero);
+        boardRows = Mathf.Max(boardRows, Mathf.CeilToInt(PinnedPhotos.Count / (float)Columns));
+        int slot = 0;
+        foreach (string pinnedPath in new List<string>(PinnedPhotos.Keys))
+        {
+            Vector2 position = SlotPosition(slot++);
+            PinnedPhotos[pinnedPath] = position;
+            cards[pinnedPath].anchoredPosition = position;
+            cards[pinnedPath].localScale = Vector3.one * CardScale;
+        }
+        UpdateThreads();
+        SaveBoardLayout();
+    }
+
+    private Vector2 SlotPosition(int index)
+    {
+        Vector2 cell = new Vector2(evidenceArea.rect.width / Columns, evidenceArea.rect.height / boardRows);
+        return new Vector2((index % Columns - (Columns - 1) * 0.5f) * cell.x,
+            ((boardRows - 1) * 0.5f - index / Columns) * cell.y);
+    }
+
+    public void PlaceIconAboveAlbumPhotos()
+    {
+        boardIcon.transform.SetAsLastSibling();
+    }
+
+    private IEnumerator PlayGuide()
+    {
+        backdrop.color = Color.clear;
+        backdrop.gameObject.SetActive(true);
+        backdrop.transform.SetAsLastSibling();
+        PlaceIconAboveAlbumPhotos();
+
+        string line = guideSubtitle.text;
+        guideSubtitle.text = string.Empty;
+        guide.SetActive(true);
+        guide.transform.SetAsLastSibling();
+        tip.Show(boardIcon.rectTransform.anchoredPosition + new Vector2(63f, 56f));
+
+        float elapsed = 0f;
+        int visible = 0;
+        while (!IsOpen && visible < line.Length)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            int next = Mathf.Min(line.Length, Mathf.FloorToInt(elapsed * 32f));
+            if (next != visible)
+            {
+                visible = next;
+                guideSubtitle.text = line.Substring(0, visible);
+            }
+
+            yield return null;
+        }
+    }
+
+    private void OpenBoard()
+    {
+        if (transitioning || IsOpen || album?.IsViewingPhoto == true)
+        {
+            return;
+        }
+
+        guide.SetActive(false);
+        tip.Hide();
+        PlaceIconAboveAlbumPhotos();
+        backdrop.transform.SetAsLastSibling();
+        boardOverlay.SetAsLastSibling();
+        StartCoroutine(SlideBoard(true));
+    }
+
+    private void CloseBoard()
+    {
+        if (IsOpen && !transitioning && draggedCard == null)
+        {
+            StartCoroutine(SlideBoard(false));
+        }
+    }
+
+    private IEnumerator SlideBoard(bool opening)
+    {
+        transitioning = true;
+        Vector2 outside = Vector2.up * boardOverlay.rect.height;
+        Vector2 from = opening ? outside : Vector2.zero;
+        Vector2 to = opening ? Vector2.zero : outside;
+        boardOverlay.anchoredPosition = from;
+        backdrop.color = new Color(0f, 0f, 0f, opening ? 0f : DimOpacity);
+        backdrop.gameObject.SetActive(true);
+        boardOverlay.gameObject.SetActive(true);
+
+        float elapsed = 0f;
+        while (elapsed < SlideSeconds)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float progress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / SlideSeconds));
+            boardOverlay.anchoredPosition = Vector2.Lerp(from, to, progress);
+            backdrop.color = new Color(0f, 0f, 0f, DimOpacity * (opening ? progress : 1f - progress));
+            yield return null;
+        }
+
+        boardOverlay.anchoredPosition = to;
+        boardOverlay.gameObject.SetActive(opening);
+        backdrop.gameObject.SetActive(opening);
+        if (!opening)
+        {
+            guideCompleted = true;
+        }
+        transitioning = false;
+    }
+
+    private bool IsFreePosition(Vector2 position)
+    {
+        foreach (Vector2 other in PinnedPhotos.Values)
+        {
+            if (Mathf.Abs(position.x - other.x) < CardSize.x * CardScale &&
+                Mathf.Abs(position.y - other.y) < CardSize.y * CardScale)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private bool CreateCard(string path, Vector2 position)
+    {
+        Image hitArea = CreateImage("Pinned Photo", evidenceArea, Color.clear);
+        RectTransform rect = hitArea.rectTransform;
+        rect.sizeDelta = CardSize;
+        rect.anchoredPosition = position;
+        rect.localScale = Vector3.one * CardScale;
+        if (album == null || !album.CreateBoardPhoto(rect, path))
+        {
+            Destroy(rect.gameObject);
+            return false;
+        }
+
+        threadLayer.SetAsLastSibling();
+        hitArea.raycastTarget = true;
+        Image pin = CreateImage("Pin", rect, ThreadColor);
+        pin.rectTransform.sizeDelta = new Vector2(10f, 10f);
+        pin.rectTransform.anchoredPosition = PinOffset;
+
+        var trigger = rect.gameObject.AddComponent<EventTrigger>();
+        BindPointer(trigger, EventTriggerType.PointerDown, data => BeginDrag(rect, data));
+        BindPointer(trigger, EventTriggerType.Drag, Drag);
+        BindPointer(trigger, EventTriggerType.PointerUp, data => EndDrag(path, data));
+        cards.Add(path, rect);
+        return true;
+    }
+
+    private static void BindPointer(
+        EventTrigger trigger, EventTriggerType type, System.Action<PointerEventData> callback)
+    {
+        var entry = new EventTrigger.Entry { eventID = type };
+        entry.callback.AddListener(data => callback((PointerEventData)data));
+        trigger.triggers.Add(entry);
+    }
+
+    private void ToggleConnectMode()
+    {
+        if (transitioning || draggedCard != null)
+        {
+            return;
+        }
+
+        connecting = !connecting;
+        connectLabel.text = connecting ? "Connecting" : "Connect";
+    }
+
+    private void BeginDrag(RectTransform card, PointerEventData data)
+    {
+        if (transitioning || draggedCard != null || data.button != PointerEventData.InputButton.Left)
+        {
+            return;
+        }
+
+        draggedCard = card;
+        dragOffset = card.anchoredPosition - BoardPosition(data.pressPosition, data.pressEventCamera);
+        if (connecting)
+        {
+            previewThread = CreateThread("Thread Preview", false);
+            previewThread.SetEndpoints(PinPosition(card), PointerPosition(data));
+        }
+        else
+        {
+            card.SetAsLastSibling();
+            threadLayer.SetAsLastSibling();
+        }
+    }
+
+    private void Drag(PointerEventData data)
+    {
+        if (draggedCard == null || data.button != PointerEventData.InputButton.Left)
+        {
+            return;
+        }
+
+        Vector2 pointer = PointerPosition(data);
+        if (connecting)
+        {
+            previewThread.SetEndpoints(PinPosition(draggedCard), pointer);
+        }
+        else
+        {
+            draggedCard.anchoredPosition = pointer + dragOffset;
+            UpdateThreads();
+        }
+    }
+
+    private void EndDrag(string path, PointerEventData data)
+    {
+        if (draggedCard == null || draggedCard != cards[path] || data.button != PointerEventData.InputButton.Left)
+        {
+            return;
+        }
+
+        int dragThreshold = EventSystem.current.pixelDragThreshold;
+        bool moved = data.dragging || (data.position - data.pressPosition).sqrMagnitude >= dragThreshold * dragThreshold;
+        if (!moved)
+        {
+            draggedCard = null;
+            ClearPreviewThread();
+            if (!connecting)
+            {
+                CloseBoard();
+            }
+            return;
+        }
+
+        if (!connecting && RectTransformUtility.RectangleContainsScreenPoint(removeDropZone, data.position, data.pressEventCamera))
+        {
+            Destroy(draggedCard.gameObject);
+            cards.Remove(path);
+            ForgetPhoto(path);
+            RebuildThreads();
+            SaveBoardLayout();
+        }
+        else if (connecting)
+        {
+            ConnectToPhotoUnderPointer(path, data);
+        }
+        else
+        {
+            Vector2 limit = (evidenceArea.rect.size - CardSize * CardScale) * 0.5f;
+            Vector2 position = PointerPosition(data) + dragOffset;
+            position = new Vector2(Mathf.Clamp(position.x, -limit.x, limit.x),
+                Mathf.Clamp(position.y, -limit.y, limit.y));
+            PinnedPhotos[path] = position;
+            draggedCard.anchoredPosition = position;
+            UpdateThreads();
+            SaveBoardLayout();
+        }
+
+        ClearPreviewThread();
+        draggedCard = null;
+    }
+
+    private void ClearPreviewThread()
+    {
+        if (previewThread != null)
+        {
+            Destroy(previewThread.gameObject);
+            previewThread = null;
+        }
+    }
+
+    private void ConnectToPhotoUnderPointer(string from, PointerEventData data)
+    {
+        for (int i = evidenceArea.childCount - 1; i >= 0; i--)
+        {
+            Transform child = evidenceArea.GetChild(i);
+            foreach (var entry in cards)
+            {
+                if (entry.Value != child || entry.Key == from ||
+                    !RectTransformUtility.RectangleContainsScreenPoint(entry.Value, data.position, data.pressEventCamera))
+                {
+                    continue;
+                }
+
+                string to = entry.Key;
+                if (!Connections.Exists(link => (link.From == from && link.To == to) ||
+                    (link.From == to && link.To == from)))
+                {
+                    Connections.Add((from, to));
+                    threadViews.Add(CreateThread("Red Thread", true));
+                    UpdateThreads();
+                    SaveBoardLayout();
+                }
+
+                return;
+            }
+        }
+    }
+
+    private Vector2 PointerPosition(PointerEventData data)
+    {
+        return BoardPosition(data.position, data.pressEventCamera);
+    }
+
+    private Vector2 BoardPosition(Vector2 screenPosition, Camera eventCamera)
+    {
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            evidenceArea, screenPosition, eventCamera, out Vector2 position);
+        return position;
+    }
+
+    private static void ForgetPhoto(string path)
+    {
+        PinnedPhotos.Remove(path);
+        Connections.RemoveAll(link => link.From == path || link.To == path);
+    }
+
+    private static void LoadBoardLayout()
+    {
+        string json = PlayerPrefs.GetString(BoardLayoutKey, string.Empty);
+        if (string.IsNullOrEmpty(json))
+        {
+            return;
+        }
+
+        BoardLayout layout;
+        try
+        {
+            layout = JsonUtility.FromJson<BoardLayout>(json);
+        }
+        catch (ArgumentException)
+        {
+            return;
+        }
+
+        if (layout?.Photos == null || layout.Links == null)
+        {
+            return;
+        }
+
+        PinnedPhotos.Clear();
+        Connections.Clear();
+        foreach (SavedPhoto photo in layout.Photos)
+        {
+            if (!string.IsNullOrEmpty(photo.Path))
+            {
+                PinnedPhotos[photo.Path] = photo.Position;
+            }
+        }
+
+        foreach (SavedConnection link in layout.Links)
+        {
+            if (!string.IsNullOrEmpty(link.From) && !string.IsNullOrEmpty(link.To) &&
+                link.From != link.To && PinnedPhotos.ContainsKey(link.From) && PinnedPhotos.ContainsKey(link.To))
+            {
+                Connections.Add((link.From, link.To));
+            }
+        }
+
+        boardRows = Mathf.Max(Mathf.Max(Rows, layout.RowCount), Mathf.CeilToInt(PinnedPhotos.Count / (float)Columns));
+    }
+
+    private static void SaveBoardLayout()
+    {
+        var layout = new BoardLayout { RowCount = boardRows };
+        foreach (var photo in PinnedPhotos)
+        {
+            layout.Photos.Add(new SavedPhoto { Path = photo.Key, Position = photo.Value });
+        }
+
+        foreach (var link in Connections)
+        {
+            layout.Links.Add(new SavedConnection { From = link.From, To = link.To });
+        }
+
+        PlayerPrefs.SetString(BoardLayoutKey, JsonUtility.ToJson(layout));
+        PlayerPrefs.Save();
+    }
+
+    private void RebuildThreads()
+    {
+        foreach (BoardThread thread in threadViews)
+        {
+            Destroy(thread.gameObject);
+        }
+        threadViews.Clear();
+
+        for (int i = 0; i < Connections.Count; i++)
+        {
+            threadViews.Add(CreateThread("Red Thread", true));
+        }
+        UpdateThreads();
+    }
+
+    private void UpdateThreads()
+    {
+        for (int i = 0; i < Connections.Count; i++)
+        {
+            var link = Connections[i];
+            threadViews[i].SetEndpoints(PinPosition(cards[link.From]), PinPosition(cards[link.To]));
+        }
+    }
+
+    private Vector2 PinPosition(RectTransform card)
+    {
+        return card.anchoredPosition + PinOffset * CardScale;
+    }
+
+    private BoardThread CreateThread(string name, bool interactive)
+    {
+        BoardThread thread = CreateThreadGraphic(name, threadLayer);
+        thread.SetProjection(CreateThreadGraphic(name + " Shadow", threadProjectionLayer));
+        thread.raycastTarget = interactive;
+        if (interactive)
+        {
+            thread.CanReceiveClick = IsPointerOutsideCards;
+            thread.Clicked = button => HandleThreadClick(thread, button);
+        }
+        return thread;
+    }
+
+    private static BoardThread CreateThreadGraphic(string name, RectTransform layer)
+    {
+        var thread = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(BoardThread))
+            .GetComponent<BoardThread>();
+        thread.transform.SetParent(layer, false);
+        thread.rectTransform.anchorMin = Vector2.zero;
+        thread.rectTransform.anchorMax = Vector2.one;
+        thread.rectTransform.sizeDelta = Vector2.one * 200f;
+        thread.raycastTarget = false;
+        return thread;
+    }
+
+    private bool IsPointerOutsideCards(Vector2 screenPoint, Camera eventCamera)
+    {
+        foreach (RectTransform card in cards.Values)
+        {
+            if (RectTransformUtility.RectangleContainsScreenPoint(card, screenPoint, eventCamera))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void HandleThreadClick(BoardThread thread, PointerEventData.InputButton button)
+    {
+        if (button == PointerEventData.InputButton.Left)
+        {
+            CloseBoard();
+        }
+        else if (button == PointerEventData.InputButton.Right && !transitioning && draggedCard == null)
+        {
+            int index = threadViews.IndexOf(thread);
+            if (index >= 0)
+            {
+                Connections.RemoveAt(index);
+                threadViews.RemoveAt(index);
+                Destroy(thread.gameObject);
+                SaveBoardLayout();
+            }
+        }
+    }
+
+    private static Image CreateImage(string name, RectTransform parent, Color color)
+    {
+        Image image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        image.transform.SetParent(parent, false);
+        image.color = color;
+        image.raycastTarget = false;
+        return image;
+    }
+}

@@ -48,11 +48,13 @@ MonoBehaviour:
     character: {fileID: 21300000, guid: 628678150f114f047af381da558183f4, type: 3}
     speakerName: Officer Wang
     dialogueText: Let me show you around and walk you through the work.
+    fadeOutCharacterOnAdvance: 1
   - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
     character: {fileID: 21300000, guid: 069e5c8ff0ae2be4fba241c5c638aa24, type: 3}
     speakerName: Officer Wang
     dialogueText: This is the office. We usually gather here to discuss cases. We
       also handle smaller matters here on a day-to-day basis...
+    fadeInCharacterOnShow: 1
   - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
     character: {fileID: 21300000, guid: 628678150f114f047af381da558183f4, type: 3}
     speakerName: Officer Wang

@@ -12,8 +12,10 @@ using UnityEngine.UI;
 public class FolderPageController : MonoBehaviour
 {
     public event Action<int> MiddleOptionChosen;
+    public event Action MiddleDetailDismissed;
 
     private RectTransform folderPanel;
+    private TutorialDialogueIntro tutorial;
     private readonly List<GameObject> statements = new List<GameObject>();
     private readonly List<GameObject> photos = new List<GameObject>();
     private readonly List<MiddleOptionView> middleOptionViews = new List<MiddleOptionView>();
@@ -25,6 +27,7 @@ public class FolderPageController : MonoBehaviour
     private int currentPage;
 
     public int SelectedMiddleNumber { get; private set; }
+    public RectTransform BackControl => backButton != null ? backButton.transform as RectTransform : null;
 
     public Transform FolderRoot
     {
@@ -44,9 +47,10 @@ public class FolderPageController : MonoBehaviour
         }
     }
 
-    public void Initialize(RectTransform folder)
+    public void Initialize(RectTransform folder, TutorialDialogueIntro dialogue)
     {
         folderPanel = folder;
+        tutorial = dialogue;
         if (folderPanel == null)
         {
             return;
@@ -60,6 +64,13 @@ public class FolderPageController : MonoBehaviour
         SetupPageButtons();
         ShowPage(0);
         HideSceneDeleteSource();
+    }
+
+    public void PrepareTutorialNavigation()
+    {
+        // The first page has no Back button. Open on the second page so Back
+        // can take the player to the first page before they try Next.
+        ShowPage(1);
     }
 
     private static void HideSceneDeleteSource()
@@ -113,11 +124,12 @@ public class FolderPageController : MonoBehaviour
 
     private void OpenMiddleDetail()
     {
-        if (middle == null || middleDetailRoot != null)
+        if (middle == null || middleDetailRoot != null || (tutorial != null && !tutorial.CanOpenMiddle))
         {
             return;
         }
 
+        tutorial?.OnMiddleOpened();
         GameObject canvasObject = new GameObject(
             "MiddleDetailCanvas",
             typeof(Canvas),
@@ -227,7 +239,7 @@ public class FolderPageController : MonoBehaviour
         closeButton.targetGraphic = closeImage;
         closeButton.transition = Selectable.Transition.None;
         closeButton.onClick.RemoveAllListeners();
-        closeButton.onClick.AddListener(CloseMiddleDetail);
+        closeButton.onClick.AddListener(DismissMiddleDetail);
 
         GameObject closeLabelObject = new GameObject(
             "X",
@@ -305,6 +317,8 @@ public class FolderPageController : MonoBehaviour
             {
                 continue;
             }
+
+            candidate.gameObject.SetActive(true);
 
             // The hit area must NOT scale with the visual label, otherwise
             // growing it pushes the pointer out and causes enter/exit flicker.
@@ -509,6 +523,11 @@ public class FolderPageController : MonoBehaviour
 
     public void SelectMiddleFromDetail(int number)
     {
+        if (tutorial?.IsInspectingMiddle == true)
+        {
+            return;
+        }
+
         SelectedMiddleNumber = number;
 
         foreach (MiddleOptionView view in middleOptionViews)
@@ -555,6 +574,12 @@ public class FolderPageController : MonoBehaviour
 
         middleOptionViews.Clear();
         SelectedMiddleNumber = 0;
+    }
+
+    private void DismissMiddleDetail()
+    {
+        CloseMiddleDetail();
+        MiddleDetailDismissed?.Invoke();
     }
 
 
@@ -907,22 +932,24 @@ public class FolderPageController : MonoBehaviour
     private void NextPage()
     {
         int pageCount = Mathf.Min(statements.Count, photos.Count);
-        if (currentPage + 1 >= pageCount)
+        if (currentPage + 1 >= pageCount || (tutorial != null && !tutorial.CanTurnFolderPage(true)))
         {
             return;
         }
 
         ShowPage(currentPage + 1);
+        tutorial?.OnFolderPageTurned(true, null, middle != null ? middle.transform as RectTransform : null);
     }
 
     private void PreviousPage()
     {
-        if (currentPage <= 0)
+        if (currentPage <= 0 || (tutorial != null && !tutorial.CanTurnFolderPage(false)))
         {
             return;
         }
 
         ShowPage(currentPage - 1);
+        tutorial?.OnFolderPageTurned(false, nextButton != null ? nextButton.transform as RectTransform : null, null);
     }
 
     private void ShowPage(int page)

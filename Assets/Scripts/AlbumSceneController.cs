@@ -25,7 +25,6 @@ public class AlbumSceneController : MonoBehaviour
     private const float ScrollbarCenterY = 293f;
     private const float ScrollViewportBottomCanvasY = -410f;
     private const float ScrollViewportTopInset = 105f;
-    private const float SelectionHoldDuration = 0.35f;
 
     // Transparent window inside the original ImagePhotoWrapper sprite.
     private static readonly Vector4 WrapperInnerUv =
@@ -49,13 +48,16 @@ public class AlbumSceneController : MonoBehaviour
     private bool isOpeningDetail;
     private bool isClosingDetail;
     private bool closeRequestedDuringOpen;
+    private AlbumBoardController albumBoard;
+    private Coroutine detailOpening;
 
     private bool selectionMode;
-    private bool sKeyHeld;
-    private float sKeyHoldTime;
     private GameObject deleteUi;
     private GameObject selectUi;
     private bool isReturningToGame;
+    private CanvasGroup[] backVisuals;
+    private bool backHintActive;
+    private float backHintStartedAt;
 
     private RectTransform albumScrollViewport;
     private RectTransform albumScrollContent;
@@ -78,37 +80,32 @@ public class AlbumSceneController : MonoBehaviour
     private readonly List<AlbumPhotoEntry> albumPhotoEntries = new List<AlbumPhotoEntry>();
     private readonly List<AlbumPhotoEntry> selectedEntries = new List<AlbumPhotoEntry>();
 
+    internal bool IsViewingPhoto =>
+        isOpeningDetail || isClosingDetail || (detailRoot != null && detailRoot.activeSelf);
+
+    private bool AlbumInputBlocked => IsViewingPhoto || (albumBoard != null && albumBoard.BlocksAlbumInput);
+
     private void Start()
     {
+        albumBoard = GetComponent<AlbumBoardController>();
         SceneFadeOverlay.PlayFadeIn(0.3f);
         HideSceneCancelPlaceholder();
         DisableLingeringSceneFade();
 
-        Transform wrapper = FindWrapper();
-        if (wrapper == null)
-        {
-            Debug.LogWarning("AlbumSceneController: ImagePhotoWrapper was not found.");
-            return;
-        }
-
-        RectTransform templateRect = wrapper as RectTransform;
-        Image templateImage = wrapper.GetComponent<Image>();
-        if (templateRect == null || templateImage == null)
+        if (!InitializePhotoTemplate())
         {
             Debug.LogWarning("AlbumSceneController: ImagePhotoWrapper needs a RectTransform and Image.");
             return;
         }
 
-        wrapperInnerUv = FindTransparentWindow(templateImage.sprite);
-        wrapperFrameUv = FindOpaqueBounds(templateImage.sprite);
-
+        RectTransform templateRect = (RectTransform)wrapperTemplate.transform;
         Transform parent = templateRect.parent;
         RectTransform parentRect = parent as RectTransform;
         float parentWidth = parentRect != null ? parentRect.rect.width : 1920f;
         Vector2 slotSize = templateRect.sizeDelta;
-        wrapperTemplate = templateRect.gameObject;
-        wrapper.gameObject.SetActive(false);
+        wrapperTemplate.SetActive(false);
 
+        ConfigureBackButton(parent);
         List<string> photoPaths = PhotoStorage.GetPhotoPaths();
         if (photoPaths.Count == 0)
         {
@@ -129,9 +126,48 @@ public class AlbumSceneController : MonoBehaviour
             stepX,
             stepY));
 
-        ConfigureBackButton(parent);
         CreateDetailView(parent, wrapperTemplate);
         ConfigureSelectionUi(parent);
+        albumBoard?.PlaceIconAboveAlbumPhotos();
+    }
+
+    private bool InitializePhotoTemplate()
+    {
+        if (wrapperTemplate != null)
+        {
+            return true;
+        }
+
+        RectTransform wrapper = FindWrapper() as RectTransform;
+        if (wrapper == null || !wrapper.TryGetComponent(out Image image))
+        {
+            return false;
+        }
+
+        wrapperTemplate = wrapper.gameObject;
+        wrapperInnerUv = FindTransparentWindow(image.sprite);
+        wrapperFrameUv = FindOpaqueBounds(image.sprite);
+        return true;
+    }
+
+    internal bool CreateBoardPhoto(RectTransform card, string path)
+    {
+        if (!InitializePhotoTemplate() || LoadTexture(path) == null)
+        {
+            return false;
+        }
+
+        Vector2 slotSize = ((RectTransform)wrapperTemplate.transform).sizeDelta;
+        Vector2 frameMin = new Vector2(wrapperFrameUv.x, wrapperFrameUv.y);
+        Vector2 frameMax = new Vector2(wrapperFrameUv.z, wrapperFrameUv.w);
+        Vector2 frameSize = Vector2.Scale(frameMax - frameMin, slotSize);
+        float scale = Mathf.Min(1f, card.rect.width / frameSize.x, card.rect.height / frameSize.y);
+        Vector2 frameCenter = Vector2.Scale((frameMin + frameMax) * 0.5f - Vector2.one * 0.5f, slotSize);
+
+        // Size the visible frame while keeping the album's original photo crop and border.
+        GameObject photo = CreatePhotoSlot(card, wrapperTemplate, slotSize, -frameCenter * scale, path, false, null);
+        photo.transform.localScale = Vector3.one * scale;
+        return true;
     }
 
     private IEnumerator CreatePhotoSlotsRoutine(
@@ -276,11 +312,26 @@ public class AlbumSceneController : MonoBehaviour
         button.transition = Selectable.Transition.None;
         button.onClick.RemoveAllListeners();
         button.onClick.AddListener(ReturnToGameScene);
+
+        var visuals = new List<CanvasGroup>();
+        foreach (string name in new[] { "back", "BACK" })
+        {
+            Transform visual = parent.Find(name);
+            if (visual != null)
+            {
+                if (!visual.TryGetComponent(out CanvasGroup group))
+                {
+                    group = visual.gameObject.AddComponent<CanvasGroup>();
+                }
+                visuals.Add(group);
+            }
+        }
+        backVisuals = visuals.ToArray();
     }
 
     private void ReturnToGameScene()
     {
-        if (isReturningToGame)
+        if (isReturningToGame || AlbumInputBlocked)
         {
             return;
         }
@@ -292,6 +343,10 @@ public class AlbumSceneController : MonoBehaviour
         }
 
         isReturningToGame = true;
+        if (albumBoard != null && !albumBoard.BlocksAlbumInput)
+        {
+            TutorialDialogueIntro.OnBoardTutorialFinished();
+        }
         SceneFadeOverlay.FadeOutAndLoad(sceneName, 0.2f);
     }
 
@@ -895,16 +950,12 @@ public class AlbumSceneController : MonoBehaviour
 
     private void OpenDetail(string photoPath)
     {
-        if (selectionMode ||
-            detailRoot == null ||
-            detailPhotoRoot == null ||
-            isOpeningDetail ||
-            isClosingDetail)
+        if (AlbumInputBlocked || selectionMode || detailRoot == null || detailPhotoRoot == null)
         {
             return;
         }
 
-        StartCoroutine(OpenDetailRoutine(photoPath));
+        detailOpening = StartCoroutine(OpenDetailRoutine(photoPath));
     }
 
     private IEnumerator OpenDetailRoutine(string photoPath)
@@ -995,6 +1046,7 @@ public class AlbumSceneController : MonoBehaviour
         }
 
         isOpeningDetail = false;
+        detailOpening = null;
 
         if (closeRequestedDuringOpen)
         {
@@ -1005,25 +1057,9 @@ public class AlbumSceneController : MonoBehaviour
 
     private void Update()
     {
-        bool detailVisible =
-            (imageCancelButton != null && imageCancelButton.activeSelf) ||
-            (detailRoot != null && detailRoot.activeSelf);
-
-        if (detailVisible)
+        UpdateBackHint();
+        if (AlbumInputBlocked)
         {
-            if (Input.GetMouseButtonDown(0) && imageCancelButton != null)
-            {
-                RectTransform cancelRect = imageCancelButton.transform as RectTransform;
-                if (cancelRect != null &&
-                    RectTransformUtility.RectangleContainsScreenPoint(
-                        cancelRect,
-                        Input.mousePosition,
-                        null))
-                {
-                    ForceCloseDetailImmediate();
-                }
-            }
-
             return;
         }
 
@@ -1032,46 +1068,72 @@ public class AlbumSceneController : MonoBehaviour
         HandleAlbumPhotoClick();
     }
 
+    private void UpdateBackHint()
+    {
+        bool show = !isReturningToGame && !AlbumInputBlocked && albumBoard != null &&
+                    TutorialDialogueIntro.WaitingForBoardReturn;
+        if (!show && !backHintActive)
+        {
+            return;
+        }
+
+        if (show && !backHintActive)
+        {
+            backHintStartedAt = Time.unscaledTime;
+        }
+        backHintActive = show;
+
+        if (backVisuals != null)
+        {
+            float alpha = show ? TutorialTip.PulseAlpha(backHintStartedAt) : 1f;
+            foreach (CanvasGroup visual in backVisuals)
+            {
+                visual.alpha = alpha;
+            }
+        }
+    }
+
     private void HandleSelectionInput()
     {
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            ClearSelection();
+            SetSelectionMode(false);
+            return;
+        }
+
+        if (Input.GetKeyDown(KeyCode.S))
+        {
+            SetSelectionMode(true);
+        }
+
+        if (Input.GetKeyDown(KeyCode.E) && albumBoard != null && selectedEntries.Count > 0)
+        {
+            foreach (AlbumPhotoEntry entry in selectedEntries)
+            {
+                albumBoard.PinPhoto(entry.Path);
+            }
+
+            ClearSelection();
+            SetSelectionMode(false);
+            return;
+        }
+
         if (Input.GetKeyDown(KeyCode.D) && selectedEntries.Count > 0)
         {
             DeleteSelectedPhotos();
             return;
         }
 
-        if (Input.GetKeyDown(KeyCode.S))
-        {
-            sKeyHeld = true;
-            sKeyHoldTime = 0f;
-        }
-
-        if (sKeyHeld && Input.GetKey(KeyCode.S))
-        {
-            sKeyHoldTime += Time.unscaledDeltaTime;
-            if (!selectionMode && sKeyHoldTime >= SelectionHoldDuration)
-            {
-                // A new long-press starts a fresh selection.
-                ClearSelection();
-                SetSelectionMode(true);
-            }
-        }
-
-        if (Input.GetKeyUp(KeyCode.S))
-        {
-            sKeyHeld = false;
-
-            // Releasing S ends multi-select immediately. The photos selected
-            // so far stay highlighted so D / Delete can remove them.
-            if (selectionMode)
-            {
-                SetSelectionMode(false);
-            }
-        }
     }
 
     private void ToggleSelectionMode()
     {
+        if (AlbumInputBlocked)
+        {
+            return;
+        }
+
         if (selectionMode)
         {
             SetSelectionMode(false);
@@ -1135,7 +1197,7 @@ public class AlbumSceneController : MonoBehaviour
 
     private void DeleteSelectedPhotos()
     {
-        if (selectedEntries.Count == 0)
+        if (AlbumInputBlocked || selectedEntries.Count == 0)
         {
             return;
         }
@@ -1248,19 +1310,13 @@ public class AlbumSceneController : MonoBehaviour
         }
     }
 
-    private void HandleDetailCancelClick()
-    {
-        if (isClosingDetail || !Input.GetMouseButtonDown(0))
-        {
-            return;
-        }
-
-        ForceCloseDetailImmediate();
-    }
-
     private void ForceCloseDetailImmediate()
     {
-        StopAllCoroutines();
+        if (detailOpening != null)
+        {
+            StopCoroutine(detailOpening);
+            detailOpening = null;
+        }
 
         isOpeningDetail = false;
         isClosingDetail = false;
@@ -1788,7 +1844,7 @@ public class AlbumSceneController : MonoBehaviour
         queue.Enqueue(index);
     }
 
-    private static Texture2D LoadTexture(string path)
+    internal static Texture2D LoadTexture(string path)
     {
         if (photoTextureCache.TryGetValue(path, out Texture2D cached) && cached != null)
         {

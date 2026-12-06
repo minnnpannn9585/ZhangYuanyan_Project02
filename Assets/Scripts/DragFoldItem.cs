@@ -19,6 +19,7 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
     private float currentScale = 1f;
     private Vector2 dragOffset;
     private bool isBelow;
+    private bool hasDragged;
     private bool initialized;
 
     public void Initialize(
@@ -92,6 +93,11 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
 
     public void BeginFromPointer(PointerEventData eventData)
     {
+        // The large copy below the fold may only appear after the player
+        // actually drags this prop. Props that merely start below the fold
+        // (partner artwork like "工作册1") stay hidden until then.
+        hasDragged = true;
+
         if (propRect == null || topMaskRect == null)
         {
             return;
@@ -160,7 +166,7 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
             if (below)
             {
                 currentScale = 1f;
-                cloneRect.gameObject.SetActive(true);
+                cloneRect.gameObject.SetActive(hasDragged);
             }
             else
             {

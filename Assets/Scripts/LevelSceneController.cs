@@ -19,6 +19,7 @@ public class LevelSceneController : MonoBehaviour
     [SerializeField] private string completeButtonText = "Complete Level";
 
     private Button completeButton;
+    private TutorialDialogueIntro tutorial;
     private bool isLeaving;
 
     private RectTransform folderPanel;
@@ -31,6 +32,7 @@ public class LevelSceneController : MonoBehaviour
 
     private void Start()
     {
+        tutorial = GetComponent<TutorialDialogueIntro>();
         SceneFadeOverlay.PlayFadeIn(0.3f);
         ApplySelectedLevel();
         ConfigureAlbumButton();
@@ -187,7 +189,7 @@ public class LevelSceneController : MonoBehaviour
 
     public void OpenAlbum()
     {
-        if (isLeaving)
+        if (isLeaving || (tutorial != null && !tutorial.CanOpenAlbum))
         {
             return;
         }
@@ -202,6 +204,7 @@ public class LevelSceneController : MonoBehaviour
         }
 
         isLeaving = true;
+        tutorial?.OnAlbumOpened();
 
         // Short local fade-out, then load the album. The overlay belongs to
         // this scene and is destroyed with it, so it cannot block the album.
@@ -342,7 +345,8 @@ public class LevelSceneController : MonoBehaviour
             pageController = folder.gameObject.AddComponent<FolderPageController>();
         }
 
-        pageController.Initialize(folderPanel);
+        pageController.Initialize(folderPanel, tutorial);
+        pageController.MiddleDetailDismissed += OnMiddleDetailDismissed;
         folderPageController = pageController;
 
         float offscreenOffset = Mathf.Max(2000f, Screen.width + 400f);
@@ -358,6 +362,7 @@ public class LevelSceneController : MonoBehaviour
         // areas so it can always toggle the folder closed again.
         folderTrigger.SetAsLastSibling();
         CreateFolderTriggerHitArea(folderTrigger);
+        tutorial?.GuideFolderEntry(folderTrigger as RectTransform);
     }
 
     private void CreateFolderTriggerHitArea(Transform trigger)
@@ -595,12 +600,17 @@ public class LevelSceneController : MonoBehaviour
 
     public void ShowFolder()
     {
-        if (folderPanel == null || isFolderShown || isFolderSliding)
+        if (folderPanel == null || isFolderShown || isFolderSliding ||
+            (tutorial != null && !tutorial.CanOpenFolder))
         {
             return;
         }
 
         isFolderSliding = true;
+        if (tutorial?.BeginFolderTutorial() == true)
+        {
+            folderPageController.PrepareTutorialNavigation();
+        }
         StartCoroutine(SlideFolderRoutine());
     }
 
@@ -647,11 +657,12 @@ public class LevelSceneController : MonoBehaviour
         {
             folderClickCatcher.SetActive(true);
         }
+        tutorial?.OnFolderOpened(folderPageController.BackControl);
     }
 
     public void HideFolder()
     {
-        if (folderPanel == null || isFolderSliding)
+        if (folderPanel == null || isFolderSliding || (tutorial != null && !tutorial.CanCloseFolder))
         {
             return;
         }
@@ -677,6 +688,14 @@ public class LevelSceneController : MonoBehaviour
         }
 
         StartCoroutine(SlideFolderOutRoutine());
+    }
+
+    private void OnMiddleDetailDismissed()
+    {
+        if (tutorial?.FinishAfterMiddle() == true)
+        {
+            HideFolder();
+        }
     }
 
     private IEnumerator SlideFolderOutRoutine()
