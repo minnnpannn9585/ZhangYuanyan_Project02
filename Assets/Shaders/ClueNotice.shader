@@ -1,5 +1,10 @@
 Shader "UI/Clue Notice"
 {
+    Properties
+    {
+        [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
+    }
+
     SubShader
     {
         Tags { "Queue"="Transparent" "RenderType"="Transparent" }

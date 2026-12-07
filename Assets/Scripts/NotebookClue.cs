@@ -16,10 +16,9 @@ public sealed class NotebookClue : MonoBehaviour
     private Image certificate;
     private CanvasGroup cornerOpacity;
     private CanvasGroup certificateOpacity;
-    private Coroutine certificateFade;
     private NotebookPullHint hint;
     private Material coverMaterial;
-    private Action<Action> playDialogue;
+    private Action<Func<IEnumerator>> playDialogue;
     private Vector2 cornerRest;
     private Vector2 pullStart;
     private Vector2 certificateDragOffset;
@@ -28,7 +27,7 @@ public sealed class NotebookClue : MonoBehaviour
     private bool movingCertificate;
 
     internal void Initialize(DragFoldItem item, Image authoredCorner, Image deathCertificate,
-        RectTransform lowerDesk, Action<Action> showDialogue)
+        RectTransform lowerDesk, Action<Func<IEnumerator>> showDialogue)
     {
         desk = lowerDesk;
         Image lowerNotebook = item.LowerImage;
@@ -155,7 +154,7 @@ public sealed class NotebookClue : MonoBehaviour
             certificate.rectTransform.SetAsLastSibling();
     }
 
-    private void RevealCertificate()
+    private IEnumerator RevealCertificate()
     {
         Vector2 center = desk.InverseTransformPoint(notebook.position);
         Vector2 halfSize = certificate.rectTransform.rect.size * 0.5f;
@@ -164,11 +163,6 @@ public sealed class NotebookClue : MonoBehaviour
         certificate.rectTransform.anchoredPosition = ClampToDesk(center + Vector2.right * side * gap, halfSize);
         certificate.rectTransform.SetAsLastSibling();
         certificate.gameObject.SetActive(true);
-        certificateFade = StartCoroutine(FadeInCertificate());
-    }
-
-    private IEnumerator FadeInCertificate()
-    {
         const float duration = 0.42f;
         for (float elapsed = 0f; elapsed < duration; elapsed += Time.unscaledDeltaTime)
         {
@@ -176,12 +170,12 @@ public sealed class NotebookClue : MonoBehaviour
             yield return null;
         }
         certificateOpacity.alpha = 1f;
-        certificateFade = null;
     }
 
     private void BeginMoveCertificate(PointerEventData pointer)
     {
-        if (state != PageState.Extracted || pointer.button != PointerEventData.InputButton.Left || TutorialInputShield.IsActive)
+        if (state != PageState.Extracted || certificateOpacity.alpha < 1f ||
+            pointer.button != PointerEventData.InputButton.Left || TutorialInputShield.IsActive)
             return;
         certificateDragOffset = certificate.rectTransform.anchoredPosition - DeskPoint(pointer);
         movingCertificate = true;
@@ -216,12 +210,6 @@ public sealed class NotebookClue : MonoBehaviour
 
     private void PackNotebook()
     {
-        if (certificateFade != null)
-        {
-            StopCoroutine(certificateFade);
-            certificateFade = null;
-        }
-
         certificate.gameObject.SetActive(false);
         certificateOpacity.alpha = 0f;
         RectTransform tab = corner.rectTransform;

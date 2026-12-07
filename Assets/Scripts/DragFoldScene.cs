@@ -14,9 +14,10 @@ using UnityEngine.UI;
 public class DragFoldScene : MonoBehaviour
 {
     private const float ClueNoticeSeconds = 4f;
-    private const float ClueEnterSeconds = 0.24f;
-    private const float ClueExitSeconds = 0.18f;
-    private const float ClueTextFadeSeconds = 0.15f;
+    private const float ClueEnterSeconds = 0.32f;
+    private const float ClueExitSeconds = 0.26f;
+    private const float ClueTextFadeSeconds = 0.31f;
+    private const float ClueTextGapSeconds = 0.12f;
     private const float ClueLift = 10f;
     private const string MoneySummary = "There’s a faint smell of baijiu on the money, and the surface is a little sticky.";
     [SerializeField] private float dividerCanvasY = 230f;
@@ -31,8 +32,8 @@ public class DragFoldScene : MonoBehaviour
     private RectTransform clueNoticeRect;
     private Vector2 clueRestPosition;
     private Coroutine clueNoticeTimer;
-    private readonly Queue<(string subtitle, float seconds, System.Action onStart)> clueNotices =
-        new Queue<(string, float, System.Action)>();
+    private readonly Queue<(string subtitle, float seconds, System.Func<IEnumerator> before)> clueNotices =
+        new Queue<(string, float, System.Func<IEnumerator>)>();
     public RectTransform LowerDesk { get; private set; }
 
     public void Initialize(GameObject clueNoticePrefab)
@@ -65,9 +66,11 @@ public class DragFoldScene : MonoBehaviour
         bool levelOne = levelRoot.name == "Level1Root";
         bool levelTwo = levelRoot.name == "Level2Root";
         bool levelThree = levelRoot.name == "Level3Root";
-        CigaretteCaseClue cigaretteCase = levelTwo || levelThree ? GetComponent<CigaretteCaseClue>() : null;
+        bool levelFour = levelRoot.name == "Level4Root";
+        bool levelFive = levelRoot.name == "Level5Root";
+        CigaretteCaseClue cigaretteCase = levelTwo ? GetComponent<CigaretteCaseClue>() : null;
         Image closedCase = cigaretteCase != null ? cigaretteCase.FindOrCreateClosedCase(levelRoot) : null;
-        if ((levelOne || levelTwo || levelThree) && clueNoticePrefab != null)
+        if ((levelOne || levelTwo || levelThree || levelFour || levelFive) && clueNoticePrefab != null)
         {
             GameObject notice = Instantiate(clueNoticePrefab, canvasRect, false);
             notice.transform.SetSiblingIndex(levelRoot.GetSiblingIndex() + 1);
@@ -126,6 +129,18 @@ public class DragFoldScene : MonoBehaviour
             deathCertificate.gameObject.SetActive(false);
         }
 
+        imagesByName.TryGetValue("关卡四 营业册", out Image ledgerCover);
+        imagesByName.TryGetValue("关卡四 营业册翻页", out Image ledgerSpread);
+        imagesByName.TryGetValue("关卡四 面包车报废申请单", out Image vanForm);
+        imagesByName.TryGetValue("关卡四 面包车照片", out Image vanPhoto);
+        bool hasLedgerClue = levelFour && ledgerCover != null && ledgerSpread != null && vanForm != null && vanPhoto != null;
+        if (hasLedgerClue)
+        {
+            props.Remove(ledgerSpread.rectTransform);
+            props.Remove(vanForm.rectTransform);
+            props.Remove(vanPhoto.rectTransform);
+        }
+
         if (props.Count == 0)
         {
             Debug.LogWarning(
@@ -159,6 +174,9 @@ public class DragFoldScene : MonoBehaviour
             split,
             false);
 
+        var unexaminedProps = new HashSet<DragFoldItem>();
+        DragFoldItem ledgerItem = null;
+        StoreLedgerClue ledgerClue = null;
         foreach (RectTransform prop in props)
         {
             prop.SetParent(topMask, true);
@@ -235,6 +253,35 @@ public class DragFoldScene : MonoBehaviour
             if (hasNotebookClue && image == notebook)
                 gameObject.AddComponent<NotebookClue>().Initialize(item, notebookCorner,
                     deathCertificate, LowerDesk, ShowNotebookClue);
+            if (levelFive && prop.name == "关卡五 布钱包" && clueSubtitle != null)
+                item.DraggedBelowFold += ShowCoinPurseClue;
+            if (levelFive && prop.name == "关卡五 车票")
+            {
+                Sprite ticketArtwork = Resources.Load<Sprite>("Level5SingleTrainTicket");
+                if (ticketArtwork != null)
+                    item.LowerImage.gameObject.AddComponent<TrainTicketClue>().Initialize(item, LowerDesk,
+                        ticketArtwork, ShowTrainTicketClue);
+            }
+            if (hasLedgerClue)
+            {
+                if (image == ledgerCover)
+                    ledgerItem = item;
+                if (prop.gameObject.activeSelf && canvasRect.InverseTransformPoint(prop.position).y >= dividerCanvasY)
+                {
+                    unexaminedProps.Add(item);
+                    item.DraggedBelowFold += () =>
+                    {
+                        if (unexaminedProps.Remove(item) && unexaminedProps.Count == 0)
+                            ledgerClue.AnnounceAllProps();
+                    };
+                }
+            }
+        }
+
+        if (ledgerItem != null)
+        {
+            ledgerClue = gameObject.AddComponent<StoreLedgerClue>();
+            ledgerClue.Initialize(ledgerItem, LowerDesk, ledgerSpread, vanForm, vanPhoto, ShowLedgerClue);
         }
 
         if (showDividerGuide)
@@ -263,30 +310,28 @@ public class DragFoldScene : MonoBehaviour
 
     private void ShowLevelOneClue(string subtitle)
     {
-        if (clueNoticeTimer != null)
-            StopCoroutine(clueNoticeTimer);
+        if (!LevelRunState.TryStartClue(subtitle))
+            return;
 
-        clueNotices.Clear();
         clueNotices.Enqueue((subtitle, ClueNoticeSeconds, null));
-        clueNoticeTimer = StartCoroutine(PlayClueNotices());
+        StartQueuedClues();
     }
 
     private void ShowMoneyClue()
     {
-        if (LevelRunState.TryStartMoneyClue())
-        {
-            clueNotices.Enqueue(("Ugh... What is this? It's sticky...", 2f, null));
-            clueNotices.Enqueue(("(I waft the scent toward my nose.)", 1f, null));
-            clueNotices.Enqueue(("It smells like baijiu...", 3f, null));
-        }
+        if (!LevelRunState.TryStartClue(nameof(ShowMoneyClue)))
+            return;
 
+        clueNotices.Enqueue(("Ugh... What is this? It's sticky...", 2f, null));
+        clueNotices.Enqueue(("(I waft the scent toward my nose.)", 1f, null));
+        clueNotices.Enqueue(("It smells like baijiu...", 3f, null));
         clueNotices.Enqueue((MoneySummary, 3f, null));
         StartQueuedClues();
     }
 
     private void ShowCounterfeitPenClue()
     {
-        if (clueSubtitle == null)
+        if (clueSubtitle == null || !LevelRunState.TryStartClue(nameof(ShowCounterfeitPenClue)))
             return;
 
         clueNotices.Enqueue(("Huh... A UV detector? People still use these to spot counterfeit bills?", 4f, null));
@@ -295,7 +340,7 @@ public class DragFoldScene : MonoBehaviour
 
     private void ShowPaperClue()
     {
-        if (clueSubtitle == null)
+        if (clueSubtitle == null || !LevelRunState.TryStartClue(nameof(ShowPaperClue)))
             return;
 
         clueNotices.Enqueue(("Is there a note tucked behind it?", 4f, null));
@@ -304,30 +349,81 @@ public class DragFoldScene : MonoBehaviour
 
     private void ShowNewspaperClue()
     {
-        clueNotices.Enqueue(("Crackdown on the trafficking of women and children... underway...", 3f, null));
-        clueNotices.Enqueue(("If only the government had cracked down sooner. I still don't know why those notes were altered...", 3f, null));
+        if (!LevelRunState.TryStartClue(nameof(ShowNewspaperClue)))
+            return;
+
+        clueNotices.Enqueue(("Crackdown on the trafficking of women and children... underway...", 4f, null));
+        clueNotices.Enqueue(("If only the government had cracked down sooner. I still don't know why those notes were altered...", 5f, null));
         StartQueuedClues();
     }
 
-    private void ShowNotebookClue(System.Action revealCertificate)
+    private void ShowCoinPurseClue()
     {
-        if (clueSubtitle == null)
+        if (!LevelRunState.TryStartClue(nameof(ShowCoinPurseClue)))
+            return;
+
+        clueNotices.Enqueue(("This coin purse... This coin purse... The fabric... Why does it feel so much like the towel I had as a kid?", 5f, null));
+        clueNotices.Enqueue(("Wait... It was in that group photo from the first bag... That photo...", 4f, null));
+        StartQueuedClues();
+    }
+
+    private void ShowTrainTicketClue()
+    {
+        if (clueSubtitle == null || !LevelRunState.TryStartClue(nameof(ShowTrainTicketClue)))
+            return;
+
+        clueNotices.Enqueue(("Tickets to nearby cities?", 4f, null));
+        clueNotices.Enqueue(("...Tickets into the city... One, two, three... four...", 4f, null));
+        clueNotices.Enqueue(("Why do they lead to Mom and Dad's place...?", 4f, null));
+        StartQueuedClues();
+    }
+
+    private void ShowLedgerClue(StoreLedgerClue.Dialogue dialogue)
+    {
+        if (clueSubtitle == null || !LevelRunState.TryStartClue(nameof(StoreLedgerClue) + "." + dialogue))
+            return;
+
+        switch (dialogue)
         {
-            revealCertificate();
+            case StoreLedgerClue.Dialogue.Ledger:
+                clueNotices.Enqueue(("At the bottom of the page on the left...", 4f, null));
+                clueNotices.Enqueue(("June 14, 1996... Isn't that around the same date as that IOU?", 4f, null));
+                break;
+            case StoreLedgerClue.Dialogue.RightPage:
+                clueNotices.Enqueue(("Six hundred yuan was a lot of money back then... What could they have been hauling to charge so much?", 4f, null));
+                clueNotices.Enqueue(("Only two days apart, I think... What happened in those two days?", 4f, null));
+                break;
+            case StoreLedgerClue.Dialogue.Form:
+                clueNotices.Enqueue(("2008... Wasn't that the year of the crackdown on trafficking?", 4f, null));
+                clueNotices.Enqueue(("Why do so many clues point to those years? Why was this van scrapped in 2008?", 4f, null));
+                break;
+            case StoreLedgerClue.Dialogue.Photo:
+                clueNotices.Enqueue(("Actually, this van... It doesn't look old enough to scrap.", 3f, null));
+                break;
+            case StoreLedgerClue.Dialogue.AllProps:
+                clueNotices.Enqueue(("The van's scrapping form... June 15, 1995... Wait. Something must have happened. I need to record this!", 5f, null));
+                break;
+        }
+
+        StartQueuedClues();
+    }
+
+    private void ShowNotebookClue(System.Func<IEnumerator> revealCertificate)
+    {
+        if (clueSubtitle == null || !LevelRunState.TryStartClue(nameof(ShowNotebookClue)))
+        {
+            StartCoroutine(revealCertificate());
             return;
         }
 
-        if (clueNoticeTimer != null)
-            StopCoroutine(clueNoticeTimer);
-        clueNotices.Clear();
-        clueNotices.Enqueue(("Ah! It tore?!", 2f, null));
-        clueNotices.Enqueue(("Wait... This girl was born on the same day as me. And...", 3f, revealCertificate));
+        clueNotices.Enqueue(("Ah! It tore?!", 4f, null));
+        clueNotices.Enqueue(("Wait... This girl was born on the same day as me. And...", 4f, revealCertificate));
         clueNotices.Enqueue(("A record this important used to be filled out by hand? And someone made corrections... " +
-            "That's so unprofessional. What if someone tampered with it?", 3f, null));
-        clueNotices.Enqueue(("Forget it. I don't want any more trouble. I'll just finish today's work...", 2f, null));
+            "That's so unprofessional. What if someone tampered with it?", 5f, null));
+        clueNotices.Enqueue(("Forget it. I don't want any more trouble. I'll just finish today's work...", 4f, null));
         clueNotices.Enqueue((string.Empty, 1f, null));
-        clueNotices.Enqueue(("Something feels off about the records I saw today... I'd better take a photo.", 2f, null));
-        clueNoticeTimer = StartCoroutine(PlayClueNotices());
+        clueNotices.Enqueue(("Something feels off about the records I saw today... I'd better take a photo.", 5f, null));
+        StartQueuedClues();
     }
 
     private void StartQueuedClues()
@@ -352,7 +448,11 @@ public class DragFoldScene : MonoBehaviour
             while (clueNotices.Count > 0)
             {
                 var entry = clueNotices.Dequeue();
-                entry.onStart?.Invoke();
+                if (entry.before != null)
+                {
+                    clueSubtitle.text = string.Empty;
+                    yield return entry.before();
+                }
                 clueSubtitle.text = entry.subtitle;
                 float startAlpha = cluePanel.alpha;
                 Vector2 startPosition = clueNoticeRect.anchoredPosition;
@@ -369,6 +469,9 @@ public class DragFoldScene : MonoBehaviour
                 }
 
                 clueText.alpha = 0f;
+                if (entry.subtitle.Length > 0 && clueNotices.Count > 0 &&
+                    clueNotices.Peek().subtitle.Length > 0 && clueNotices.Peek().before == null)
+                    yield return new WaitForSecondsRealtime(ClueTextGapSeconds);
             }
 
             double exitStartedAt = Time.realtimeSinceStartupAsDouble;
