@@ -189,6 +189,13 @@ public class StartMenu : MonoBehaviour
 
     private void LoadSavedGame()
     {
+        if (ManualSaveSlot.Read() != null)
+        {
+            SavedGameLoading.ReturnScene = MenuSceneName;
+            LoadScene(SavedGameLoading.SceneName);
+            return;
+        }
+
         string savedSceneName = GetSavedSceneName();
         if (string.IsNullOrEmpty(savedSceneName))
         {
@@ -230,8 +237,9 @@ public class StartMenu : MonoBehaviour
         }
 
         string savedSceneName = GetSavedSceneName();
-        loadButton.interactable = !string.IsNullOrEmpty(savedSceneName) &&
-                                  Application.CanStreamedLevelBeLoaded(savedSceneName);
+        loadButton.interactable = ManualSaveSlot.Read() != null ||
+                                  (!string.IsNullOrEmpty(savedSceneName) &&
+                                   Application.CanStreamedLevelBeLoaded(savedSceneName));
     }
 
     private void OpenSettings()
@@ -438,7 +446,7 @@ public class StartMenu : MonoBehaviour
         return PlayerPrefs.GetFloat(SfxVolumeKey, 1f);
     }
 
-    private static string GetSavedSceneName()
+    internal static string GetSavedSceneName()
     {
         if (!PlayerPrefs.HasKey(SavedSceneKey))
         {
@@ -459,7 +467,9 @@ public class StartMenu : MonoBehaviour
     {
         return !string.IsNullOrWhiteSpace(sceneName) &&
                sceneName != MenuSceneName &&
-               sceneName != CutsceneSceneName;
+               sceneName != CutsceneSceneName &&
+               sceneName != StoryControls.SettingsSceneName &&
+               sceneName != SavedGameLoading.SceneName;
     }
 
     private static void SaveLastScene(string sceneName)
@@ -531,7 +541,8 @@ public static class SceneResumeBootstrap
 
     private static void OnSceneLoaded(Scene scene, LoadSceneMode loadSceneMode)
     {
-        if (StartMenu.IsResumableScene(scene.name))
+        if (StartMenu.IsResumableScene(scene.name) &&
+            (scene.name != TutorialDialogueIntro.IntroTalkSceneName || !PlayerPrefs.HasKey(StartMenu.SavedSceneKey)))
         {
             PlayerPrefs.SetString(StartMenu.SavedSceneKey, scene.name);
             PlayerPrefs.Save();

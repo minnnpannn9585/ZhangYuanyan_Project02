@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -88,6 +89,31 @@ public static class LevelProgress
             PlayerPrefs.DeleteKey(GetCompletedKey(levelNumber));
         }
 
+        PlayerPrefs.Save();
+    }
+
+    internal static int[] CaptureCompletedLevels()
+    {
+        var completed = new List<int>();
+        for (int level = 1; level <= HighestSupportedLevel; level++)
+        {
+            if (IsCompleted(level))
+                completed.Add(level);
+        }
+        return completed.ToArray();
+    }
+
+    internal static void RestoreCompletedLevels(int[] completedLevels)
+    {
+        var completed = new HashSet<int>(completedLevels);
+        for (int level = 1; level <= HighestSupportedLevel; level++)
+        {
+            string key = GetCompletedKey(level);
+            if (completed.Contains(level))
+                PlayerPrefs.SetInt(key, 1);
+            else
+                PlayerPrefs.DeleteKey(key);
+        }
         PlayerPrefs.Save();
     }
 

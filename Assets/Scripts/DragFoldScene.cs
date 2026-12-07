@@ -31,7 +31,8 @@ public class DragFoldScene : MonoBehaviour
     private RectTransform clueNoticeRect;
     private Vector2 clueRestPosition;
     private Coroutine clueNoticeTimer;
-    private readonly Queue<(string subtitle, float seconds)> clueNotices = new Queue<(string, float)>();
+    private readonly Queue<(string subtitle, float seconds, System.Action onStart)> clueNotices =
+        new Queue<(string, float, System.Action)>();
     public RectTransform LowerDesk { get; private set; }
 
     public void Initialize(GameObject clueNoticePrefab)
@@ -66,7 +67,7 @@ public class DragFoldScene : MonoBehaviour
         bool levelThree = levelRoot.name == "Level3Root";
         CigaretteCaseClue cigaretteCase = levelTwo || levelThree ? GetComponent<CigaretteCaseClue>() : null;
         Image closedCase = cigaretteCase != null ? cigaretteCase.FindOrCreateClosedCase(levelRoot) : null;
-        if ((levelOne || levelTwo || cigaretteCase != null) && clueNoticePrefab != null)
+        if ((levelOne || levelTwo || levelThree) && clueNoticePrefab != null)
         {
             GameObject notice = Instantiate(clueNoticePrefab, canvasRect, false);
             notice.transform.SetSiblingIndex(levelRoot.GetSiblingIndex() + 1);
@@ -88,6 +89,9 @@ public class DragFoldScene : MonoBehaviour
 
         List<RectTransform> props = new List<RectTransform>();
         Dictionary<string, Image> imagesByName = new Dictionary<string, Image>();
+        Image notebook = null;
+        Image notebookCorner = null;
+        Image deathCertificate = null;
         foreach (Image image in levelRoot.GetComponentsInChildren<Image>(true))
         {
             Transform child = image.transform;
@@ -96,12 +100,30 @@ public class DragFoldScene : MonoBehaviour
                 continue;
             }
 
-            props.Add(child as RectTransform);
             string key = child.name;
+            if (levelThree)
+            {
+                switch (key)
+                {
+                    case "关卡三 黑皮笔记本": notebook = image; break;
+                    case "关卡三 黑皮笔记本 角页": notebookCorner = image; break;
+                    case "关卡三 死亡证明": deathCertificate = image; break;
+                }
+            }
+            props.Add(child as RectTransform);
             if (!string.IsNullOrEmpty(key) && !imagesByName.ContainsKey(key))
             {
                 imagesByName[key] = image;
             }
+        }
+
+        bool hasNotebookClue = notebook != null && notebookCorner != null && deathCertificate != null;
+        if (hasNotebookClue)
+        {
+            props.Remove(notebookCorner.rectTransform);
+            props.Remove(deathCertificate.rectTransform);
+            notebookCorner.rectTransform.SetParent(notebook.rectTransform, true);
+            deathCertificate.gameObject.SetActive(false);
         }
 
         if (props.Count == 0)
@@ -204,10 +226,15 @@ public class DragFoldScene : MonoBehaviour
 
             if (money && clueSubtitle != null)
                 item.DraggedBelowFold += ShowMoneyClue;
+            if (levelThree && prop.name == "关卡三 报纸" && clueSubtitle != null)
+                item.DraggedBelowFold += ShowNewspaperClue;
             if (laserPen)
                 item.AddCounterfeitPenLight(ShowCounterfeitPenClue);
             if (image == closedCase && closedCase != null)
                 cigaretteCase.Initialize(item, item.LowerImage, LowerDesk, dividerCanvasY, ShowPaperClue);
+            if (hasNotebookClue && image == notebook)
+                gameObject.AddComponent<NotebookClue>().Initialize(item, notebookCorner,
+                    deathCertificate, LowerDesk, ShowNotebookClue);
         }
 
         if (showDividerGuide)
@@ -240,7 +267,7 @@ public class DragFoldScene : MonoBehaviour
             StopCoroutine(clueNoticeTimer);
 
         clueNotices.Clear();
-        clueNotices.Enqueue((subtitle, ClueNoticeSeconds));
+        clueNotices.Enqueue((subtitle, ClueNoticeSeconds, null));
         clueNoticeTimer = StartCoroutine(PlayClueNotices());
     }
 
@@ -248,12 +275,12 @@ public class DragFoldScene : MonoBehaviour
     {
         if (LevelRunState.TryStartMoneyClue())
         {
-            clueNotices.Enqueue(("Ugh... What is this? It's sticky...", 2f));
-            clueNotices.Enqueue(("(I waft the scent toward my nose.)", 1f));
-            clueNotices.Enqueue(("It smells like baijiu...", 3f));
+            clueNotices.Enqueue(("Ugh... What is this? It's sticky...", 2f, null));
+            clueNotices.Enqueue(("(I waft the scent toward my nose.)", 1f, null));
+            clueNotices.Enqueue(("It smells like baijiu...", 3f, null));
         }
 
-        clueNotices.Enqueue((MoneySummary, 3f));
+        clueNotices.Enqueue((MoneySummary, 3f, null));
         StartQueuedClues();
     }
 
@@ -262,7 +289,7 @@ public class DragFoldScene : MonoBehaviour
         if (clueSubtitle == null)
             return;
 
-        clueNotices.Enqueue(("Huh... A UV detector? People still use these to spot counterfeit bills?", 4f));
+        clueNotices.Enqueue(("Huh... A UV detector? People still use these to spot counterfeit bills?", 4f, null));
         StartQueuedClues();
     }
 
@@ -271,8 +298,36 @@ public class DragFoldScene : MonoBehaviour
         if (clueSubtitle == null)
             return;
 
-        clueNotices.Enqueue(("Is there a note tucked behind it?", 4f));
+        clueNotices.Enqueue(("Is there a note tucked behind it?", 4f, null));
         StartQueuedClues();
+    }
+
+    private void ShowNewspaperClue()
+    {
+        clueNotices.Enqueue(("Crackdown on the trafficking of women and children... underway...", 3f, null));
+        clueNotices.Enqueue(("If only the government had cracked down sooner. I still don't know why those notes were altered...", 3f, null));
+        StartQueuedClues();
+    }
+
+    private void ShowNotebookClue(System.Action revealCertificate)
+    {
+        if (clueSubtitle == null)
+        {
+            revealCertificate();
+            return;
+        }
+
+        if (clueNoticeTimer != null)
+            StopCoroutine(clueNoticeTimer);
+        clueNotices.Clear();
+        clueNotices.Enqueue(("Ah! It tore?!", 2f, null));
+        clueNotices.Enqueue(("Wait... This girl was born on the same day as me. And...", 3f, revealCertificate));
+        clueNotices.Enqueue(("A record this important used to be filled out by hand? And someone made corrections... " +
+            "That's so unprofessional. What if someone tampered with it?", 3f, null));
+        clueNotices.Enqueue(("Forget it. I don't want any more trouble. I'll just finish today's work...", 2f, null));
+        clueNotices.Enqueue((string.Empty, 1f, null));
+        clueNotices.Enqueue(("Something feels off about the records I saw today... I'd better take a photo.", 2f, null));
+        clueNoticeTimer = StartCoroutine(PlayClueNotices());
     }
 
     private void StartQueuedClues()
@@ -297,6 +352,7 @@ public class DragFoldScene : MonoBehaviour
             while (clueNotices.Count > 0)
             {
                 var entry = clueNotices.Dequeue();
+                entry.onStart?.Invoke();
                 clueSubtitle.text = entry.subtitle;
                 float startAlpha = cluePanel.alpha;
                 Vector2 startPosition = clueNoticeRect.anchoredPosition;

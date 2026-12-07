@@ -2,7 +2,6 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
@@ -27,6 +26,7 @@ public class TalkSceneController : MonoBehaviour
     [SerializeField] private string nextSceneName = LevelProgress.LevelSelectSceneName;
     [SerializeField] private bool advanceWithSpace = true;
     [SerializeField] private bool advanceWithClick = true;
+    [SerializeField, Min(0.1f)] private float autoAdvanceDelay = 1f;
 
     [Header("Typewriter")]
     [Tooltip("Reveal the dialogue text character by character instead of all at once.")]
@@ -82,6 +82,8 @@ public class TalkSceneController : MonoBehaviour
 
     private int index;
     private bool finished;
+    private float autoWait;
+    private StoryControls storyControls;
     private static Font fallbackCjkFont;
 
     private Coroutine typeCoroutine;
@@ -102,6 +104,7 @@ public class TalkSceneController : MonoBehaviour
 
     private void Start()
     {
+        storyControls = GetComponent<StoryControls>();
         if (nextButton != null)
         {
             nextButton.onClick.RemoveListener(Next);
@@ -134,11 +137,24 @@ public class TalkSceneController : MonoBehaviour
         {
             // When a NextButton exists it advances on its own onClick;
             // skip the global click so one click never advances twice.
-            if (nextButton != null && IsPointerOverButton())
+            if (IsPointerOverButton() || storyControls?.IsPointerOverControl(Input.mousePosition) == true)
             {
                 return;
             }
 
+            Next();
+            return;
+        }
+
+        if (!StoryControls.AutoEnabled || typing || !lineComplete)
+        {
+            autoWait = 0f;
+            return;
+        }
+
+        autoWait += Time.unscaledDeltaTime;
+        if (autoWait >= autoAdvanceDelay)
+        {
             Next();
         }
     }
@@ -150,6 +166,7 @@ public class TalkSceneController : MonoBehaviour
             return;
         }
 
+        autoWait = 0f;
         // First advance while a line is still typing = reveal the whole line.
         if (typing)
         {
@@ -942,6 +959,7 @@ public class TalkSceneController : MonoBehaviour
         }
 
         finished = true;
+        storyControls?.StopAuto();
 
         StopCursor();
         RefreshContent();

@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 public sealed class CigaretteCaseClue : MonoBehaviour
 {
-    private enum PaperStep { Closed, Open, Strip, Folded, CalendarFace, Revealed, Returned }
+    private enum PaperStep { Closed, Open, Strip, Folded, CalendarFace, TurningOver, Revealed, Returned }
 
     [SerializeField] private Sprite closedCase;
     [SerializeField] private Sprite caseWithNote;
@@ -28,6 +28,8 @@ public sealed class CigaretteCaseClue : MonoBehaviour
     private Image fold;
     private Image face;
     private Image reveal;
+    private CanvasGroup faceOpacity;
+    private CanvasGroup revealOpacity;
     private ClueGestureArrow swipeHint;
     private ClueGestureArrow turnHint;
     private Material foldMaterial;
@@ -86,6 +88,8 @@ public sealed class CigaretteCaseClue : MonoBehaviour
         fold = CreatePaper("关卡二 日历纸1", foldedPaper, Mathf.Min(FoldedPaperSize, readingSize));
         face = CreatePaper("关卡二 日历纸3", calendarFace, readingSize);
         reveal = CreatePaper("关卡二 日历纸2", revealedPaper, readingSize);
+        faceOpacity = face.gameObject.AddComponent<CanvasGroup>();
+        revealOpacity = reveal.gameObject.AddComponent<CanvasGroup>();
         AddPointerEvent(fold.gameObject, EventTriggerType.EndDrag, FinishSwipe);
         AddPointerEvent(face.gameObject, EventTriggerType.BeginDrag, BeginTurn);
         AddPointerEvent(face.gameObject, EventTriggerType.Drag, TurnPaper);
@@ -99,6 +103,7 @@ public sealed class CigaretteCaseClue : MonoBehaviour
         foldMaterial = LocalizePaper(fold, new Vector4(0.627f, 0.792f, 0.86f, 0.906f), Vector4.zero,
             new Vector2(0.575f, 0.862f));
         AddInk(fold.rectTransform, "PAID", new Vector2(0.752f, 0.853f), 18, -5f);
+        AddCalendarNotice(readingSize);
         revealMaterial = LocalizePaper(reveal, new Vector4(0.292f, 0.592f, 0.512f, 0.708f),
             new Vector4(0.343f, 0.711f, 0.695f, 0.808f), new Vector2(0.36f, 0.72f));
         AddInk(reveal.rectTransform, "PAID IN FULL", new Vector2(0.402f, 0.654f), 17, 5f);
@@ -213,11 +218,27 @@ public sealed class CigaretteCaseClue : MonoBehaviour
             return;
 
         step = PaperStep.CalendarFace;
-        swipeHint.gameObject.SetActive(false);
-        fold.gameObject.SetActive(false);
         face.rectTransform.anchoredPosition = paperPosition;
         face.rectTransform.localRotation = Quaternion.identity;
+        faceOpacity.alpha = 1f;
+        turnHint.gameObject.SetActive(true);
         face.gameObject.SetActive(true);
+        fold.gameObject.SetActive(false);
+        swipeHint.gameObject.SetActive(false);
+        StartCoroutine(UnfoldCalendar());
+    }
+
+    private IEnumerator UnfoldCalendar()
+    {
+        const float duration = 0.17f;
+        Vector3 foldedScale = new Vector3(0.72f, 0.94f, 1f);
+        for (float elapsed = 0f; elapsed < duration && step == PaperStep.CalendarFace; elapsed += Time.unscaledDeltaTime)
+        {
+            float t = Mathf.SmoothStep(0f, 1f, elapsed / duration);
+            face.rectTransform.localScale = Vector3.Lerp(foldedScale, Vector3.one, t);
+            yield return null;
+        }
+        face.rectTransform.localScale = Vector3.one;
     }
 
     private void BeginTurn(PointerEventData pointer)
@@ -266,27 +287,22 @@ public sealed class CigaretteCaseClue : MonoBehaviour
 
     private IEnumerator RevealPaper()
     {
-        step = PaperStep.Revealed;
+        step = PaperStep.TurningOver;
         turnHint.gameObject.SetActive(false);
         reveal.rectTransform.anchoredPosition = paperPosition;
-        CanvasGroup outgoing = face.gameObject.GetComponent<CanvasGroup>();
-        if (outgoing == null)
-            outgoing = face.gameObject.AddComponent<CanvasGroup>();
-        CanvasGroup incoming = reveal.gameObject.GetComponent<CanvasGroup>();
-        if (incoming == null)
-            incoming = reveal.gameObject.AddComponent<CanvasGroup>();
-        incoming.alpha = 0f;
+        revealOpacity.alpha = 0f;
         reveal.gameObject.SetActive(true);
         const float duration = 0.38f;
         for (float elapsed = 0f; elapsed < duration; elapsed += Time.unscaledDeltaTime)
         {
             float t = Mathf.SmoothStep(0f, 1f, elapsed / duration);
-            outgoing.alpha = 1f - t;
-            incoming.alpha = t;
+            faceOpacity.alpha = 1f - t;
+            revealOpacity.alpha = t;
             yield return null;
         }
-        incoming.alpha = 1f;
+        revealOpacity.alpha = 1f;
         face.gameObject.SetActive(false);
+        step = PaperStep.Revealed;
     }
 
     private void BeginPaperDrag(PointerEventData pointer)
@@ -370,13 +386,30 @@ public sealed class CigaretteCaseClue : MonoBehaviour
         return material;
     }
 
-    private void AddInk(RectTransform paper, string words, Vector2 anchor, int size, float angle)
+    private void AddCalendarNotice(float readingSize)
+    {
+        var panel = CreateImage("Calendar Notice Paper", face.rectTransform, null,
+            new Vector2(0.55f, 0.188f) * readingSize);
+        panel.rectTransform.anchorMin = panel.rectTransform.anchorMax = new Vector2(0.51f, 0.25f);
+        panel.rectTransform.anchoredPosition = Vector2.zero;
+        panel.color = new Color32(245, 240, 215, 232);
+        panel.raycastTarget = false;
+
+        const string notice = "The Xu family of X County owes 1,200 yuan\n" +
+            "for misconduct at the gambling table.\n" +
+            "Pay in full by the deadline, or we will\n" +
+            "come to collect in person!";
+        AddInk(panel.rectTransform, notice, Vector2.one * 0.5f,
+            Mathf.RoundToInt(readingSize * 0.029f), 0f, new Vector2(0.53f, 0.18f) * readingSize);
+    }
+
+    private void AddInk(RectTransform paper, string words, Vector2 anchor, int size, float angle, Vector2? textSize = null)
     {
         var text = new GameObject("English Ink", typeof(Text)).GetComponent<Text>();
         text.rectTransform.SetParent(paper, false);
         text.rectTransform.anchorMin = text.rectTransform.anchorMax = anchor;
         text.rectTransform.anchoredPosition = Vector2.zero;
-        text.rectTransform.sizeDelta = new Vector2(180f, 27f);
+        text.rectTransform.sizeDelta = textSize ?? new Vector2(180f, 27f);
         text.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
         text.font = paperFont;
         text.fontStyle = FontStyle.BoldAndItalic;

@@ -17,6 +17,7 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
     /// above the fold divider (the "invisible line"), only along or below it.
     /// </summary>
     internal Func<bool> MovementLocked;
+    internal bool KeepLowerImageBelowDividerWhileLocked { get; set; }
     private RectTransform canvasRect;
     private RectTransform topMaskRect;
     private RectTransform propRect;
@@ -156,10 +157,13 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
                 // above the fold divider, only move along or below it.
                 Vector2 proposedCanvas = canvasRect.InverseTransformPoint(
                     topMaskRect.TransformPoint(newLocal));
-                if (proposedCanvas.y > dividerCanvasY)
+                float upperLimit = KeepLowerImageBelowDividerWhileLocked
+                    ? dividerCanvasY - Mathf.Max(1f, LowerImageTopOffset())
+                    : dividerCanvasY;
+                if (proposedCanvas.y > upperLimit)
                 {
                     Vector3 dividerWorld = canvasRect.TransformPoint(
-                        new Vector3(proposedCanvas.x, dividerCanvasY, 0f));
+                        new Vector3(proposedCanvas.x, upperLimit, 0f));
                     Vector2 clampedLocal = topMaskRect.InverseTransformPoint(dividerWorld);
                     newLocal = new Vector3(clampedLocal.x, clampedLocal.y, newLocal.z);
                 }
@@ -169,6 +173,15 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
             if (previousY >= dividerCanvasY && canvasRect.InverseTransformPoint(propRect.position).y < dividerCanvasY)
                 DraggedBelowFold?.Invoke();
         }
+    }
+
+    private float LowerImageTopOffset()
+    {
+        Rect rect = propRect.rect;
+        Vector3 center = canvasRect.InverseTransformVector(propRect.TransformVector(rect.center));
+        Vector3 right = canvasRect.InverseTransformVector(propRect.TransformVector(Vector3.right * rect.width * 0.5f));
+        Vector3 up = canvasRect.InverseTransformVector(propRect.TransformVector(Vector3.up * rect.height * 0.5f));
+        return (center.y + Mathf.Abs(right.y) + Mathf.Abs(up.y)) * largeScale;
     }
 
     public void OnBeginDrag(PointerEventData eventData)

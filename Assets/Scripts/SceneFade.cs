@@ -11,8 +11,13 @@ public static class SceneFade
 {
     public static void LoadScene(string sceneName, float fadeOutDuration = 0.8f, float fadeInDuration = 1.2f)
     {
+        TryLoadScene(sceneName, fadeOutDuration, fadeInDuration);
+    }
+
+    public static bool TryLoadScene(string sceneName, float fadeOutDuration, float fadeInDuration)
+    {
         SceneFadeRunner runner = SceneFadeRunner.GetOrCreate();
-        runner.FadeAndLoad(sceneName, fadeOutDuration, fadeInDuration);
+        return runner.FadeAndLoad(sceneName, fadeOutDuration, fadeInDuration);
     }
 }
 
@@ -73,22 +78,23 @@ public class SceneFadeRunner : MonoBehaviour
         overlay.raycastTarget = false;
     }
 
-    public void FadeAndLoad(string sceneName, float fadeOutDuration, float fadeInDuration)
+    public bool FadeAndLoad(string sceneName, float fadeOutDuration, float fadeInDuration)
     {
         if (isBusy)
         {
-            return;
+            return false;
         }
 
         if (string.IsNullOrWhiteSpace(sceneName) ||
             !Application.CanStreamedLevelBeLoaded(sceneName))
         {
             Debug.LogError($"Scene '{sceneName}' is not available in Build Settings.");
-            return;
+            return false;
         }
 
         isBusy = true;
         StartCoroutine(FadeAndLoadRoutine(sceneName, fadeOutDuration, fadeInDuration));
+        return true;
     }
 
     private IEnumerator FadeAndLoadRoutine(string sceneName, float fadeOutDuration, float fadeInDuration)

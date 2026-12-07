@@ -222,7 +222,8 @@ public class BagCardCarousel : MonoBehaviour
         SetupArrow("LeftArrow", -1);
         SetupArrow("RightArrow", 1);
 
-        centerIndex = 0;
+        int restoredLevel = ManualSaveSlot.ConsumeRestoredLevel();
+        centerIndex = Mathf.Max(0, entries.FindIndex(entry => entry.Level == restoredLevel));
         if (centerRings != null)
             ((RectTransform)centerRings.transform).anchoredPosition = centerPosition;
         ApplyLayout(true);
