@@ -59,15 +59,6 @@ public class TalkSceneController : MonoBehaviour
     [Tooltip("Fade duration used when a dialogue line has 'Fade Out Character On Advance' checked.")]
     [SerializeField] private float characterFadeDuration = 0.5f;
 
-    [Header("Auto / Back UI")]
-    [Tooltip("Clicking Auto toggles auto-advance; clicking Back loads the back scene; clicking Setting loads the settings scene.")]
-    [SerializeField] private Text autoText;
-    [SerializeField] private Text backText;
-    [SerializeField] private Text settingText;
-    [Tooltip("Seconds to wait after a line finishes typing before auto-advancing.")]
-    [SerializeField] private float autoAdvanceDelay = 0.8f;
-    [SerializeField] private string backSceneName = "StartMenu";
-    [SerializeField] private string settingsSceneName = "SettingSence";
     [Tooltip("Fade-out / fade-in duration used when navigating to another scene.")]
     [SerializeField] private float sceneTransitionDuration = 0.35f;
 
@@ -109,9 +100,6 @@ public class TalkSceneController : MonoBehaviour
     private bool fading;
     private Coroutine fadeCoroutine;
 
-    private bool autoEnabled;
-    private float autoWait;
-
     private void Start()
     {
         if (nextButton != null)
@@ -128,27 +116,6 @@ public class TalkSceneController : MonoBehaviour
 
     private void Update()
     {
-        if (Input.GetMouseButtonDown(0))
-        {
-            if (autoText != null && IsPointerOverRect(autoText.rectTransform))
-            {
-                ToggleAuto();
-                return;
-            }
-
-            if (backText != null && IsPointerOverRect(backText.rectTransform))
-            {
-                PressBack();
-                return;
-            }
-
-            if (settingText != null && IsPointerOverRect(settingText.rectTransform))
-            {
-                PressSetting();
-                return;
-            }
-        }
-
         if (finished || fading)
         {
             return;
@@ -174,75 +141,6 @@ public class TalkSceneController : MonoBehaviour
 
             Next();
         }
-
-        UpdateAuto();
-    }
-
-    private void UpdateAuto()
-    {
-        if (!autoEnabled || finished || fading || typing || !lineComplete)
-        {
-            autoWait = 0f;
-            return;
-        }
-
-        autoWait += Time.deltaTime;
-        if (autoWait >= Mathf.Max(0.1f, autoAdvanceDelay))
-        {
-            autoWait = 0f;
-            Next();
-        }
-    }
-
-    private static readonly Color PressedGray = new Color(0.55f, 0.55f, 0.55f, 1f);
-
-    private void ToggleAuto()
-    {
-        autoEnabled = !autoEnabled;
-
-        if (autoText != null)
-        {
-            autoText.color = autoEnabled ? PressedGray : Color.white;
-        }
-    }
-
-    private void PressBack()
-    {
-        if (backText != null)
-        {
-            backText.color = PressedGray;
-            backText.raycastTarget = false;
-        }
-
-        StopFadeCoroutine();
-        SceneFade.LoadScene(backSceneName, sceneTransitionDuration, sceneTransitionDuration);
-    }
-
-    private void PressSetting()
-    {
-        if (settingText != null)
-        {
-            settingText.color = PressedGray;
-            settingText.raycastTarget = false;
-        }
-
-        StopFadeCoroutine();
-        SceneFade.LoadScene(settingsSceneName, sceneTransitionDuration, sceneTransitionDuration);
-    }
-
-    /// <summary>
-    /// Stops an in-progress background/character fade so the scene transition
-    /// overlay is not fighting another coroutine for the same Image.
-    /// </summary>
-    private void StopFadeCoroutine()
-    {
-        if (fadeCoroutine != null)
-        {
-            StopCoroutine(fadeCoroutine);
-            fadeCoroutine = null;
-        }
-
-        fading = false;
     }
 
     public void Next()
@@ -998,20 +896,6 @@ public class TalkSceneController : MonoBehaviour
         if (contentText != null)
         {
             contentText.font = font;
-        }
-
-        if (autoText != null)
-        {
-            autoText.font = font;
-        }
-
-        // backText keeps whatever font is assigned in the scene (the user
-        // picked a different weight for it), so it is intentionally NOT
-        // overridden here.
-
-        if (settingText != null)
-        {
-            settingText.font = font;
         }
     }
 
