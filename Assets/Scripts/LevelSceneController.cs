@@ -17,9 +17,11 @@ public class LevelSceneController : MonoBehaviour
     [SerializeField] private string levelSelectSceneName = LevelProgress.LevelSelectSceneName;
     [SerializeField] private string albumSceneName = "AlbumScene";
     [SerializeField] private string completeButtonText = "Complete Level";
+    [SerializeField] private GameObject clueNoticePrefab;
 
     private Button completeButton;
     private TutorialDialogueIntro tutorial;
+    private CameraPhotoController photoCamera;
     private bool isLeaving;
 
     private RectTransform folderPanel;
@@ -40,8 +42,8 @@ public class LevelSceneController : MonoBehaviour
         SetupOwnerListHover();
         CreateCompleteButton();
         InitializeResultFlow();
-        InitializeCamera();
         InitializePropDrag();
+        InitializeCamera();
         StartCoroutine(AlbumSceneController.PreloadPhotoTextures());
     }
 
@@ -151,23 +153,23 @@ public class LevelSceneController : MonoBehaviour
             dragFold = gameObject.AddComponent<DragFoldScene>();
         }
 
-        dragFold.Initialize();
+        dragFold.Initialize(clueNoticePrefab);
     }
 
     private void InitializeCamera()
     {
-        CameraPhotoController camera = GetComponent<CameraPhotoController>();
-        if (camera == null)
+        photoCamera = GetComponent<CameraPhotoController>();
+        if (photoCamera == null)
         {
-            camera = gameObject.AddComponent<CameraPhotoController>();
+            photoCamera = gameObject.AddComponent<CameraPhotoController>();
         }
 
-        camera.Initialize();
+        photoCamera.Initialize();
     }
 
     private void Update()
     {
-        if (!isLeaving && !TutorialInputShield.IsActive && Input.GetKeyDown(KeyCode.Escape))
+        if (!isLeaving && !photoCamera.IsOpen && !TutorialInputShield.IsActive && Input.GetKeyDown(KeyCode.Escape))
         {
             ReturnToLevelSelect(false);
         }
@@ -296,6 +298,7 @@ public class LevelSceneController : MonoBehaviour
         }
 
         triggerButton.targetGraphic = triggerImage;
+        triggerButton.transition = Selectable.Transition.None;
         triggerButton.onClick.RemoveAllListeners();
         triggerButton.onClick.AddListener(ShowFolder);
 

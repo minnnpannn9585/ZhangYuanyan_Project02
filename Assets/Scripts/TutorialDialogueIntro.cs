@@ -24,6 +24,9 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
 
     private enum SessionStep { Intro, Board, Folder, Complete }
 
+    private const string FirstPlayStartedKey = "Tutorial.FirstPlayStarted";
+    public const string IntroTalkSceneName = "TalkSence";
+
     private const string CameraLine =
         "The camera is on your left. Remember to photograph any evidence you think is important. This is an essential skill for a rookie officer.";
     private const string AlbumLine =
@@ -75,12 +78,33 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
     public bool CanOpenMiddle =>
         !TutorialInputShield.IsActive && (FolderTutorialInactive || step == Step.Middle);
     public bool IsInspectingMiddle => step == Step.MiddleDetail;
-    public static bool WaitingForBoardReturn => session == SessionStep.Intro || session == SessionStep.Board;
+    public static bool WaitingForBoardReturn => session == SessionStep.Board;
+    public static bool ShouldPlayIntroTalk => session == SessionStep.Intro;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetSession()
     {
-        session = SessionStep.Intro;
+        session = SessionStep.Complete;
+    }
+
+    public static void BeginNewGame(bool hasExistingProgress)
+    {
+        session = !hasExistingProgress && PlayerPrefs.GetInt(FirstPlayStartedKey, 0) == 0
+            ? SessionStep.Intro
+            : SessionStep.Complete;
+        RecordFirstPlay();
+    }
+
+    public static void ResumeSavedGame()
+    {
+        session = SessionStep.Complete;
+        RecordFirstPlay();
+    }
+
+    private static void RecordFirstPlay()
+    {
+        PlayerPrefs.SetInt(FirstPlayStartedKey, 1);
+        PlayerPrefs.Save();
     }
 
     private void Awake()
@@ -88,6 +112,13 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         cycle1 = portraitBox.transform.Find("cycle1")?.gameObject;
         cycle2 = portraitBox.transform.Find("cycle2")?.gameObject;
         tip.Hide();
+        if (LevelProgress.SelectedLevel != 1)
+        {
+            session = SessionStep.Complete;
+            HideDialogue();
+            return;
+        }
+
         if (session == SessionStep.Folder)
         {
             step = Step.FolderEntry;
@@ -155,11 +186,11 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
     {
         if (step == Step.Camera)
         {
-            ShowTip(cameraIcon, -40f);
+            tip.ShowAtUpperRight(cameraIcon);
         }
         else if (step == Step.Album)
         {
-            ShowTip(albumIcon, 40f);
+            tip.ShowAtUpperRight(albumIcon);
         }
         else if (step == Step.ClearCondition)
         {
@@ -169,7 +200,8 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
 
         else if (step == Step.FolderEntry && folderTipTarget != null)
         {
-            tip.ShowBeside(folderTipTarget);
+            SetPulse(null);
+            tip.ShowAtUpperRight(folderTipTarget);
             folderTipTarget = null;
         }
     }
@@ -186,7 +218,7 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         tip.Hide();
     }
 
-    public void OnCameraClosed(bool usedCameraButton)
+    public void OnCameraClosed()
     {
         if (step != Step.Viewfinder)
         {
@@ -194,16 +226,8 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         }
 
         SetDialogueVisible(true);
-        if (usedCameraButton)
-        {
-            step = Step.Album;
-            PlayLine(AlbumLine);
-        }
-        else
-        {
-            step = Step.Camera;
-            ShowTip(cameraIcon, -40f);
-        }
+        step = Step.Album;
+        PlayLine(AlbumLine);
     }
 
     public void OnAlbumOpened()
@@ -349,11 +373,6 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
     {
         dialogueBox.SetActive(visible);
         portraitBox.SetActive(visible);
-    }
-
-    private void ShowTip(RectTransform icon, float horizontalOffset)
-    {
-        tip.Show(icon.anchoredPosition + new Vector2(horizontalOffset, 43f));
     }
 
     private void PlayLine(string text)

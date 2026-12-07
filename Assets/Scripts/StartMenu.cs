@@ -172,12 +172,18 @@ public class StartMenu : MonoBehaviour
 
     private void StartNewGame()
     {
-        LevelProgress.ResetBag1Intro();
-        LevelProgress.ResetAll();
-
         string sceneName = string.IsNullOrWhiteSpace(newGameSceneName)
             ? DefaultStartSceneName
             : newGameSceneName;
+        if (Application.CanStreamedLevelBeLoaded(sceneName))
+        {
+            bool hasExistingProgress = !string.IsNullOrEmpty(GetSavedSceneName()) ||
+                                       LevelProgress.IsLevel1Completed || LevelProgress.IsBag1IntroPlayed;
+            TutorialDialogueIntro.BeginNewGame(hasExistingProgress);
+            LevelProgress.ResetBag1Intro();
+            LevelProgress.ResetAll();
+        }
+
         LoadScene(sceneName);
     }
 
@@ -189,6 +195,9 @@ public class StartMenu : MonoBehaviour
             RefreshLoadButton();
             return;
         }
+
+        if (Application.CanStreamedLevelBeLoaded(savedSceneName))
+            TutorialDialogueIntro.ResumeSavedGame();
 
         LoadScene(savedSceneName);
     }
@@ -437,7 +446,8 @@ public class StartMenu : MonoBehaviour
         }
 
         string savedSceneName = PlayerPrefs.GetString(SavedSceneKey, string.Empty);
-        if (savedSceneName == LegacyLevelSelectSceneName)
+        if (savedSceneName == LegacyLevelSelectSceneName ||
+            savedSceneName == TutorialDialogueIntro.IntroTalkSceneName)
         {
             savedSceneName = LevelProgress.LevelSelectSceneName;
         }

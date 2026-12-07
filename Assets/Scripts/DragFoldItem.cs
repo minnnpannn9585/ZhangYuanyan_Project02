@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -9,6 +10,13 @@ using UnityEngine.UI;
 /// </summary>
 public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
+    public event Action DraggedBelowFold;
+    internal Image LowerImage => cloneImage;
+    /// <summary>
+    /// Optional lock: while it returns true the prop cannot be dragged back
+    /// above the fold divider (the "invisible line"), only along or below it.
+    /// </summary>
+    internal Func<bool> MovementLocked;
     private RectTransform canvasRect;
     private RectTransform topMaskRect;
     private RectTransform propRect;
@@ -84,11 +92,19 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         cloneImage.preserveAspect = propImage.preserveAspect;
         cloneImage.material = propImage.material;
         cloneImage.raycastTarget = true;
+        if (propImage.alphaHitTestMinimumThreshold > 0f && cloneImage.sprite != null && cloneImage.sprite.texture.isReadable)
+            cloneImage.alphaHitTestMinimumThreshold = propImage.alphaHitTestMinimumThreshold;
 
         DragFoldProxy proxy = clone.AddComponent<DragFoldProxy>();
         proxy.Initialize(this);
 
         clone.SetActive(false);
+    }
+
+    public void AddCounterfeitPenLight(Action onLit)
+    {
+        if (cloneRect != null)
+            cloneRect.gameObject.AddComponent<CounterfeitPenLight>().Initialize(onLit);
     }
 
     public void BeginFromPointer(PointerEventData eventData)
@@ -128,10 +144,30 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
             eventData.pressEventCamera,
             out localPoint))
         {
-            propRect.localPosition = new Vector3(
+            float previousY = canvasRect.InverseTransformPoint(propRect.position).y;
+            Vector3 newLocal = new Vector3(
                 localPoint.x + dragOffset.x,
                 localPoint.y + dragOffset.y,
                 propRect.localPosition.z);
+
+            if (MovementLocked != null && MovementLocked())
+            {
+                // The invisible line: while locked the prop may not cross back
+                // above the fold divider, only move along or below it.
+                Vector2 proposedCanvas = canvasRect.InverseTransformPoint(
+                    topMaskRect.TransformPoint(newLocal));
+                if (proposedCanvas.y > dividerCanvasY)
+                {
+                    Vector3 dividerWorld = canvasRect.TransformPoint(
+                        new Vector3(proposedCanvas.x, dividerCanvasY, 0f));
+                    Vector2 clampedLocal = topMaskRect.InverseTransformPoint(dividerWorld);
+                    newLocal = new Vector3(clampedLocal.x, clampedLocal.y, newLocal.z);
+                }
+            }
+
+            propRect.localPosition = newLocal;
+            if (previousY >= dividerCanvasY && canvasRect.InverseTransformPoint(propRect.position).y < dividerCanvasY)
+                DraggedBelowFold?.Invoke();
         }
     }
 

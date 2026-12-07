@@ -964,7 +964,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &384675367
 RectTransform:
   m_ObjectHideFlags: 0
@@ -981,7 +981,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 9.8686, y: -136.5276}
+  m_AnchoredPosition: {x: -32.647, y: -147.11}
   m_SizeDelta: {x: 1405.4851, y: 729.8353}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &384675368
@@ -1444,8 +1444,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -231.83, y: -72}
-  m_SizeDelta: {x: 329.5986, y: 329.5986}
+  m_AnchoredPosition: {x: -119, y: -57}
+  m_SizeDelta: {x: 513.6141, y: 454.0797}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &541220118
 MonoBehaviour:
@@ -3354,6 +3354,7 @@ GameObject:
   - component: {fileID: 1111434963}
   - component: {fileID: 1111434967}
   - component: {fileID: 1900100120}
+  - component: {fileID: 1900000031}
   m_Layer: 5
   m_Name: Canvas
   m_TagString: Untagged
@@ -3444,10 +3445,10 @@ RectTransform:
   - {fileID: 1900000020}
   - {fileID: 1480728201}
   - {fileID: 1668332931}
+  - {fileID: 384675367}
   - {fileID: 1958354783}
   - {fileID: 222023284}
   - {fileID: 1922811356}
-  - {fileID: 384675367}
   - {fileID: 700380831}
   - {fileID: 700268832}
   - {fileID: 1740261665}
@@ -3512,6 +3513,7 @@ MonoBehaviour:
   levelSelectSceneName: LevelSelectScene
   albumSceneName: AlbumScene
   completeButtonText: Complete Level
+  clueNoticePrefab: {fileID: 8594266919445465645, guid: 1cc75909f2f365f41880eb7a82256953, type: 3}
 --- !u!1 &1115604984
 GameObject:
   m_ObjectHideFlags: 0
@@ -3773,7 +3775,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -5.204, y: 22.75}
+  m_AnchoredPosition: {x: -5.2040005, y: 22.75}
   m_SizeDelta: {x: 1962, y: 1137.3}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1295133320
@@ -5123,8 +5125,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -13, y: 3.8016}
-  m_SizeDelta: {x: 1465.5, y: 860.02}
+  m_AnchoredPosition: {x: -9.6, y: -2.2}
+  m_SizeDelta: {x: 1513.124, y: 887.97}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1672338263
 MonoBehaviour:
@@ -5331,7 +5333,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1725145924
 RectTransform:
   m_ObjectHideFlags: 0
@@ -5348,8 +5350,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 453, y: -84.185}
-  m_SizeDelta: {x: 458.0647, y: 458.0674}
+  m_AnchoredPosition: {x: 41.878, y: -85.593}
+  m_SizeDelta: {x: 710.6373, y: 710.6416}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1725145925
 MonoBehaviour:
@@ -6079,7 +6081,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1900000012
 RectTransform:
   m_ObjectHideFlags: 0
@@ -6120,7 +6122,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1900000014
 RectTransform:
   m_ObjectHideFlags: 0
@@ -6276,6 +6278,27 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1900000031
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1111434962}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 821b18eb8bf842c99cd32cfeb61c546e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  closedCase: {fileID: 21300000, guid: ff9d9b7f0a050f54489fe577a65ebe42, type: 3}
+  caseWithNote: {fileID: 21300000, guid: d86b570a6f97631439e298560d216482, type: 3}
+  emptyCase: {fileID: 21300000, guid: 73236cd53d59e9c4982612f8b2edbb9c, type: 3}
+  noteArtwork: {fileID: 21300000, guid: e6720b7eb8781b44eb3bb8cdea28fd5f, type: 3}
+  foldedPaper: {fileID: 21300000, guid: 7b4c30e00132dc24ab8050d4964548a8, type: 3}
+  calendarFace: {fileID: 21300000, guid: 608ac9c93481d964c84338178233ddbc, type: 3}
+  revealedPaper: {fileID: 21300000, guid: 5307bad94a5b1dc45aeda6fabb9a21d4, type: 3}
+  localizedPaperShader: {fileID: 4800000, guid: 4aaa553afdbe4309826aa028a76cbc41, type: 3}
+  paperFont: {fileID: 12800000, guid: 2063d863a2444a17924df3550a649f30, type: 3}
 --- !u!1 &1900100100
 GameObject:
   m_ObjectHideFlags: 0
@@ -6845,7 +6868,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1958354783
 RectTransform:
   m_ObjectHideFlags: 0

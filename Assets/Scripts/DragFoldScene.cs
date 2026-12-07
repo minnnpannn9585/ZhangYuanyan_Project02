@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,14 +13,28 @@ using UnityEngine.UI;
 /// </summary>
 public class DragFoldScene : MonoBehaviour
 {
+    private const float ClueNoticeSeconds = 4f;
+    private const float ClueEnterSeconds = 0.24f;
+    private const float ClueExitSeconds = 0.18f;
+    private const float ClueTextFadeSeconds = 0.15f;
+    private const float ClueLift = 10f;
+    private const string MoneySummary = "There’s a faint smell of baijiu on the money, and the surface is a little sticky.";
     [SerializeField] private float dividerCanvasY = 230f;
     [SerializeField] private float largeScale = 2f;
     [SerializeField] private string levelOnePrefix = "Image关卡一";
     [SerializeField] private bool showDividerGuide = false;
 
     private bool initialized;
+    private Text clueSubtitle;
+    private CanvasGroup cluePanel;
+    private CanvasGroup clueText;
+    private RectTransform clueNoticeRect;
+    private Vector2 clueRestPosition;
+    private Coroutine clueNoticeTimer;
+    private readonly Queue<(string subtitle, float seconds)> clueNotices = new Queue<(string, float)>();
+    public RectTransform LowerDesk { get; private set; }
 
-    public void Initialize()
+    public void Initialize(GameObject clueNoticePrefab)
     {
         if (initialized)
         {
@@ -44,6 +59,25 @@ public class DragFoldScene : MonoBehaviour
         if (levelRoot == null)
         {
             levelRoot = canvasRect;
+        }
+
+        bool levelOne = levelRoot.name == "Level1Root";
+        bool levelTwo = levelRoot.name == "Level2Root";
+        bool levelThree = levelRoot.name == "Level3Root";
+        CigaretteCaseClue cigaretteCase = levelTwo || levelThree ? GetComponent<CigaretteCaseClue>() : null;
+        Image closedCase = cigaretteCase != null ? cigaretteCase.FindOrCreateClosedCase(levelRoot) : null;
+        if ((levelOne || levelTwo || cigaretteCase != null) && clueNoticePrefab != null)
+        {
+            GameObject notice = Instantiate(clueNoticePrefab, canvasRect, false);
+            notice.transform.SetSiblingIndex(levelRoot.GetSiblingIndex() + 1);
+            clueSubtitle = notice.GetComponentInChildren<Text>();
+            cluePanel = notice.AddComponent<CanvasGroup>();
+            cluePanel.blocksRaycasts = false;
+            cluePanel.interactable = false;
+            clueText = clueSubtitle.gameObject.AddComponent<CanvasGroup>();
+            clueNoticeRect = (RectTransform)notice.transform;
+            clueRestPosition = clueNoticeRect.anchoredPosition;
+            notice.SetActive(false);
         }
 
         string prefix = GetPrefixForLevel(levelRoot.name);
@@ -96,7 +130,7 @@ public class DragFoldScene : MonoBehaviour
             firstIndex,
             split,
             true);
-        RectTransform bottomMask = CreateMask(
+        LowerDesk = CreateMask(
             "DragBottomMask",
             levelRoot,
             firstIndex + 1,
@@ -108,12 +142,17 @@ public class DragFoldScene : MonoBehaviour
             prop.SetParent(topMask, true);
 
             Image image = prop.GetComponent<Image>();
+            bool money = levelTwo && IsMoney(prop.name);
+            bool laserPen = levelTwo && prop.name == "关卡二  激光笔";
             if (image != null)
             {
                 image.raycastTarget = true;
+                if ((money || laserPen) && image.sprite != null && image.sprite.texture.isReadable)
+                    image.alphaHitTestMinimumThreshold = 0.1f;
             }
 
             Sprite largeSpriteOverride = null;
+            string largeArtworkName = prop.name;
             if (image != null && prefix == levelOnePrefix && prop.name.Contains("毛巾"))
             {
                 Sprite originalSprite = image.sprite;
@@ -138,6 +177,7 @@ public class DragFoldScene : MonoBehaviour
                     partner != null)
                 {
                     largeSpriteOverride = partner.sprite;
+                    largeArtworkName = partner.name;
                 }
             }
 
@@ -150,16 +190,144 @@ public class DragFoldScene : MonoBehaviour
             item.Initialize(
                 canvasRect,
                 topMask,
-                bottomMask,
+                LowerDesk,
                 dividerCanvasY,
                 largeScale,
                 largeSpriteOverride);
+
+            if (levelOne && clueSubtitle != null)
+            {
+                string subtitle = GetLevelOneClue(largeArtworkName);
+                if (subtitle != null)
+                    item.DraggedBelowFold += () => ShowLevelOneClue(subtitle);
+            }
+
+            if (money && clueSubtitle != null)
+                item.DraggedBelowFold += ShowMoneyClue;
+            if (laserPen)
+                item.AddCounterfeitPenLight(ShowCounterfeitPenClue);
+            if (image == closedCase && closedCase != null)
+                cigaretteCase.Initialize(item, item.LowerImage, LowerDesk, dividerCanvasY, ShowPaperClue);
         }
 
         if (showDividerGuide)
         {
             CreateDivider(canvasRect, split);
         }
+    }
+
+    private static string GetLevelOneClue(string artworkName)
+    {
+        switch (artworkName)
+        {
+            case "关卡一 对讲机":
+                return "Looks like someone who uses this for work might have lost it...";
+            case "关卡一 医院牛皮工作册1":
+                return "These records are so detailed... This address... Where could this be?";
+            default:
+                return null;
+        }
+    }
+
+    private static bool IsMoney(string artworkName)
+    {
+        return artworkName == "关卡二 纸币" || artworkName == "关卡二 硬币1" || artworkName == "关卡二 硬币2";
+    }
+
+    private void ShowLevelOneClue(string subtitle)
+    {
+        if (clueNoticeTimer != null)
+            StopCoroutine(clueNoticeTimer);
+
+        clueNotices.Clear();
+        clueNotices.Enqueue((subtitle, ClueNoticeSeconds));
+        clueNoticeTimer = StartCoroutine(PlayClueNotices());
+    }
+
+    private void ShowMoneyClue()
+    {
+        if (LevelRunState.TryStartMoneyClue())
+        {
+            clueNotices.Enqueue(("Ugh... What is this? It's sticky...", 2f));
+            clueNotices.Enqueue(("(I waft the scent toward my nose.)", 1f));
+            clueNotices.Enqueue(("It smells like baijiu...", 3f));
+        }
+
+        clueNotices.Enqueue((MoneySummary, 3f));
+        StartQueuedClues();
+    }
+
+    private void ShowCounterfeitPenClue()
+    {
+        if (clueSubtitle == null)
+            return;
+
+        clueNotices.Enqueue(("Huh... A UV detector? People still use these to spot counterfeit bills?", 4f));
+        StartQueuedClues();
+    }
+
+    private void ShowPaperClue()
+    {
+        if (clueSubtitle == null)
+            return;
+
+        clueNotices.Enqueue(("Is there a note tucked behind it?", 4f));
+        StartQueuedClues();
+    }
+
+    private void StartQueuedClues()
+    {
+        if (clueNoticeTimer == null)
+            clueNoticeTimer = StartCoroutine(PlayClueNotices());
+    }
+
+    private IEnumerator PlayClueNotices()
+    {
+        GameObject notice = cluePanel.gameObject;
+        if (!notice.activeSelf)
+        {
+            cluePanel.alpha = 0f;
+            clueText.alpha = 0f;
+            clueNoticeRect.anchoredPosition = clueRestPosition - Vector2.up * ClueLift;
+            notice.SetActive(true);
+        }
+
+        do
+        {
+            while (clueNotices.Count > 0)
+            {
+                var entry = clueNotices.Dequeue();
+                clueSubtitle.text = entry.subtitle;
+                float startAlpha = cluePanel.alpha;
+                Vector2 startPosition = clueNoticeRect.anchoredPosition;
+                double startedAt = Time.realtimeSinceStartupAsDouble;
+                for (float elapsed = 0f; elapsed < entry.seconds;
+                     elapsed = (float)(Time.realtimeSinceStartupAsDouble - startedAt))
+                {
+                    float enter = Mathf.SmoothStep(0f, 1f, elapsed / ClueEnterSeconds);
+                    cluePanel.alpha = Mathf.Lerp(startAlpha, 1f, enter);
+                    clueNoticeRect.anchoredPosition = Vector2.Lerp(startPosition, clueRestPosition, enter);
+                    float textFade = Mathf.Min(elapsed, entry.seconds - elapsed) / ClueTextFadeSeconds;
+                    clueText.alpha = Mathf.SmoothStep(0f, 1f, textFade);
+                    yield return null;
+                }
+
+                clueText.alpha = 0f;
+            }
+
+            double exitStartedAt = Time.realtimeSinceStartupAsDouble;
+            for (float elapsed = 0f; elapsed < ClueExitSeconds && clueNotices.Count == 0;
+                 elapsed = (float)(Time.realtimeSinceStartupAsDouble - exitStartedAt))
+            {
+                float exit = Mathf.SmoothStep(0f, 1f, elapsed / ClueExitSeconds);
+                cluePanel.alpha = 1f - exit;
+                clueNoticeRect.anchoredPosition = clueRestPosition - Vector2.up * (ClueLift * 0.5f * exit);
+                yield return null;
+            }
+        } while (clueNotices.Count > 0);
+
+        notice.SetActive(false);
+        clueNoticeTimer = null;
     }
 
     private static RectTransform FindActiveLevelRoot(RectTransform canvasRect)

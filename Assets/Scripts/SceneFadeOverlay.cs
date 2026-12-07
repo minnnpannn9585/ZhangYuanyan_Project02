@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -26,7 +27,7 @@ public class SceneFadeOverlay : MonoBehaviour
         overlay.StartCoroutine(overlay.FadeRoutine(FadeOpacity, 0f, duration, true, null));
     }
 
-    public static void FadeOutAndLoad(string sceneName, float duration = 0.35f)
+    public static void FadeOutAndLoad(string sceneName, float duration = 0.35f, Action beforeLoad = null)
     {
         if (string.IsNullOrEmpty(sceneName))
         {
@@ -36,12 +37,13 @@ public class SceneFadeOverlay : MonoBehaviour
         SceneFadeOverlay overlay = Create();
         if (overlay == null)
         {
+            beforeLoad?.Invoke();
             SceneManager.LoadScene(sceneName);
             return;
         }
 
         overlay.overlayImage.color = new Color(0f, 0f, 0f, 0f);
-        overlay.StartCoroutine(overlay.FadeRoutine(0f, FadeOpacity, duration, false, sceneName));
+        overlay.StartCoroutine(overlay.FadeRoutine(0f, FadeOpacity, duration, false, sceneName, beforeLoad));
     }
 
     private static SceneFadeOverlay Create()
@@ -92,7 +94,8 @@ public class SceneFadeOverlay : MonoBehaviour
         float to,
         float duration,
         bool destroyAtEnd,
-        string nextScene)
+        string nextScene,
+        Action beforeLoad = null)
     {
         Color startColor = overlayImage.color;
         startColor.a = from;
@@ -125,6 +128,7 @@ public class SceneFadeOverlay : MonoBehaviour
         if (!string.IsNullOrEmpty(nextScene))
         {
             yield return null;
+            beforeLoad?.Invoke();
             SceneManager.LoadScene(nextScene);
             yield break;
         }

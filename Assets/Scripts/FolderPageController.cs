@@ -1,7 +1,8 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.EventSystems;
+using UnityEngine.Sprites;
 using UnityEngine.UI;
 
 /// <summary>
@@ -24,6 +25,8 @@ public class FolderPageController : MonoBehaviour
     private GameObject nextButton;
     private GameObject backButton;
     private GameObject middleDetailRoot;
+    private Sprite middleCheckmark;
+    private Coroutine pendingOwnerConfirmation;
     private int currentPage;
 
     public int SelectedMiddleNumber { get; private set; }
@@ -269,284 +272,115 @@ public class FolderPageController : MonoBehaviour
     private void SetupMiddleOptions(GameObject copy)
     {
         middleOptionViews.Clear();
+        if (middleCheckmark == null)
+            middleCheckmark = LoadCheckmarkSprite();
 
-        Transform[] all = copy.GetComponentsInChildren<Transform>(true);
-        foreach (Transform candidate in all)
+        foreach (Transform candidate in copy.GetComponentsInChildren<Transform>(true))
         {
-            if (candidate == copy.transform)
-            {
+            if (!(candidate is RectTransform label) ||
+                !candidate.name.StartsWith("middle", StringComparison.OrdinalIgnoreCase))
                 continue;
-            }
-
-            string lower = candidate.name.ToLowerInvariant();
-            if (!lower.StartsWith("middle"))
-            {
-                continue;
-            }
 
             int number = GetPageNumber(candidate.name);
-            if (number < 1 || number > 5)
-            {
+            Image labelImage = candidate.GetComponent<Image>();
+            if (number < 1 || number > 5 || labelImage == null)
                 continue;
-            }
-
-            Graphic graphic = candidate.GetComponent<Graphic>();
-            if (graphic == null)
-            {
-                graphic = candidate.GetComponentInChildren<Graphic>(true);
-            }
-
-            if (graphic == null)
-            {
-                continue;
-            }
-
-            graphic.raycastTarget = false;
-
-            Image labelImage = graphic as Image;
-            if (labelImage != null &&
-                labelImage.sprite != null &&
-                labelImage.sprite.texture != null &&
-                labelImage.sprite.texture.isReadable)
-            {
-                labelImage.alphaHitTestMinimumThreshold = 0.1f;
-            }
-
-            RectTransform labelRect = candidate as RectTransform;
-            if (labelRect == null)
-            {
-                continue;
-            }
 
             candidate.gameObject.SetActive(true);
+            Rect row = GetVisibleRow(labelImage);
 
-            // The hit area must NOT scale with the visual label, otherwise
-            // growing it pushes the pointer out and causes enter/exit flicker.
-            GameObject hitObject = new GameObject(
-                "MiddleHoverHit" + number,
-                typeof(RectTransform),
-                typeof(CanvasRenderer),
-                typeof(Image));
-            hitObject.layer = 5;
-            hitObject.transform.SetParent(labelRect.parent, false);
+            // The hit area covers the printed row, including its transparent interior.
+            var hit = new GameObject("MiddleRowHit" + number, typeof(Image)).GetComponent<Image>();
+            hit.gameObject.layer = label.gameObject.layer;
+            RectTransform hitRect = hit.rectTransform;
+            hitRect.SetParent(label.parent, false);
+            hitRect.sizeDelta = row.size;
+            hitRect.position = label.TransformPoint(row.center);
+            hitRect.rotation = label.rotation;
+            hitRect.localScale = label.localScale;
+            hit.color = Color.clear;
+            hitRect.SetAsLastSibling();
 
-            RectTransform hitRect = hitObject.GetComponent<RectTransform>();
-            hitRect.anchorMin = labelRect.anchorMin;
-            hitRect.anchorMax = labelRect.anchorMax;
-            hitRect.pivot = labelRect.pivot;
-            hitRect.anchoredPosition = labelRect.anchoredPosition;
-            hitRect.sizeDelta = labelRect.sizeDelta;
-            hitRect.localRotation = labelRect.localRotation;
-            hitRect.localScale = labelRect.localScale;
-
-            Image hitImage = hitObject.GetComponent<Image>();
-            hitImage.sprite = labelImage != null ? labelImage.sprite : null;
-            hitImage.color = new Color(1f, 1f, 1f, 0f);
-            hitImage.raycastTarget = true;
-
-            if (hitImage.sprite != null &&
-                hitImage.sprite.texture != null &&
-                hitImage.sprite.texture.isReadable)
-            {
-                hitImage.alphaHitTestMinimumThreshold = 0.1f;
-            }
-
-            hitObject.transform.SetAsLastSibling();
-
-            MiddleOptionView view = hitObject.GetComponent<MiddleOptionView>();
-            if (view == null)
-            {
-                view = hitObject.AddComponent<MiddleOptionView>();
-            }
-
-            view.Initialize(
-                this,
-                number,
-                graphic,
-                null);
+            GameObject checkmark = CreateMiddleCheckmark(label, row, number);
+            MiddleOptionView view = hit.gameObject.AddComponent<MiddleOptionView>();
+            view.Initialize(this, number, label, row.center, checkmark);
             middleOptionViews.Add(view);
         }
     }
 
-    private static Sprite LoadCheckmarkSprite()
+    private static Rect GetVisibleRow(Image image)
     {
-        Sprite source = Resources.Load<Sprite>("\u52fe\u52fe");
-        if (source == null)
-        {
-            Debug.LogWarning("FolderPageController: checkmark sprite (勾勾) was not found.");
-            return null;
-        }
+        Rect bounds = image.GetPixelAdjustedRect();
+        Sprite sprite = image.overrideSprite;
+        if (sprite == null)
+            return bounds;
 
-        Texture2D texture = source.texture;
-        if (texture == null || !texture.isReadable)
-        {
-            return source;
-        }
-
-        Color32[] pixels = texture.GetPixels32();
-        int minX = texture.width;
-        int maxX = -1;
-        int minY = texture.height;
-        int maxY = -1;
-
-        for (int y = 0; y < texture.height; y++)
-        {
-            for (int x = 0; x < texture.width; x++)
-            {
-                if (pixels[y * texture.width + x].a <= 10)
-                {
-                    continue;
-                }
-
-                if (x < minX) minX = x;
-                if (x > maxX) maxX = x;
-                if (y < minY) minY = y;
-                if (y > maxY) maxY = y;
-            }
-        }
-
-        if (maxX < minX || maxY < minY)
-        {
-            return source;
-        }
-
-        Sprite cropped = Sprite.Create(
-            texture,
-            new Rect(minX, minY, maxX - minX + 1, maxY - minY + 1),
-            new Vector2(0.5f, 0.5f),
-            100f);
-        cropped.name = "MiddleCheckmark";
-        return cropped;
+        Vector4 padding = DataUtility.GetPadding(sprite);
+        Vector2 scale = bounds.size / sprite.rect.size;
+        return Rect.MinMaxRect(bounds.xMin + padding.x * scale.x, bounds.yMin + padding.y * scale.y,
+            bounds.xMax - padding.z * scale.x, bounds.yMax - padding.w * scale.y);
     }
 
-    private static GameObject CreateMiddleCheckmark(
-        Transform label,
-        Image labelImage,
-        int number,
-        Sprite checkSprite,
-        GameObject copyRoot)
+    private static Sprite LoadCheckmarkSprite()
     {
-        if (checkSprite == null || label == null || copyRoot == null)
-        {
+        Sprite source = Resources.Load<Sprite>("勾勾");
+        if (source == null)
             return null;
-        }
 
-        RectTransform labelRect = label as RectTransform;
-        if (labelRect == null)
-        {
+        Rect bounds = source.rect;
+        Vector4 padding = DataUtility.GetPadding(source);
+        bounds.xMin += padding.x;
+        bounds.yMin += padding.y;
+        bounds.xMax -= padding.z;
+        bounds.yMax -= padding.w;
+        return Sprite.Create(source.texture, bounds, new Vector2(0.5f, 0.5f), source.pixelsPerUnit);
+    }
+
+    private GameObject CreateMiddleCheckmark(RectTransform label, Rect row, int number)
+    {
+        if (middleCheckmark == null)
             return null;
-        }
 
-        float boxSize = 26f;
-        Vector3 localPoint = new Vector3(
-            labelRect.rect.xMin + labelRect.rect.width * 0.24f,
-            labelRect.rect.center.y,
-            0f);
-
-        if (labelImage != null &&
-            labelImage.sprite != null &&
-            labelImage.sprite.texture != null &&
-            labelImage.sprite.texture.isReadable)
-        {
-            Texture2D texture = labelImage.sprite.texture;
-            Color32[] pixels = texture.GetPixels32();
-            int minX = texture.width;
-            int maxX = -1;
-            int minY = texture.height;
-            int maxY = -1;
-
-            for (int y = 0; y < texture.height; y++)
-            {
-                for (int x = 0; x < texture.width; x++)
-                {
-                    if (pixels[y * texture.width + x].a <= 10)
-                    {
-                        continue;
-                    }
-
-                    if (x < minX) minX = x;
-                    if (x > maxX) maxX = x;
-                    if (y < minY) minY = y;
-                    if (y > maxY) maxY = y;
-                }
-            }
-
-            if (maxX >= minX && maxY >= minY)
-            {
-                float u0 = (float)minX / texture.width;
-                float u1 = (float)(maxX + 1) / texture.width;
-                float v0 = (float)minY / texture.height;
-                float v1 = (float)(maxY + 1) / texture.height;
-                Rect rect = labelRect.rect;
-                float left = Mathf.Lerp(rect.xMin, rect.xMax, u0);
-                float right = Mathf.Lerp(rect.xMin, rect.xMax, u1);
-                float bottom = Mathf.Lerp(rect.yMin, rect.yMax, v0);
-                float top = Mathf.Lerp(rect.yMin, rect.yMax, v1);
-                float nameHeight = Mathf.Max(1f, top - bottom);
-
-                boxSize = Mathf.Clamp(nameHeight * 1.45f, 18f, 70f);
-                localPoint = new Vector3(
-                    left - nameHeight * 1.45f,
-                    (bottom + top) * 0.5f,
-                    0f);
-            }
-        }
-
-        Vector3 world = labelRect.TransformPoint(localPoint);
-        Vector3 groupLocal = copyRoot.transform.InverseTransformPoint(world);
-
-        GameObject checkObject = new GameObject(
-            "MiddleCheckmark" + number,
-            typeof(RectTransform),
-            typeof(CanvasRenderer),
-            typeof(Image));
-        checkObject.layer = 5;
-        checkObject.transform.SetParent(copyRoot.transform, false);
-
-        RectTransform checkRect = checkObject.GetComponent<RectTransform>();
-        checkRect.anchorMin = new Vector2(0.5f, 0.5f);
-        checkRect.anchorMax = new Vector2(0.5f, 0.5f);
-        checkRect.pivot = new Vector2(0.5f, 0.5f);
-        checkRect.anchoredPosition = groupLocal;
-        checkRect.sizeDelta = Vector2.one * boxSize;
-
-        Image checkImage = checkObject.GetComponent<Image>();
-        checkImage.sprite = checkSprite;
-        checkImage.color = Color.white;
-        checkImage.preserveAspect = true;
-        checkImage.raycastTarget = false;
-
-        checkObject.transform.SetAsLastSibling();
-        checkObject.SetActive(false);
-        return checkObject;
+        var check = new GameObject("MiddleCheckmark" + number, typeof(Image)).GetComponent<Image>();
+        check.gameObject.layer = label.gameObject.layer;
+        RectTransform rect = check.rectTransform;
+        rect.SetParent(label, false);
+        rect.localPosition = new Vector2(row.xMin + row.width * 0.073f, row.center.y);
+        rect.sizeDelta = Vector2.one * (row.height * 0.52f);
+        check.sprite = middleCheckmark;
+        check.preserveAspect = true;
+        check.raycastTarget = false;
+        check.gameObject.SetActive(false);
+        return check.gameObject;
     }
 
     public void SelectMiddleFromDetail(int number)
     {
-        if (tutorial?.IsInspectingMiddle == true)
-        {
+        if (middleDetailRoot == null || SelectedMiddleNumber != 0 || tutorial?.IsInspectingMiddle == true)
             return;
-        }
 
         SelectedMiddleNumber = number;
-
         foreach (MiddleOptionView view in middleOptionViews)
-        {
             view.SetSelected(view.Number == number);
-        }
 
+        pendingOwnerConfirmation = StartCoroutine(ConfirmMiddleSelectionAfterLift(number));
+    }
+
+    private IEnumerator ConfirmMiddleSelectionAfterLift(int number)
+    {
+        yield return new WaitForSecondsRealtime(0.22f);
+        pendingOwnerConfirmation = null;
         MiddleOptionChosen?.Invoke(number);
-
-        // Direct fallback: do not depend only on the event subscription.
-        LevelResultFlow flow = FindFirstObjectByType<LevelResultFlow>();
-        if (flow != null)
-        {
-            flow.ShowSelectionBoxFor(number);
-        }
     }
 
     public void ClearMiddleSelection()
     {
+        if (pendingOwnerConfirmation != null)
+        {
+            StopCoroutine(pendingOwnerConfirmation);
+            pendingOwnerConfirmation = null;
+        }
+
         SelectedMiddleNumber = 0;
         foreach (MiddleOptionView view in middleOptionViews)
         {
@@ -566,6 +400,7 @@ public class FolderPageController : MonoBehaviour
 
     public void CloseMiddleDetail()
     {
+        ClearMiddleSelection();
         if (middleDetailRoot != null)
         {
             Destroy(middleDetailRoot);
@@ -573,7 +408,12 @@ public class FolderPageController : MonoBehaviour
         }
 
         middleOptionViews.Clear();
-        SelectedMiddleNumber = 0;
+    }
+
+    private void OnDestroy()
+    {
+        if (middleCheckmark != null)
+            Destroy(middleCheckmark);
     }
 
     private void DismissMiddleDetail()

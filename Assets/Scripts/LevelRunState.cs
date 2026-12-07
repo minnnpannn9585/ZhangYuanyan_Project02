@@ -10,6 +10,7 @@ public static class LevelRunState
     private static readonly Dictionary<int, int> FailureCounts = new Dictionary<int, int>();
     private static readonly List<string> CurrentLevelPhotos = new List<string>();
     private static int trackedLevel = -1;
+    private static bool moneyClueStarted;
 
     public static void BeginLevel(int level)
     {
@@ -20,6 +21,16 @@ public static class LevelRunState
 
         trackedLevel = level;
         CurrentLevelPhotos.Clear();
+        moneyClueStarted = false;
+    }
+
+    public static bool TryStartMoneyClue()
+    {
+        if (moneyClueStarted)
+            return false;
+
+        moneyClueStarted = true;
+        return true;
     }
 
     public static void RegisterPhoto(string path)
@@ -49,6 +60,7 @@ public static class LevelRunState
     {
         CurrentLevelPhotos.Clear();
         trackedLevel = -1;
+        moneyClueStarted = false;
     }
 
     public static int IncrementFailure(int level)

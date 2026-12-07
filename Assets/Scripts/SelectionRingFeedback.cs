@@ -9,6 +9,8 @@ public sealed class SelectionRingFeedback : MonoBehaviour
     [SerializeField] private RectTransform coreRing;
 
     private const float Duration = 0.48f;
+    private const float OuterTurnDuration = 0.88f;
+    private const float MiddleTurnDuration = 0.76f;
     private Layer outer;
     private Layer middle;
     private Layer core;
@@ -16,6 +18,7 @@ public sealed class SelectionRingFeedback : MonoBehaviour
     private float turn;
     private float amplitude;
     private bool playing;
+    private bool fullTurn;
 
     private void Awake()
     {
@@ -29,6 +32,7 @@ public sealed class SelectionRingFeedback : MonoBehaviour
         if (!isActiveAndEnabled || strength <= 0f)
             return;
 
+        fullTurn = false;
         // A second click starts at the pose the previous click has reached.
         outer.CaptureStart();
         middle.CaptureStart();
@@ -39,12 +43,41 @@ public sealed class SelectionRingFeedback : MonoBehaviour
         playing = true;
     }
 
+    public void PlayFullTurn(float strength)
+    {
+        if (!isActiveAndEnabled || strength <= 0f)
+            return;
+
+        outer.QueueTurn(360f);
+        middle.QueueTurn(-360f);
+        core.CaptureStart();
+        fullTurn = true;
+        amplitude = Mathf.Min(strength, 1.5f);
+        startTime = Time.unscaledTime;
+        playing = true;
+    }
+
     private void Update()
     {
         if (!playing)
             return;
 
-        float t = (Time.unscaledTime - startTime) / Duration;
+        float elapsed = Time.unscaledTime - startTime;
+        if (fullTurn)
+        {
+            if (elapsed >= OuterTurnDuration)
+            {
+                Restore();
+                return;
+            }
+
+            outer.SampleTurn(elapsed / OuterTurnDuration, 0.12f * amplitude);
+            middle.SampleTurn(elapsed / MiddleTurnDuration, -0.075f * amplitude);
+            core.Sample(Mathf.Clamp01(elapsed / Duration), 0.23f, 12f * amplitude, 0.14f * amplitude);
+            return;
+        }
+
+        float t = elapsed / Duration;
         if (t >= 1f)
         {
             Restore();
@@ -73,6 +106,9 @@ public sealed class SelectionRingFeedback : MonoBehaviour
         private readonly Quaternion restRotation;
         private Vector3 startScale;
         private Quaternion startRotation;
+        private float currentAngle;
+        private float startAngle;
+        private float targetAngle;
 
         public Layer(RectTransform rect)
         {
@@ -91,6 +127,32 @@ public sealed class SelectionRingFeedback : MonoBehaviour
 
             startScale = rect.localScale;
             startRotation = rect.localRotation;
+        }
+
+        public void QueueTurn(float degrees)
+        {
+            CaptureStart();
+            startAngle = currentAngle;
+            targetAngle += degrees;
+        }
+
+        public void SampleTurn(float time, float scaleDelta)
+        {
+            if (rect == null)
+                return;
+
+            float t = Mathf.Clamp01(time);
+            float travel = Mathf.SmoothStep(0f, 1f, t);
+            // Six rounded detents vary the angular speed without interrupting the turn.
+            float teeth = travel * 6f;
+            float tooth = Mathf.Floor(teeth);
+            float detents = (tooth + Mathf.SmoothStep(0f, 1f, teeth - tooth)) / 6f;
+            currentAngle = Mathf.Lerp(startAngle, targetAngle, Mathf.Lerp(travel, detents, 0.72f));
+            rect.localRotation = restRotation * Quaternion.AngleAxis(currentAngle, Vector3.forward);
+
+            float pulse = Mathf.Sin(Mathf.PI * t);
+            Vector3 scale = Vector3.Lerp(startScale, restScale, Mathf.Clamp01(t * 3f));
+            rect.localScale = Vector3.Scale(scale, new Vector3(1f + pulse * scaleDelta, 1f + pulse * scaleDelta, 1f));
         }
 
         public void Sample(float t, float peak, float angle, float scaleDelta)
@@ -115,6 +177,7 @@ public sealed class SelectionRingFeedback : MonoBehaviour
 
             rect.localRotation = restRotation;
             rect.localScale = restScale;
+            currentAngle = startAngle = targetAngle = 0f;
         }
     }
 }

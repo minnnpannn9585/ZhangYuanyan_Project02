@@ -64,9 +64,16 @@ public sealed class AlbumBoardController : MonoBehaviour
     private bool connecting;
     private bool transitioning;
     private GameObject guideInputShield;
+    private BoardToolArtwork connectArtwork;
+    private BoardToolArtwork trashArtwork;
+    private float connectClickedAt = float.NegativeInfinity;
+    private float trashOpenUntil;
+    private float trashOpening;
+    private bool draggingOverTrash;
 
     private bool IsOpen => boardOverlay.gameObject.activeSelf;
-    public bool BlocksAlbumInput => !guideCompleted || IsOpen;
+    private bool ShouldPlayGuide => TutorialDialogueIntro.WaitingForBoardReturn && !guideCompleted;
+    public bool BlocksAlbumInput => ShouldPlayGuide || IsOpen;
     private float CardScale => Mathf.Clamp((evidenceArea.rect.height / boardRows - 10f) / CardSize.y, 0.16f, 1f);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -80,6 +87,9 @@ public sealed class AlbumBoardController : MonoBehaviour
 
     private void Awake()
     {
+        guide.SetActive(false);
+        tip.Hide();
+
         Button button = boardIcon.GetComponent<Button>();
         if (button == null)
         {
@@ -89,7 +99,18 @@ public sealed class AlbumBoardController : MonoBehaviour
         button.targetGraphic = boardIcon;
         button.navigation = new Navigation { mode = Navigation.Mode.None };
         button.onClick.AddListener(OpenBoard);
+        connectArtwork = ConfigureBoardTool(connectButton.image, connectLabel, false);
+        connectButton.transition = Selectable.Transition.None;
         connectButton.onClick.AddListener(ToggleConnectMode);
+
+        Image trashImage = removeDropZone.GetComponent<Image>();
+        trashArtwork = ConfigureBoardTool(trashImage, removeDropZone.GetComponentInChildren<Text>(), true);
+        Button trashButton = removeDropZone.gameObject.AddComponent<Button>();
+        trashButton.targetGraphic = trashImage;
+        trashButton.navigation = new Navigation { mode = Navigation.Mode.None };
+        trashButton.transition = Selectable.Transition.None;
+        trashImage.raycastTarget = true;
+        trashButton.onClick.AddListener(PopTrashLid);
 
         Button dismiss = backdrop.gameObject.AddComponent<Button>();
         dismiss.targetGraphic = backdrop;
@@ -100,6 +121,71 @@ public sealed class AlbumBoardController : MonoBehaviour
         threadProjectionLayer = CreateThreadLayer("Red Thread Shadows");
         threadProjectionLayer.SetAsFirstSibling();
         threadLayer = CreateThreadLayer("Red Threads");
+    }
+
+    private static BoardToolArtwork ConfigureBoardTool(Image image, Text label, bool trash)
+    {
+        Sprite art = image.sprite;
+        if (art == null)
+        {
+            return null;
+        }
+
+        image.rectTransform.sizeDelta = trash ? new Vector2(205f, 128.4f) : new Vector2(205f, 85.9f);
+        image.sprite = null;
+        image.color = Color.clear;
+
+        var artwork = new GameObject("Artwork", typeof(RectTransform), typeof(BoardToolArtwork))
+            .GetComponent<BoardToolArtwork>();
+        artwork.transform.SetParent(image.transform, false);
+        artwork.transform.SetAsFirstSibling();
+        artwork.rectTransform.anchorMin = Vector2.zero;
+        artwork.rectTransform.anchorMax = Vector2.one;
+        artwork.rectTransform.sizeDelta = Vector2.zero;
+        artwork.Initialize(art, trash);
+
+        RectTransform labelRect = label.rectTransform;
+        labelRect.SetParent(artwork.rectTransform, false);
+        labelRect.anchorMin = new Vector2(trash ? 0.41f : 0.40f, trash ? 0.17f : 0.31f);
+        labelRect.anchorMax = new Vector2(trash ? 0.91f : 0.90f, trash ? 0.43f : 0.73f);
+        labelRect.offsetMin = Vector2.zero;
+        labelRect.offsetMax = Vector2.zero;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.resizeTextForBestFit = true;
+        label.resizeTextMinSize = 12;
+        label.resizeTextMaxSize = 25;
+        return artwork;
+    }
+
+    private void Update()
+    {
+        if (!IsOpen)
+        {
+            return;
+        }
+
+        if (connectArtwork != null)
+        {
+            float t = Mathf.Clamp01((Time.unscaledTime - connectClickedAt) / 0.32f);
+            float bump = Mathf.Sin(t * Mathf.PI);
+            connectArtwork.rectTransform.localScale = Vector3.one * (1f + 0.09f * bump);
+            connectArtwork.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 4f * bump);
+        }
+
+        if (trashArtwork != null)
+        {
+            float target = draggingOverTrash || Time.unscaledTime < trashOpenUntil ? 1f : 0f;
+            trashOpening = Mathf.MoveTowards(trashOpening, target, Time.unscaledDeltaTime * 8f);
+            trashArtwork.SetOpening(Mathf.SmoothStep(0f, 1f, trashOpening));
+        }
+    }
+
+    private void PopTrashLid()
+    {
+        if (!transitioning)
+        {
+            trashOpenUntil = Time.unscaledTime + 0.35f;
+        }
     }
 
     private RectTransform CreateThreadLayer(string name)
@@ -132,7 +218,7 @@ public sealed class AlbumBoardController : MonoBehaviour
             SaveBoardLayout();
         }
         RebuildThreads();
-        if (!guideCompleted)
+        if (ShouldPlayGuide)
         {
             StartCoroutine(PlayGuide());
         }
@@ -219,7 +305,7 @@ public sealed class AlbumBoardController : MonoBehaviour
         }
 
         TutorialInputShield.Hide(guideInputShield);
-        tip.Show(boardIcon.rectTransform.anchoredPosition + new Vector2(63f, 56f));
+        tip.ShowAtUpperRight(boardIcon.rectTransform);
     }
 
     private void OpenBoard()
@@ -334,6 +420,7 @@ public sealed class AlbumBoardController : MonoBehaviour
 
         connecting = !connecting;
         connectLabel.text = connecting ? "Connecting" : "Connect";
+        connectClickedAt = Time.unscaledTime;
     }
 
     private void BeginDrag(RectTransform card, PointerEventData data)
@@ -371,6 +458,7 @@ public sealed class AlbumBoardController : MonoBehaviour
         }
         else
         {
+            draggingOverTrash = IsOverTrash(data);
             draggedCard.anchoredPosition = pointer + dragOffset;
             UpdateThreads();
         }
@@ -378,11 +466,13 @@ public sealed class AlbumBoardController : MonoBehaviour
 
     private void EndDrag(string path, PointerEventData data)
     {
-        if (draggedCard == null || draggedCard != cards[path] || data.button != PointerEventData.InputButton.Left)
+        if (draggedCard == null || !cards.TryGetValue(path, out RectTransform card) ||
+            draggedCard != card || data.button != PointerEventData.InputButton.Left)
         {
             return;
         }
 
+        draggingOverTrash = false;
         int dragThreshold = EventSystem.current.pixelDragThreshold;
         bool moved = data.dragging || (data.position - data.pressPosition).sqrMagnitude >= dragThreshold * dragThreshold;
         if (!moved)
@@ -396,8 +486,9 @@ public sealed class AlbumBoardController : MonoBehaviour
             return;
         }
 
-        if (!connecting && RectTransformUtility.RectangleContainsScreenPoint(removeDropZone, data.position, data.pressEventCamera))
+        if (!connecting && IsOverTrash(data))
         {
+            PopTrashLid();
             Destroy(draggedCard.gameObject);
             cards.Remove(path);
             ForgetPhoto(path);
@@ -423,6 +514,9 @@ public sealed class AlbumBoardController : MonoBehaviour
         ClearPreviewThread();
         draggedCard = null;
     }
+
+    private bool IsOverTrash(PointerEventData data) =>
+        RectTransformUtility.RectangleContainsScreenPoint(removeDropZone, data.position, data.pressEventCamera);
 
     private void ClearPreviewThread()
     {

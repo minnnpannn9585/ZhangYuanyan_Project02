@@ -1,75 +1,66 @@
-using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.UI;
 
-/// <summary>
-/// One of the middle1..middle5 labels in the enlarged middle view.
-/// Hover raises/darkens it; click selects it for the yes/think-again box.
-/// </summary>
+/// <summary>Animates an owner row without moving its pointer target.</summary>
 public class MiddleOptionView : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
 {
     public int Number { get; private set; }
 
     private FolderPageController owner;
-    private Graphic target;
+    private RectTransform artwork;
     private GameObject checkmark;
-    private Vector3 baseScale;
+    private Vector3 restScale;
+    private Vector3 restPosition;
+    private Vector3 centerOffset;
+    private float emphasis;
+    private bool hovered;
     private bool selected;
 
-    public void Initialize(FolderPageController pageOwner, int number, Graphic graphic, GameObject check)
+    public void Initialize(FolderPageController pageOwner, int number, RectTransform rowArtwork,
+        Vector2 rowCenter, GameObject check)
     {
         owner = pageOwner;
         Number = number;
-        target = graphic;
+        artwork = rowArtwork;
         checkmark = check;
-        baseScale = graphic.transform.localScale;
-
-        if (checkmark != null)
-        {
-            checkmark.SetActive(false);
-        }
+        restScale = artwork.localScale;
+        restPosition = artwork.localPosition;
+        centerOffset = artwork.localRotation * Vector3.Scale(rowCenter, restScale);
     }
 
     public void OnPointerEnter(PointerEventData eventData)
     {
-        if (checkmark != null)
-        {
-            checkmark.SetActive(true);
-        }
-
-        Apply(true);
+        hovered = true;
     }
 
     public void OnPointerExit(PointerEventData eventData)
     {
-        if (checkmark != null)
-        {
-            checkmark.SetActive(false);
-        }
-
-        Apply(selected);
+        hovered = false;
     }
 
     public void OnPointerClick(PointerEventData eventData)
     {
-        owner.SelectMiddleFromDetail(Number);
+        if (eventData.button == PointerEventData.InputButton.Left)
+            owner.SelectMiddleFromDetail(Number);
     }
 
     public void SetSelected(bool value)
     {
         selected = value;
-        Apply(selected);
+        if (checkmark != null)
+            checkmark.SetActive(value);
     }
 
-    private void Apply(bool highlighted)
+    private void Update()
     {
-        if (target == null)
-        {
+        float target = selected ? 1f : hovered ? 0.35f : 0f;
+        if (emphasis == target)
             return;
-        }
 
-        target.transform.localScale = baseScale * (highlighted ? 1.05f : 1f);
+        emphasis = Mathf.MoveTowards(emphasis, target, Time.unscaledDeltaTime * 6f);
+        float lift = Mathf.SmoothStep(0f, 1f, emphasis);
+        float scale = 1f + 0.045f * lift;
+        artwork.localScale = restScale * scale;
+        artwork.localPosition = restPosition + centerOffset * (1f - scale) + Vector3.up * (2f * lift);
     }
 }

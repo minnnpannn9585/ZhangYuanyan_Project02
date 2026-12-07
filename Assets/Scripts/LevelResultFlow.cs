@@ -226,6 +226,7 @@ public class LevelResultFlow : MonoBehaviour
         groupRect.anchorMax = Vector2.one;
         groupRect.offsetMin = Vector2.zero;
         groupRect.offsetMax = Vector2.zero;
+        groupObject.AddComponent<Image>().color = Color.clear;
         selectionGroup = groupObject.transform;
 
         selectionRoot.SetParent(selectionGroup, true);
@@ -525,18 +526,17 @@ public class LevelResultFlow : MonoBehaviour
         if (correct)
         {
             ShowWin();
+            yield break;
+        }
+
+        int failures = LevelRunState.IncrementFailure(level);
+        if (failures >= 2)
+        {
+            ShowWrong2();
         }
         else
         {
-            int failures = LevelRunState.IncrementFailure(level);
-            if (failures >= 2)
-            {
-                ShowWrong2();
-            }
-            else
-            {
-                ShowWrong1();
-            }
+            ShowWrong1();
         }
 
         isResolving = false;
@@ -634,22 +634,24 @@ public class LevelResultFlow : MonoBehaviour
 
     private void GoToNextLevel()
     {
-        LevelProgress.MarkCompleted(level);
-        LevelRunState.ResetFailure(level);
-        LevelRunState.ResetPhotoTracking();
+        int nextLevel = Mathf.Min(level + 1, 5);
+        string nextScene = level < 5
+            ? LevelProgress.GetLevelSceneName(nextLevel)
+            : LevelProgress.LevelSelectSceneName;
+        if (string.IsNullOrEmpty(nextScene) || !Application.CanStreamedLevelBeLoaded(nextScene))
+        {
+            Debug.LogError($"LevelResultFlow: could not advance to scene '{nextScene}'.");
+            isResolving = false;
+            return;
+        }
 
-        if (level < 5)
+        SceneFadeOverlay.FadeOutAndLoad(nextScene, 0.2f, () =>
         {
-            LevelProgress.SetSelectedLevel(level + 1);
-            SceneFadeOverlay.FadeOutAndLoad(
-                LevelProgress.GetLevelSceneName(level + 1), 0.2f);
-        }
-        else
-        {
-            LevelProgress.SetSelectedLevel(5);
-            SceneFadeOverlay.FadeOutAndLoad(
-                LevelProgress.LevelSelectSceneName, 0.2f);
-        }
+            LevelProgress.MarkCompleted(level);
+            LevelRunState.ResetFailure(level);
+            LevelRunState.ResetPhotoTracking();
+            LevelProgress.SetSelectedLevel(nextLevel);
+        });
     }
 
     private void ShowWrong1()

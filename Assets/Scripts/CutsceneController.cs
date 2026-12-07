@@ -121,6 +121,8 @@ public class CutsceneController : MonoBehaviour
         string targetScene = string.IsNullOrWhiteSpace(nextSceneName)
             ? LevelProgress.LevelSelectSceneName
             : nextSceneName;
+        if (targetScene == TutorialDialogueIntro.IntroTalkSceneName && !TutorialDialogueIntro.ShouldPlayIntroTalk)
+            targetScene = LevelProgress.LevelSelectSceneName;
 
         if (string.IsNullOrWhiteSpace(targetScene))
         {

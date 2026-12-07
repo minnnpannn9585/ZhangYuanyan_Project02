@@ -33,20 +33,13 @@ public sealed class TutorialTip : MonoBehaviour
         baseScale = rect.localScale;
     }
 
-    public void Show(Vector2 position)
+    public void ShowAtUpperRight(RectTransform icon)
     {
         gameObject.SetActive(true);
-        rect.anchoredPosition = position;
+        rect.anchoredPosition = icon.anchoredPosition + new Vector2(40f, 43f);
         rect.localScale = baseScale;
         rect.SetAsLastSibling();
         shownAt = Time.unscaledTime;
-    }
-
-    public void ShowBeside(RectTransform target)
-    {
-        Vector3 corner = target.TransformPoint(target.rect.max);
-        Vector2 position = transform.parent.InverseTransformPoint(corner);
-        Show(position + new Vector2(8f, 8f));
     }
 
     public void Hide()

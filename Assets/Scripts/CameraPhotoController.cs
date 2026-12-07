@@ -1,48 +1,40 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Sprites;
 using UnityEngine.UI;
 
-/// <summary>
-/// Drives the ImageCamera viewfinder in GameScene.
-/// The viewfinder shows a masked copy of the scene inside its window, so the
-/// wheel only zooms what is seen through the camera, not the whole Canvas.
-/// </summary>
 public class CameraPhotoController : MonoBehaviour
 {
-    private const float MinZoom = 0.8f;
-    private const float MaxZoom = 2.5f;
     private const float ZoomStep = 0.15f;
-    private const float InnerInsetUv = 0.0025f;
+    private const float MaxZoom = 2.5f;
+    // Transparent window in the frame sprite, in bottom-left UV coordinates.
+    private static readonly Vector2 WindowMin = new Vector2(0.03646f, 0.17037f);
+    private static readonly Vector2 WindowMax = new Vector2(0.96354f, 0.96296f);
+    // Green guides in desk-art UV coordinates, inset above the bottom molding.
+    private static readonly Rect PhotoArea = Rect.MinMaxRect(0.096f, 0.04f, 0.863f, 0.70f);
 
-    // Transparent inner window of 取景框18-1.png, measured from its alpha.
-    private static readonly Vector4 ViewfinderInnerUv =
-        new Vector4(0.03646f, 0.03704f, 0.96354f, 0.82963f);
-
-    private Canvas canvas;
-    private TutorialDialogueIntro tutorial;
+    private readonly List<(Graphic source, Graphic preview)> deskGraphics = new List<(Graphic, Graphic)>();
+    private readonly List<(GameObject target, bool wasActive)> hiddenUi = new List<(GameObject, bool)>();
     private RectTransform canvasRect;
-    private RectTransform frameRect;
-    private Image frameImage;
-    private GameObject frame;
-
-    private GameObject cameraIcon;
-    private GameObject albumIcon;
-    private GameObject folderTrigger;
-    private GameObject folderPanel;
-    private GameObject completeButton;
-    private GameObject folderClickCatcher;
-
-    private RectTransform viewfinderView;
-    private RectTransform viewfinderZoomRoot;
-    private RectTransform cameraBlackout;
-    private readonly List<GameObject> captureUi = new List<GameObject>();
-    private readonly List<bool> captureUiStates = new List<bool>();
-
-    private bool initialized;
-    private bool cameraActive;
+    private RectTransform lowerDesk;
+    private Image background;
+    private Image cameraIcon;
+    private Image folderIcon;
+    private TutorialDialogueIntro tutorial;
+    private RectTransform overlay;
+    private RectTransform layout;
+    private RectTransform window;
+    private RectTransform zoomRoot;
+    private Image frameArtwork;
+    private int iconIndex;
+    private float zoom;
+    private Vector2 focus;
+    private Vector2 previousPanPointer;
+    private bool isPanning;
     private bool isCapturing;
-    private float zoom = 1f;
+
+    public bool IsOpen => overlay != null && overlay.gameObject.activeSelf;
 
     private void Start()
     {
@@ -51,597 +43,298 @@ public class CameraPhotoController : MonoBehaviour
 
     public void Initialize()
     {
-        if (initialized)
-        {
+        if (overlay != null)
             return;
-        }
 
-        initialized = true;
-
-        canvas = GetComponent<Canvas>();
-        if (canvas == null)
-        {
-            canvas = GetComponentInParent<Canvas>();
-        }
-
-        canvasRect = canvas != null ? canvas.transform as RectTransform : null;
-        tutorial = canvas != null ? canvas.GetComponent<TutorialDialogueIntro>() : null;
-
-        frame = FindUi("ImageCamera1");
-        if (frame == null)
-        {
-            frame = FindUi("ImageCamera");
-        }
-        frameRect = frame != null ? frame.transform as RectTransform : null;
-        frameImage = frame != null ? frame.GetComponent<Image>() : null;
-
-        cameraIcon = FindUi("Image Camera");
-        albumIcon = FindUi("Image Album");
-        folderTrigger = FindUi("Image File Foder");
-        folderPanel = FindUi("Image file folder1");
-        completeButton = FindUi("CompleteLevelButton");
-        folderClickCatcher = FindUi("FolderClickCatcher");
-
-        if (frame != null)
-        {
-            MoveFrameBehindIcons();
-            frame.SetActive(false);
-        }
-
-        if (frameImage != null)
-        {
-            frameImage.raycastTarget = false;
-        }
-
-        ConfigureCameraIcon();
-        BuildViewfinderView();
-    }
-
-    private GameObject FindUi(string objectName)
-    {
-        if (canvasRect != null)
-        {
-            Transform direct = canvasRect.Find(objectName);
-            if (direct != null)
-            {
-                return direct.gameObject;
-            }
-        }
-
-        Transform[] transforms = GetComponentsInChildren<Transform>(true);
-        foreach (Transform child in transforms)
-        {
-            if (child.name == objectName)
-            {
-                return child.gameObject;
-            }
-        }
-
-        return null;
-    }
-
-    private void MoveFrameBehindIcons()
-    {
-        if (frame == null)
-        {
+        canvasRect = (RectTransform)transform;
+        var frame = (canvasRect.Find("ImageCamera1") ?? canvasRect.Find("ImageCamera")) as RectTransform;
+        cameraIcon = canvasRect.Find("Image Camera")?.GetComponent<Image>();
+        folderIcon = canvasRect.Find("Image File Foder")?.GetComponent<Image>();
+        background = canvasRect.Find("Image背景")?.GetComponent<Image>();
+        lowerDesk = GetComponent<DragFoldScene>()?.LowerDesk;
+        tutorial = GetComponent<TutorialDialogueIntro>();
+        if (frame == null || cameraIcon == null || background == null || lowerDesk == null)
             return;
-        }
 
-        int index = int.MaxValue;
-        index = MinSiblingIndex(index, albumIcon);
-        index = MinSiblingIndex(index, cameraIcon);
-        index = MinSiblingIndex(index, folderTrigger);
+        // The transparent shutter surface leaves the desk visible and receives any
+        // click that misses the camera icon, including clicks outside the frame.
+        overlay = CreateRect("CameraMode", canvasRect);
+        Stretch(overlay);
+        overlay.gameObject.SetActive(false);
+        Image shutterSurface = overlay.gameObject.AddComponent<Image>();
+        shutterSurface.color = Color.clear;
+        Button shutter = overlay.gameObject.AddComponent<Button>();
+        shutter.transition = Selectable.Transition.None;
+        shutter.navigation = new Navigation { mode = Navigation.Mode.None };
+        shutter.onClick.AddListener(TakePhoto);
 
-        if (index != int.MaxValue)
+        layout = CreateRect("CameraLayout", overlay);
+        layout.sizeDelta = background.rectTransform.rect.size;
+        frame.SetParent(layout, false);
+        frame.gameObject.SetActive(true);
+
+        window = CreateRect("ViewfinderWindow", frame);
+        window.anchorMin = WindowMin;
+        window.anchorMax = WindowMax;
+        window.offsetMin = window.offsetMax = Vector2.zero;
+        window.gameObject.AddComponent<RectMask2D>();
+        zoomRoot = CreateRect("DeskPreview", window);
+        zoomRoot.sizeDelta = Vector2.zero;
+
+        AddDeskImage(background);
+        foreach (Graphic item in lowerDesk.GetComponentsInChildren<Graphic>(true))
         {
-            frame.transform.SetSiblingIndex(index);
+            if (item is Image image)
+                AddDeskImage(image);
+            else if (item is Text text)
+                AddDeskText(text);
         }
+
+        // Draw the reticle above the live desk, independently of the photo.
+        Image original = frame.GetComponent<Image>();
+        frameArtwork = CreateImage(original, frame);
+        Stretch(frameArtwork.rectTransform);
+        original.enabled = false;
+
+        cameraIcon.raycastTarget = true;
+        cameraIcon.alphaHitTestMinimumThreshold = 0.05f;
+        Button toggle = cameraIcon.GetComponent<Button>();
+        if (toggle == null)
+            toggle = cameraIcon.gameObject.AddComponent<Button>();
+        toggle.targetGraphic = cameraIcon;
+        toggle.navigation = new Navigation { mode = Navigation.Mode.None };
+        toggle.onClick.AddListener(ToggleCameraMode);
     }
 
-    private static int MinSiblingIndex(int current, GameObject candidate)
+    private static RectTransform CreateRect(string objectName, Transform parent)
     {
-        if (candidate == null)
-        {
-            return current;
-        }
-
-        return Mathf.Min(current, candidate.transform.GetSiblingIndex());
+        var rect = (RectTransform)new GameObject(objectName, typeof(RectTransform)).transform;
+        rect.SetParent(parent, false);
+        rect.gameObject.layer = parent.gameObject.layer;
+        return rect;
     }
 
-    private void ConfigureCameraIcon()
+    private static void Stretch(RectTransform rect)
     {
-        if (cameraIcon == null)
-        {
-            Debug.LogWarning("CameraPhotoController: 'Image Camera' icon was not found.");
-            return;
-        }
-
-        Image iconImage = cameraIcon.GetComponent<Image>();
-        if (iconImage != null)
-        {
-            iconImage.raycastTarget = true;
-        }
-
-        Button button = cameraIcon.GetComponent<Button>();
-        if (button == null)
-        {
-            button = cameraIcon.AddComponent<Button>();
-        }
-
-        button.targetGraphic = iconImage;
-        button.onClick.RemoveAllListeners();
-        button.onClick.AddListener(ToggleCameraMode);
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
     }
 
-    private void CreateCameraBlackout(Vector2 innerCentre, float innerWidth, float innerHeight)
+    private static Image CreateImage(Image source, RectTransform parent)
     {
-        if (canvasRect == null || frame == null)
-        {
-            return;
-        }
-
-        GameObject root = new GameObject("CameraBlackout", typeof(RectTransform));
-        root.transform.SetParent(canvasRect, false);
-        root.transform.SetSiblingIndex(frame.transform.GetSiblingIndex());
-
-        RectTransform rootRect = root.GetComponent<RectTransform>();
-        rootRect.anchorMin = Vector2.zero;
-        rootRect.anchorMax = Vector2.one;
-        rootRect.offsetMin = Vector2.zero;
-        rootRect.offsetMax = Vector2.zero;
-
-        float halfWidth = canvasRect.rect.width * 0.5f;
-        float halfHeight = canvasRect.rect.height * 0.5f;
-        float left = innerCentre.x - innerWidth * 0.5f;
-        float right = innerCentre.x + innerWidth * 0.5f;
-        float bottom = innerCentre.y - innerHeight * 0.5f;
-        float top = innerCentre.y + innerHeight * 0.5f;
-
-        CreateBlackoutQuad(rootRect, "Top",
-            new Vector2(0f, (top + halfHeight) * 0.5f),
-            new Vector2(canvasRect.rect.width, halfHeight - top));
-        CreateBlackoutQuad(rootRect, "Bottom",
-            new Vector2(0f, (bottom - halfHeight) * 0.5f),
-            new Vector2(canvasRect.rect.width, bottom + halfHeight));
-        CreateBlackoutQuad(rootRect, "Left",
-            new Vector2((left - halfWidth) * 0.5f, innerCentre.y),
-            new Vector2(left + halfWidth, innerHeight));
-        CreateBlackoutQuad(rootRect, "Right",
-            new Vector2((right + halfWidth) * 0.5f, innerCentre.y),
-            new Vector2(halfWidth - right, innerHeight));
-
-        cameraBlackout = rootRect;
-        root.SetActive(false);
-    }
-
-    private static void CreateBlackoutQuad(
-        RectTransform parent,
-        string objectName,
-        Vector2 centre,
-        Vector2 size)
-    {
-        if (size.x <= 0f || size.y <= 0f)
-        {
-            return;
-        }
-
-        GameObject quad = new GameObject(
-            objectName,
-            typeof(RectTransform),
-            typeof(CanvasRenderer),
-            typeof(Image));
-        quad.transform.SetParent(parent, false);
-
-        RectTransform rect = quad.GetComponent<RectTransform>();
-        rect.anchorMin = new Vector2(0.5f, 0.5f);
-        rect.anchorMax = new Vector2(0.5f, 0.5f);
-        rect.pivot = new Vector2(0.5f, 0.5f);
-        rect.anchoredPosition = centre;
-        rect.sizeDelta = size;
-
-        Image image = quad.GetComponent<Image>();
-        image.color = Color.black;
+        Image image = CreateRect(source.name, parent).gameObject.AddComponent<Image>();
+        image.sprite = source.overrideSprite;
+        image.type = source.type;
+        image.color = source.color;
+        image.material = source.material;
+        image.preserveAspect = source.preserveAspect;
         image.raycastTarget = false;
+        return image;
     }
 
-    private void BuildViewfinderView()
+    private void AddDeskImage(Image source)
     {
-        if (canvasRect == null || frameRect == null)
-        {
-            return;
-        }
-
-        Rect localRect = frameRect.rect;
-        float u0 = ViewfinderInnerUv.x;
-        float v0 = ViewfinderInnerUv.y;
-        float u1 = ViewfinderInnerUv.z;
-        float v1 = ViewfinderInnerUv.w;
-
-        float innerWidth = (u1 - u0) * localRect.width;
-        float innerHeight = (v1 - v0) * localRect.height;
-
-        Vector3 localCentre = new Vector3(
-            Mathf.Lerp(localRect.xMin, localRect.xMax, (u0 + u1) * 0.5f),
-            Mathf.Lerp(localRect.yMin, localRect.yMax, (v0 + v1) * 0.5f),
-            0f);
-
-        Vector3 worldCentre = frameRect.TransformPoint(localCentre);
-        Vector3 canvasCentre = canvasRect.InverseTransformPoint(worldCentre);
-
-        // The mask clips the copy to the transparent part of the viewfinder.
-        GameObject viewObject = new GameObject(
-            "ViewfinderView",
-            typeof(RectTransform),
-            typeof(RectMask2D));
-        viewObject.transform.SetParent(canvasRect, false);
-        viewObject.transform.SetSiblingIndex(frame.transform.GetSiblingIndex());
-
-        viewfinderView = viewObject.GetComponent<RectTransform>();
-        viewfinderView.anchorMin = new Vector2(0.5f, 0.5f);
-        viewfinderView.anchorMax = new Vector2(0.5f, 0.5f);
-        viewfinderView.pivot = new Vector2(0.5f, 0.5f);
-        viewfinderView.sizeDelta = new Vector2(innerWidth, innerHeight);
-        viewfinderView.anchoredPosition = new Vector2(canvasCentre.x, canvasCentre.y);
-        viewObject.SetActive(false);
-
-        // Full-canvas copy, positioned so its content lines up with the original
-        // scene, with its pivot at the viewfinder centre so zoom stays anchored.
-        GameObject zoomObject = new GameObject("ViewfinderZoomRoot", typeof(RectTransform));
-        zoomObject.transform.SetParent(viewfinderView, false);
-
-        viewfinderZoomRoot = zoomObject.GetComponent<RectTransform>();
-        viewfinderZoomRoot.anchorMin = new Vector2(0.5f, 0.5f);
-        viewfinderZoomRoot.anchorMax = new Vector2(0.5f, 0.5f);
-        viewfinderZoomRoot.pivot = new Vector2(
-            0.5f + canvasCentre.x / Mathf.Max(1f, canvasRect.rect.width),
-            0.5f + canvasCentre.y / Mathf.Max(1f, canvasRect.rect.height));
-        viewfinderZoomRoot.sizeDelta = canvasRect.rect.size;
-        viewfinderZoomRoot.anchoredPosition = new Vector2(-canvasCentre.x, -canvasCentre.y);
-        viewfinderZoomRoot.localScale = Vector3.one;
-
-        List<Transform> content = new List<Transform>();
-        for (int i = 0; i < canvasRect.childCount; i++)
-        {
-            Transform child = canvasRect.GetChild(i);
-            if (child == viewObject.transform ||
-                child == frame.transform ||
-                IsUiObject(child.name))
-            {
-                continue;
-            }
-
-            content.Add(child);
-        }
-
-        foreach (Transform child in content)
-        {
-            GameObject copy = Instantiate(child.gameObject, viewfinderZoomRoot, false);
-            copy.name = "ViewfinderCopy_" + child.name;
-            copy.SetActive(child.gameObject.activeSelf);
-
-            Graphic[] graphics = copy.GetComponentsInChildren<Graphic>(true);
-            foreach (Graphic graphic in graphics)
-            {
-                graphic.raycastTarget = false;
-            }
-
-            Button[] buttons = copy.GetComponentsInChildren<Button>(true);
-            foreach (Button button in buttons)
-            {
-                button.enabled = false;
-            }
-        }
+        deskGraphics.Add((source, CreateImage(source, zoomRoot)));
     }
 
-    private static bool IsUiObject(string objectName)
+    private void AddDeskText(Text source)
     {
-        switch (objectName)
-        {
-            case "Image Album":
-            case "Image Camera":
-            case "Image File Foder":
-            case "Image file folder1":
-            case "ImageCamera":
-            case "ImageCamera1":
-            case "CompleteLevelButton":
-            case "FolderClickCatcher":
-            case "DialogueBox1":
-            case "DialogueBox2":
-            case "tip":
-                return true;
-            default:
-                return false;
-        }
+        Text preview = CreateRect(source.name, zoomRoot).gameObject.AddComponent<Text>();
+        preview.font = source.font;
+        preview.fontStyle = source.fontStyle;
+        preview.fontSize = source.fontSize;
+        preview.alignment = source.alignment;
+        preview.text = source.text;
+        preview.raycastTarget = false;
+        deskGraphics.Add((source, preview));
     }
 
     private void ToggleCameraMode()
     {
         if (isCapturing || (tutorial != null && !tutorial.CanToggleCamera))
+            return;
+
+        if (IsOpen)
         {
+            isPanning = false;
+            cameraIcon.transform.SetParent(canvasRect, false);
+            cameraIcon.transform.SetSiblingIndex(iconIndex);
+            overlay.gameObject.SetActive(false);
+            foreach (var entry in hiddenUi)
+                entry.target.SetActive(entry.wasActive);
+            hiddenUi.Clear();
+            tutorial?.OnCameraClosed();
             return;
         }
 
-        if (cameraActive)
-        {
-            ExitCameraMode(true);
-        }
-        else
-        {
-            EnterCameraMode();
-        }
-    }
-
-    public void EnterCameraMode()
-    {
-        if (cameraActive || isCapturing)
-        {
-            return;
-        }
-
-        cameraActive = true;
-        zoom = 1f;
-
-        if (viewfinderZoomRoot != null)
-        {
-            viewfinderZoomRoot.localScale = Vector3.one;
-        }
-
-        if (viewfinderView != null)
-        {
-            viewfinderView.gameObject.SetActive(true);
-        }
-
-        if (cameraBlackout != null)
-        {
-            cameraBlackout.gameObject.SetActive(true);
-        }
-
-        if (frame != null)
-        {
-            frame.SetActive(true);
-        }
-
+        iconIndex = cameraIcon.transform.GetSiblingIndex();
+        overlay.SetAsLastSibling();
+        overlay.gameObject.SetActive(true);
+        cameraIcon.transform.SetParent(layout, false);
+        cameraIcon.transform.SetAsLastSibling();
+        HideUi("Image Album");
+        HideUi("Image File Foder");
+        HideUi("Image file folder1");
+        FitLayoutToCanvas();
+        zoom = 1f / layout.localScale.x;
+        focus = canvasRect.InverseTransformPoint(window.TransformPoint(window.rect.center));
+        UpdatePreview(0f);
         tutorial?.OnCameraOpened();
     }
 
-    public void ExitCameraMode()
+    private void HideUi(string objectName)
     {
-        ExitCameraMode(false);
+        Transform target = canvasRect.Find(objectName);
+        if (target == null)
+            return;
+
+        hiddenUi.Add((target.gameObject, target.gameObject.activeSelf));
+        target.gameObject.SetActive(false);
     }
 
-    private void ExitCameraMode(bool usedCameraButton)
+    private void LateUpdate()
     {
-        if (!cameraActive || isCapturing)
-        {
+        if (!IsOpen || isCapturing)
             return;
-        }
 
-        cameraActive = false;
-        zoom = 1f;
-
-        if (viewfinderZoomRoot != null)
+        FitLayoutToCanvas();
+        Vector2 pan = Vector2.zero;
+        if (Input.GetMouseButton(2))
         {
-            viewfinderZoomRoot.localScale = Vector3.one;
-        }
-
-        if (viewfinderView != null)
-        {
-            viewfinderView.gameObject.SetActive(false);
-        }
-
-        if (cameraBlackout != null)
-        {
-            cameraBlackout.gameObject.SetActive(false);
-        }
-
-        if (frame != null)
-        {
-            frame.SetActive(false);
-        }
-
-        tutorial?.OnCameraClosed(usedCameraButton);
-    }
-
-    private void Update()
-    {
-        if (!cameraActive || isCapturing)
-        {
-            return;
-        }
-
-        float scroll = Input.mouseScrollDelta.y;
-        if (Mathf.Abs(scroll) > 0.01f)
-        {
-            zoom = Mathf.Clamp(zoom + scroll * ZoomStep, MinZoom, MaxZoom);
-            if (viewfinderZoomRoot != null)
+            Vector2 pointer = Input.mousePosition;
+            if (isPanning && !Input.GetMouseButtonDown(2))
             {
-                viewfinderZoomRoot.localScale = Vector3.one * zoom;
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(window, previousPanPointer, null, out Vector2 previous);
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(window, pointer, null, out Vector2 current);
+                pan = current - previous;
             }
+
+            previousPanPointer = pointer;
+            isPanning = true;
+        }
+        else
+        {
+            isPanning = false;
         }
 
-        if (Input.GetMouseButtonDown(1))
-        {
-            ExitCameraMode();
-            return;
-        }
+        UpdatePreview(Input.mouseScrollDelta.y, pan);
+    }
 
-        if (Input.GetMouseButtonDown(0) && !IsPointerOverUi())
+    private Rect BoundsInCanvas(RectTransform rect)
+    {
+        Vector2 min = canvasRect.InverseTransformPoint(rect.TransformPoint(rect.rect.min));
+        Vector2 max = canvasRect.InverseTransformPoint(rect.TransformPoint(rect.rect.max));
+        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+    }
+
+    private Rect GetDeskBounds()
+    {
+        Rect art = BoundsInCanvas(background.rectTransform);
+        Rect mask = BoundsInCanvas(lowerDesk);
+        Vector2 min = art.min + Vector2.Scale(art.size, PhotoArea.min);
+        Vector2 max = art.min + Vector2.Scale(art.size, PhotoArea.max);
+        float iconEdge = VisibleRightEdge(cameraIcon);
+        if (folderIcon != null)
+            iconEdge = Mathf.Max(iconEdge, VisibleRightEdge(folderIcon));
+
+        return Rect.MinMaxRect(Mathf.Max(min.x, mask.xMin, iconEdge), Mathf.Max(min.y, mask.yMin),
+            Mathf.Min(max.x, mask.xMax), Mathf.Min(max.y, mask.yMax));
+    }
+
+    private float VisibleRightEdge(Image icon)
+    {
+        RectTransform rect = icon.rectTransform;
+        Sprite sprite = icon.overrideSprite;
+        float right = rect.rect.xMax;
+        if (sprite != null)
+            right -= rect.rect.width * DataUtility.GetPadding(sprite).z / sprite.rect.width;
+
+        return canvasRect.InverseTransformPoint(rect.TransformPoint(new Vector2(right, 0f))).x;
+    }
+
+    private void FitLayoutToCanvas()
+    {
+        Vector2 screen = canvasRect.rect.size;
+        Vector2 design = layout.rect.size;
+        layout.localScale = Vector3.one * Mathf.Min(1f, Mathf.Min(screen.x / design.x, screen.y / design.y));
+    }
+
+    private void UpdatePreview(float scroll, Vector2 pan = default)
+    {
+        Rect desk = GetDeskBounds();
+        Vector2 size = window.rect.size;
+        float minZoom = Mathf.Max(size.x / desk.width, size.y / desk.height);
+        zoom = Mathf.Clamp(zoom + scroll * ZoomStep, minZoom, Mathf.Max(minZoom, MaxZoom));
+        // The focus is the desk point under the fixed reticle at the window center.
+        focus -= pan / zoom;
+        Vector2 half = Vector2.Min(size * (0.5f / zoom), desk.size * 0.5f);
+        focus = new Vector2(
+            Mathf.Clamp(focus.x, desk.xMin + half.x, desk.xMax - half.x),
+            Mathf.Clamp(focus.y, desk.yMin + half.y, desk.yMax - half.y));
+        zoomRoot.localScale = Vector3.one * zoom;
+        zoomRoot.anchoredPosition = -focus * zoom;
+
+        foreach (var pair in deskGraphics)
         {
+            Graphic source = pair.source;
+            Graphic preview = pair.preview;
+            bool visible = source.isActiveAndEnabled;
+            preview.gameObject.SetActive(visible);
+            if (!visible)
+                continue;
+
+            RectTransform rect = source.rectTransform;
+            RectTransform copy = preview.rectTransform;
+            copy.anchoredPosition = canvasRect.InverseTransformPoint(rect.TransformPoint(rect.rect.center));
+            copy.sizeDelta = rect.rect.size;
+            copy.localRotation = Quaternion.Inverse(canvasRect.rotation) * rect.rotation;
+            copy.localScale = rect.lossyScale / canvasRect.lossyScale.x;
+            if (source is Image image)
+                ((Image)preview).sprite = image.overrideSprite;
+
+            Color color = source.color;
+            color.a *= source.canvasRenderer.GetInheritedAlpha();
+            preview.color = color;
+        }
+    }
+
+    private void TakePhoto()
+    {
+        if (IsOpen && !isCapturing && !TutorialInputShield.IsActive)
             StartCoroutine(CaptureRoutine());
-        }
-    }
-
-    private bool IsPointerOverUi()
-    {
-        Vector2 pointer = Input.mousePosition;
-        return ContainsPointer(cameraIcon, pointer) ||
-               ContainsPointer(albumIcon, pointer) ||
-               ContainsPointer(folderTrigger, pointer) ||
-               ContainsPointer(folderPanel, pointer) ||
-               ContainsPointer(completeButton, pointer) ||
-               ContainsPointer(folderClickCatcher, pointer);
-    }
-
-    private static bool ContainsPointer(GameObject ui, Vector2 pointer)
-    {
-        if (ui == null || !ui.activeInHierarchy)
-        {
-            return false;
-        }
-
-        RectTransform rect = ui.transform as RectTransform;
-        if (rect == null)
-        {
-            return false;
-        }
-
-        return RectTransformUtility.RectangleContainsScreenPoint(rect, pointer, null);
     }
 
     private IEnumerator CaptureRoutine()
     {
-        if (isCapturing)
-        {
-            yield break;
-        }
-
         isCapturing = true;
-
-        RectInt screenRect = GetViewfinderScreenRect();
-        CacheAndHideForCapture();
-
-        yield return new WaitForEndOfFrame();
-
-        Texture2D screenshot = ScreenCapture.CaptureScreenshotAsTexture();
-        Texture2D photo = CropScreenshot(screenshot, screenRect);
-
-        if (screenshot != null)
+        frameArtwork.enabled = false;
+        cameraIcon.enabled = false;
+        Texture2D photo = null;
+        try
         {
-            Destroy(screenshot);
-        }
+            yield return new WaitForEndOfFrame();
+            Vector2 min = RectTransformUtility.WorldToScreenPoint(null, window.TransformPoint(window.rect.min));
+            Vector2 max = RectTransformUtility.WorldToScreenPoint(null, window.TransformPoint(window.rect.max));
+            int x = Mathf.Clamp(Mathf.CeilToInt(min.x), 0, Screen.width);
+            int y = Mathf.Clamp(Mathf.CeilToInt(min.y), 0, Screen.height);
+            int width = Mathf.Min(Screen.width, Mathf.FloorToInt(max.x)) - x;
+            int height = Mathf.Min(Screen.height, Mathf.FloorToInt(max.y)) - y;
+            if (width <= 0 || height <= 0)
+                yield break;
 
-        if (photo != null)
+            photo = new Texture2D(width, height, TextureFormat.RGB24, false);
+            photo.ReadPixels(new Rect(x, y, width, height), 0, 0);
+            photo.Apply();
+            LevelRunState.RegisterPhoto(PhotoStorage.Save(photo));
+        }
+        finally
         {
-            string path = PhotoStorage.Save(photo);
-            if (!string.IsNullOrEmpty(path))
-            {
-                LevelRunState.RegisterPhoto(path);
-                Debug.Log("CameraPhotoController: photo saved to " + path);
-            }
-
-            Destroy(photo);
+            if (photo != null)
+                Destroy(photo);
+            frameArtwork.enabled = true;
+            cameraIcon.enabled = true;
+            isCapturing = false;
         }
-
-        RestoreCaptureUi();
-        isCapturing = false;
-    }
-
-    private void CacheAndHideForCapture()
-    {
-        captureUi.Clear();
-        captureUiStates.Clear();
-
-        AddCaptureUi(frame);
-        AddCaptureUi(cameraIcon);
-        AddCaptureUi(albumIcon);
-        AddCaptureUi(folderTrigger);
-        AddCaptureUi(folderPanel);
-        AddCaptureUi(completeButton);
-        AddCaptureUi(folderClickCatcher);
-
-        foreach (GameObject ui in captureUi)
-        {
-            if (ui != null)
-            {
-                ui.SetActive(false);
-            }
-        }
-    }
-
-    private void AddCaptureUi(GameObject ui)
-    {
-        if (ui == null)
-        {
-            return;
-        }
-
-        captureUi.Add(ui);
-        captureUiStates.Add(ui.activeSelf);
-    }
-
-    private void RestoreCaptureUi()
-    {
-        for (int i = 0; i < captureUi.Count; i++)
-        {
-            if (captureUi[i] != null)
-            {
-                captureUi[i].SetActive(captureUiStates[i]);
-            }
-        }
-    }
-
-    private RectInt GetViewfinderScreenRect()
-    {
-        if (frameRect == null)
-        {
-            return new RectInt(0, 0, 0, 0);
-        }
-
-        float u0 = Mathf.Clamp01(ViewfinderInnerUv.x + InnerInsetUv);
-        float v0 = Mathf.Clamp01(ViewfinderInnerUv.y + InnerInsetUv);
-        float u1 = Mathf.Clamp01(ViewfinderInnerUv.z - InnerInsetUv);
-        float v1 = Mathf.Clamp01(ViewfinderInnerUv.w - InnerInsetUv);
-
-        Rect localRect = frameRect.rect;
-        Vector3 bottomLeft = frameRect.TransformPoint(new Vector3(
-            Mathf.Lerp(localRect.xMin, localRect.xMax, u0),
-            Mathf.Lerp(localRect.yMin, localRect.yMax, v0),
-            0f));
-        Vector3 topRight = frameRect.TransformPoint(new Vector3(
-            Mathf.Lerp(localRect.xMin, localRect.xMax, u1),
-            Mathf.Lerp(localRect.yMin, localRect.yMax, v1),
-            0f));
-
-        Vector2 screenBottomLeft = RectTransformUtility.WorldToScreenPoint(null, bottomLeft);
-        Vector2 screenTopRight = RectTransformUtility.WorldToScreenPoint(null, topRight);
-
-        int x = Mathf.RoundToInt(Mathf.Min(screenBottomLeft.x, screenTopRight.x));
-        int y = Mathf.RoundToInt(Mathf.Min(screenBottomLeft.y, screenTopRight.y));
-        int width = Mathf.RoundToInt(Mathf.Abs(screenTopRight.x - screenBottomLeft.x));
-        int height = Mathf.RoundToInt(Mathf.Abs(screenTopRight.y - screenBottomLeft.y));
-
-        x = Mathf.Clamp(x, 0, Mathf.Max(0, Screen.width - 1));
-        y = Mathf.Clamp(y, 0, Mathf.Max(0, Screen.height - 1));
-        width = Mathf.Clamp(width, 0, Screen.width - x);
-        height = Mathf.Clamp(height, 0, Screen.height - y);
-
-        return new RectInt(x, y, width, height);
-    }
-
-    private static Texture2D CropScreenshot(Texture2D screenshot, RectInt screenRect)
-    {
-        if (screenshot == null || screenRect.width <= 0 || screenRect.height <= 0)
-        {
-            return null;
-        }
-
-        float scaleX = (float)screenshot.width / Mathf.Max(1, Screen.width);
-        float scaleY = (float)screenshot.height / Mathf.Max(1, Screen.height);
-
-        int x = Mathf.Clamp(Mathf.RoundToInt(screenRect.x * scaleX), 0, screenshot.width - 1);
-        int y = Mathf.Clamp(Mathf.RoundToInt(screenRect.y * scaleY), 0, screenshot.height - 1);
-        int width = Mathf.Clamp(
-            Mathf.RoundToInt(screenRect.width * scaleX),
-            1,
-            screenshot.width - x);
-        int height = Mathf.Clamp(
-            Mathf.RoundToInt(screenRect.height * scaleY),
-            1,
-            screenshot.height - y);
-
-        Texture2D photo = new Texture2D(width, height, TextureFormat.RGB24, false);
-        photo.ReadPixels(new Rect(x, y, width, height), 0, 0);
-        photo.Apply();
-        return photo;
     }
 }

@@ -51,9 +51,6 @@ public class AlbumSceneController : MonoBehaviour
     private AlbumBoardController albumBoard;
     private Coroutine detailOpening;
 
-    private bool selectionMode;
-    private GameObject deleteUi;
-    private GameObject selectUi;
     private bool isReturningToGame;
     private CanvasGroup[] backVisuals;
     private bool backHintActive;
@@ -72,6 +69,7 @@ public class AlbumSceneController : MonoBehaviour
     private class AlbumPhotoEntry
     {
         public RectTransform Rect;
+        public Vector2 RestPosition;
         public string Path;
         public bool Selected;
         public GameObject SelectionHighlight;
@@ -127,7 +125,7 @@ public class AlbumSceneController : MonoBehaviour
             stepY));
 
         CreateDetailView(parent, wrapperTemplate);
-        ConfigureSelectionUi(parent);
+        ConfigureSelectionButton(FindAlbumUi(parent, "delete"), DeleteSelectedPhotos);
         albumBoard?.PlaceIconAboveAlbumPhotos();
     }
 
@@ -165,7 +163,7 @@ public class AlbumSceneController : MonoBehaviour
         Vector2 frameCenter = Vector2.Scale((frameMin + frameMax) * 0.5f - Vector2.one * 0.5f, slotSize);
 
         // Size the visible frame while keeping the album's original photo crop and border.
-        GameObject photo = CreatePhotoSlot(card, wrapperTemplate, slotSize, -frameCenter * scale, path, false, null);
+        GameObject photo = CreatePhotoSlot(card, wrapperTemplate, slotSize, -frameCenter * scale, path);
         photo.transform.localScale = Vector3.one * scale;
         return true;
     }
@@ -196,19 +194,18 @@ public class AlbumSceneController : MonoBehaviour
                 wrapperTemplate,
                 slotSize,
                 position,
-                photoPath,
-                true,
-                () => OpenDetail(photoPath));
+                photoPath);
 
             if (createdSlot != null)
             {
                 AlbumPhotoEntry entry = new AlbumPhotoEntry
                 {
                     Rect = createdSlot.transform as RectTransform,
+                    RestPosition = position,
                     Path = photoPath
                 };
 
-                entry.SelectionHighlight = CreateSelectionHighlight(createdSlot.transform);
+                entry.SelectionHighlight = CreateSelectionHighlight(entry.Rect);
                 albumPhotoEntries.Add(entry);
             }
 
@@ -350,37 +347,49 @@ public class AlbumSceneController : MonoBehaviour
         SceneFadeOverlay.FadeOutAndLoad(sceneName, 0.2f);
     }
 
-    private static GameObject CreateSelectionHighlight(Transform slot)
+    private GameObject CreateSelectionHighlight(RectTransform slot)
     {
-        GameObject highlight = new GameObject(
-            "SelectionHighlight",
-            typeof(RectTransform),
-            typeof(CanvasRenderer),
-            typeof(Image));
-        highlight.transform.SetParent(slot, false);
-        highlight.transform.SetAsLastSibling();
+        GameObject highlight = new GameObject("SelectionHighlight", typeof(RectTransform));
+        var rect = (RectTransform)highlight.transform;
+        rect.SetParent(slot, false);
+        rect.anchorMin = new Vector2(wrapperFrameUv.x, wrapperFrameUv.y);
+        rect.anchorMax = new Vector2(wrapperFrameUv.z, wrapperFrameUv.w);
+        rect.offsetMin = new Vector2(-4f, -4f);
+        // Inset the top edge so the first row clears the scroll mask at rest.
+        rect.offsetMax = new Vector2(4f, -7f);
 
-        RectTransform rect = highlight.GetComponent<RectTransform>();
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
-
-        Image image = highlight.GetComponent<Image>();
-        image.color = new Color(0.25f, 0.85f, 1f, 0.28f);
-        image.raycastTarget = false;
-
+        // Use a bold stamp red with a light gold edge for contrast on dark photos and paper.
+        AddSelectionOutline(rect, 0f, 6f, new Color32(164, 49, 32, 224));
+        AddSelectionOutline(rect, 6f, 3f, new Color32(255, 218, 150, 232));
         highlight.SetActive(false);
         return highlight;
     }
 
-    private void ConfigureSelectionUi(Transform parent)
+    private static void AddSelectionOutline(RectTransform parent, float inset, float thickness, Color32 color)
     {
-        deleteUi = FindAlbumUi(parent, "delete");
-        selectUi = FindAlbumUi(parent, "select");
+        float inner = inset + thickness;
+        AddSelectionEdge(parent, "Top", Vector2.up, Vector2.one,
+            new Vector2(inset, -inner), new Vector2(-inset, -inset), color);
+        AddSelectionEdge(parent, "Bottom", Vector2.zero, Vector2.right,
+            new Vector2(inset, inset), new Vector2(-inset, inner), color);
+        AddSelectionEdge(parent, "Left", Vector2.zero, Vector2.up,
+            new Vector2(inset, inner), new Vector2(inner, -inner), color);
+        AddSelectionEdge(parent, "Right", Vector2.right, Vector2.one,
+            new Vector2(-inner, inner), new Vector2(-inset, -inner), color);
+    }
 
-        ConfigureSelectionButton(deleteUi, DeleteSelectedPhotos);
-        ConfigureSelectionButton(selectUi, ToggleSelectionMode);
+    private static void AddSelectionEdge(RectTransform parent, string edgeName,
+        Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, Color32 color)
+    {
+        var edge = new GameObject(edgeName, typeof(Image)).GetComponent<Image>();
+        RectTransform rect = edge.rectTransform;
+        rect.SetParent(parent, false);
+        rect.anchorMin = anchorMin;
+        rect.anchorMax = anchorMax;
+        rect.offsetMin = offsetMin;
+        rect.offsetMax = offsetMax;
+        edge.color = color;
+        edge.raycastTarget = false;
     }
 
     private static GameObject FindAlbumUi(Transform parent, string objectName)
@@ -662,9 +671,7 @@ public class AlbumSceneController : MonoBehaviour
         GameObject template,
         Vector2 slotSize,
         Vector2 position,
-        string photoPath,
-        bool clickable,
-        Action onClick)
+        string photoPath)
     {
         GameObject slot = new GameObject("PhotoSlot", typeof(RectTransform));
         slot.transform.SetParent(parent, false);
@@ -675,36 +682,6 @@ public class AlbumSceneController : MonoBehaviour
         slotRect.pivot = new Vector2(0.5f, 0.5f);
         slotRect.sizeDelta = slotSize;
         slotRect.anchoredPosition = position;
-
-        if (clickable)
-        {
-            GameObject hitArea = new GameObject(
-                "PhotoHitArea",
-                typeof(RectTransform),
-                typeof(CanvasRenderer),
-                typeof(Image),
-                typeof(Button));
-            hitArea.transform.SetParent(slotRect, false);
-            hitArea.transform.SetAsFirstSibling();
-
-            RectTransform hitRect = hitArea.GetComponent<RectTransform>();
-            hitRect.anchorMin = Vector2.zero;
-            hitRect.anchorMax = Vector2.one;
-            hitRect.offsetMin = Vector2.zero;
-            hitRect.offsetMax = Vector2.zero;
-
-            Image hitImage = hitArea.GetComponent<Image>();
-            hitImage.color = new Color(1f, 1f, 1f, 0f);
-            hitImage.raycastTarget = true;
-
-            Button hitButton = hitArea.GetComponent<Button>();
-            hitButton.targetGraphic = hitImage;
-            hitButton.transition = Selectable.Transition.None;
-            if (onClick != null)
-            {
-                hitButton.onClick.AddListener(() => onClick());
-            }
-        }
 
         float innerWidth = Mathf.Max(1f, (wrapperInnerUv.z - wrapperInnerUv.x) * slotSize.x);
         float innerHeight = Mathf.Max(1f, (wrapperInnerUv.w - wrapperInnerUv.y) * slotSize.y);
@@ -777,25 +754,7 @@ public class AlbumSceneController : MonoBehaviour
         {
             wrapperImage.type = Image.Type.Simple;
             wrapperImage.preserveAspect = false;
-
-            if (clickable && onClick != null)
-            {
-                wrapperImage.raycastTarget = true;
-
-                Button wrapperButton = wrapper.GetComponent<Button>();
-                if (wrapperButton == null)
-                {
-                    wrapperButton = wrapper.AddComponent<Button>();
-                }
-
-                wrapperButton.targetGraphic = wrapperImage;
-                wrapperButton.transition = Selectable.Transition.None;
-                wrapperButton.onClick.AddListener(() => onClick());
-            }
-            else
-            {
-                wrapperImage.raycastTarget = false;
-            }
+            wrapperImage.raycastTarget = false;
         }
 
         return slot;
@@ -950,7 +909,7 @@ public class AlbumSceneController : MonoBehaviour
 
     private void OpenDetail(string photoPath)
     {
-        if (AlbumInputBlocked || selectionMode || detailRoot == null || detailPhotoRoot == null)
+        if (AlbumInputBlocked || detailRoot == null || detailPhotoRoot == null)
         {
             return;
         }
@@ -986,9 +945,7 @@ public class AlbumSceneController : MonoBehaviour
             wrapperTemplate,
             new Vector2(DetailSize, DetailSize),
             Vector2.zero,
-            photoPath,
-            false,
-            null);
+            photoPath);
 
         detailRoot.SetActive(true);
         detailRoot.transform.SetAsLastSibling();
@@ -1098,13 +1055,7 @@ public class AlbumSceneController : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             ClearSelection();
-            SetSelectionMode(false);
             return;
-        }
-
-        if (Input.GetKeyDown(KeyCode.S))
-        {
-            SetSelectionMode(true);
         }
 
         if (Input.GetKeyDown(KeyCode.E) && albumBoard != null && selectedEntries.Count > 0)
@@ -1115,38 +1066,13 @@ public class AlbumSceneController : MonoBehaviour
             }
 
             ClearSelection();
-            SetSelectionMode(false);
             return;
         }
 
         if (Input.GetKeyDown(KeyCode.D) && selectedEntries.Count > 0)
         {
             DeleteSelectedPhotos();
-            return;
         }
-
-    }
-
-    private void ToggleSelectionMode()
-    {
-        if (AlbumInputBlocked)
-        {
-            return;
-        }
-
-        if (selectionMode)
-        {
-            SetSelectionMode(false);
-            return;
-        }
-
-        ClearSelection();
-        SetSelectionMode(true);
-    }
-
-    private void SetSelectionMode(bool active)
-    {
-        selectionMode = active;
     }
 
     private void ToggleSelection(AlbumPhotoEntry entry)
@@ -1170,10 +1096,14 @@ public class AlbumSceneController : MonoBehaviour
             selectedEntries.Remove(entry);
         }
 
-        if (entry.SelectionHighlight != null)
-        {
-            entry.SelectionHighlight.SetActive(entry.Selected);
-        }
+        UpdateSelectionVisual(entry);
+    }
+
+    private static void UpdateSelectionVisual(AlbumPhotoEntry entry)
+    {
+        entry.Rect.anchoredPosition = entry.RestPosition + Vector2.up * (entry.Selected ? 2f : 0f);
+        entry.Rect.localScale = Vector3.one * (entry.Selected ? 1.02f : 1f);
+        entry.SelectionHighlight.SetActive(entry.Selected);
     }
 
     private void ClearSelection()
@@ -1186,10 +1116,7 @@ public class AlbumSceneController : MonoBehaviour
             }
 
             entry.Selected = false;
-            if (entry.SelectionHighlight != null)
-            {
-                entry.SelectionHighlight.SetActive(false);
-            }
+            UpdateSelectionVisual(entry);
         }
 
         selectedEntries.Clear();
@@ -1212,7 +1139,6 @@ public class AlbumSceneController : MonoBehaviour
         }
 
         selectedEntries.Clear();
-        selectionMode = false;
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
@@ -1296,7 +1222,7 @@ public class AlbumSceneController : MonoBehaviour
 
             if (RectTransformUtility.RectangleContainsScreenPoint(entry.Rect, pointer, null))
             {
-                if (selectionMode)
+                if (Input.GetKey(KeyCode.S))
                 {
                     ToggleSelection(entry);
                 }

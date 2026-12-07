@@ -1280,6 +1280,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: Left Arrow Rings
       objectReference: {fileID: 0}
+    - target: {fileID: 5695288149298593762, guid: 33d72a033807a4272810b642fe8e792c, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4420204032739332673, guid: 33d72a033807a4272810b642fe8e792c, type: 3}
+      propertyPath: coreRing
+      value:
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -2245,6 +2253,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: Right Arrow Rings
       objectReference: {fileID: 0}
+    - target: {fileID: 5695288149298593762, guid: 33d72a033807a4272810b642fe8e792c, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4420204032739332673, guid: 33d72a033807a4272810b642fe8e792c, type: 3}
+      propertyPath: coreRing
+      value:
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -2624,8 +2640,8 @@ MonoBehaviour:
   centerScale: 0.9
   sideScale: 0.5
   slotSpacing: 560
-  sideDrop: 40
-  sideTiltDegrees: 12
+  sideDrop: 58
+  sideTiltDegrees: 26
   sideOpacity: 0.9
   centerPopAmount: 0.05
   moveDuration: 0.55

@@ -21,7 +21,7 @@ public class BagCardCarousel : MonoBehaviour
     [SerializeField] private float sideScale = 0.6f;
     [Tooltip("Horizontal distance between centre and side slot, used when the side offset cannot be derived from the scene.")]
     [SerializeField] private float slotSpacing = 560f;
-    [Tooltip("Vertical drop of the side slots relative to the centre.")]
+    [Tooltip("Vertical lift of the side slots relative to the centre.")]
     [SerializeField] private float sideDrop = 40f;
 
     [Header("Card Interaction Look")]
@@ -59,14 +59,13 @@ public class BagCardCarousel : MonoBehaviour
         public GameObject Object;
         public RectTransform Rect;
         public Image Image;
-        public float BaseScaleMultiplier = 1f;
         public bool IsUnlocked;
         public bool IsCompleted;
         public GameObject LockedObject;
         public RectTransform LockedRect;
         public Image LockedImage;
         public Text LabelText;
-        public Vector2 ArtworkCenter;
+        public Rect ArtworkBounds;
     }
 
     private readonly List<Entry> entries = new List<Entry>();
@@ -79,6 +78,7 @@ public class BagCardCarousel : MonoBehaviour
     private Vector2 centerPosition;
     private Vector2 rightPosition;
     private Vector2 leftPosition;
+    private float referenceSize;
     private int centerIndex;
     private bool isAnimating;
 
@@ -130,7 +130,6 @@ public class BagCardCarousel : MonoBehaviour
                     Object = go,
                     Rect = rect,
                     Image = go.GetComponent<Image>(),
-                    BaseScaleMultiplier = Mathf.Max(0.01f, rect.localScale.x),
                     IsUnlocked = level == 1 || LevelProgress.IsCompleted(level - 1),
                     IsCompleted = LevelProgress.IsCompleted(level),
                     LockedObject = locked != go ? locked : null
@@ -184,14 +183,7 @@ public class BagCardCarousel : MonoBehaviour
                 }
 
                 Image artwork = !entry.IsCompleted && entry.LockedImage != null ? entry.LockedImage : entry.Image;
-                if (artwork != null && artwork.sprite != null)
-                {
-                    // Some bags have much more transparent padding above them than below.
-                    Vector4 pad = UnityEngine.Sprites.DataUtility.GetPadding(artwork.sprite);
-                    Vector2 pixels = artwork.sprite.rect.size;
-                    entry.ArtworkCenter = Vector2.Scale(artwork.rectTransform.rect.size,
-                        new Vector2((pad.x - pad.z) / (2f * pixels.x), (pad.y - pad.w) / (2f * pixels.y)));
-                }
+                entry.ArtworkBounds = GetArtworkBounds(artwork, rect);
                 entries.Add(entry);
             }
         }
@@ -204,12 +196,18 @@ public class BagCardCarousel : MonoBehaviour
             return;
         }
 
-        centerPosition = entries[0].Rect.anchoredPosition;
+        Entry reference = entries[0];
+        float authoredScale = Mathf.Max(0.01f, reference.Rect.localScale.x);
+        Rect referenceBounds = GetArtworkBounds(reference.LockedImage != null ? reference.LockedImage : reference.Image,
+            reference.Rect);
+        referenceSize = Mathf.Max(referenceBounds.width, referenceBounds.height) * authoredScale;
+        centerPosition = reference.Rect.anchoredPosition +
+            referenceBounds.center * (centerScale * authoredScale);
 
         if (entries.Count > 1)
         {
             Vector2 sideOffset = entries[1].Rect.anchoredPosition - entries[0].Rect.anchoredPosition;
-            float horizontal = Mathf.Abs(sideOffset.x) >= 120f ? sideOffset.x : slotSpacing;
+            float horizontal = Mathf.Abs(sideOffset.x) >= 120f ? Mathf.Abs(sideOffset.x) : slotSpacing;
             rightPosition = centerPosition + new Vector2(horizontal, sideDrop);
         }
         else
@@ -226,7 +224,7 @@ public class BagCardCarousel : MonoBehaviour
 
         centerIndex = 0;
         if (centerRings != null)
-            ((RectTransform)centerRings.transform).anchoredPosition = GetRingPosition(centerIndex);
+            ((RectTransform)centerRings.transform).anchoredPosition = centerPosition;
         ApplyLayout(true);
     }
 
@@ -265,7 +263,7 @@ public class BagCardCarousel : MonoBehaviour
 
         // Locked bags acknowledge the click without starting a level.
         float strength = entry.IsUnlocked ? 1.15f : 0.52f;
-        centerRings?.Play(-1f, strength);
+        centerRings?.PlayFullTurn(strength);
         leftRings?.Play(1f, strength * 0.35f);
         rightRings?.Play(-1f, strength * 0.35f);
         if (!entry.IsUnlocked)
@@ -309,19 +307,38 @@ public class BagCardCarousel : MonoBehaviour
 
     private void PlayRingFeedback(int direction, bool bagClicked)
     {
-        // Moving right turns the broken outer ring clockwise. The far arrow echoes softly.
+        // The arrow rings echo the navigation direction.
         float turn = -Mathf.Sign(direction);
         var near = direction < 0 ? leftRings : rightRings;
         var far = direction < 0 ? rightRings : leftRings;
         near?.Play(turn, bagClicked ? 0.65f : 1.15f);
-        centerRings?.Play(turn, bagClicked ? 1.10f : 0.8f);
+        centerRings?.PlayFullTurn(bagClicked ? 1.10f : 0.8f);
         far?.Play(turn, 0.30f);
     }
 
-    private Vector2 GetRingPosition(int index)
+    private static Rect GetArtworkBounds(Image artwork, RectTransform fallback)
     {
-        Entry entry = entries[index];
-        return centerPosition + entry.ArtworkCenter * (centerScale * entry.BaseScaleMultiplier);
+        if (artwork == null || artwork.sprite == null)
+        {
+            return fallback.rect;
+        }
+
+        RectTransform rectTransform = artwork.rectTransform;
+        Rect drawRect = rectTransform.rect;
+        Vector2 spriteSize = artwork.sprite.rect.size;
+        if (artwork.preserveAspect)
+        {
+            float fit = Mathf.Min(drawRect.width / spriteSize.x, drawRect.height / spriteSize.y);
+            Vector2 fittedSize = spriteSize * fit;
+            drawRect.position += Vector2.Scale(drawRect.size - fittedSize, rectTransform.pivot);
+            drawRect.size = fittedSize;
+        }
+
+        Vector4 pad = UnityEngine.Sprites.DataUtility.GetPadding(artwork.sprite);
+        Vector2 unitsPerPixel = drawRect.size / spriteSize;
+        Vector2 min = drawRect.min + Vector2.Scale(unitsPerPixel, new Vector2(pad.x, pad.y));
+        Vector2 max = drawRect.max - Vector2.Scale(unitsPerPixel, new Vector2(pad.z, pad.w));
+        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
     }
 
     private void SetupArrow(string objectName, int direction)
@@ -413,9 +430,6 @@ public class BagCardCarousel : MonoBehaviour
 
         int oldCenterIndex = centerIndex;
         int count = entries.Count;
-        RectTransform ringRect = centerRings != null ? (RectTransform)centerRings.transform : null;
-        Vector2 ringStart = GetRingPosition(oldCenterIndex);
-        Vector2 ringEnd = GetRingPosition(newCenterIndex);
 
         Vector2[] startPositions = new Vector2[count];
         Vector2[] targetPositions = new Vector2[count];
@@ -448,7 +462,7 @@ public class BagCardCarousel : MonoBehaviour
                 entry.LockedObject.SetActive(!entry.IsCompleted);
             }
 
-            Vector2 start = entry.Rect.anchoredPosition;
+            Vector2 start = GetSlotPosition(oldOffset);
             float startScale = GetSlotScale(oldOffset);
 
             if (!wasVisible && willVisible)
@@ -496,8 +510,6 @@ public class BagCardCarousel : MonoBehaviour
             timer += Time.unscaledDeltaTime;
             float progress = Mathf.Clamp01(timer / moveDuration);
             float eased = Mathf.SmoothStep(0f, 1f, progress);
-            if (ringRect != null)
-                ringRect.anchoredPosition = Vector2.Lerp(ringStart, ringEnd, eased);
 
             for (int i = 0; i < count; i++)
             {
@@ -524,8 +536,6 @@ public class BagCardCarousel : MonoBehaviour
         }
 
         centerIndex = newCenterIndex;
-        if (ringRect != null)
-            ringRect.anchoredPosition = ringEnd;
         isAnimating = false;
         ApplyLayout(true);
     }
@@ -562,9 +572,15 @@ public class BagCardCarousel : MonoBehaviour
 
     private void ApplyVisual(Entry entry, int offset, Vector2 position, float scale, float tiltY, float alpha)
     {
-        entry.Rect.anchoredPosition = position;
-        entry.Rect.localScale = Vector3.one * (scale * entry.BaseScaleMultiplier);
-        entry.Rect.localRotation = Quaternion.Euler(0f, tiltY, 0f);
+        Quaternion rotation = Quaternion.Euler(0f, tiltY, 0f);
+        float projectedWidth = entry.ArtworkBounds.width * Mathf.Cos(tiltY * Mathf.Deg2Rad);
+        float projectedSize = Mathf.Max(1f, Mathf.Max(projectedWidth, entry.ArtworkBounds.height));
+        float uniformScale = scale * referenceSize / projectedSize;
+        // Align the visible artwork, including assets with asymmetric transparent margins.
+        Vector2 pivotPosition = position - (Vector2)(rotation * (Vector3)(entry.ArtworkBounds.center * uniformScale));
+        entry.Rect.anchoredPosition = pivotPosition;
+        entry.Rect.localScale = Vector3.one * uniformScale;
+        entry.Rect.localRotation = rotation;
 
         if (entry.Image != null)
         {
@@ -577,9 +593,9 @@ public class BagCardCarousel : MonoBehaviour
 
         if (entry.LockedRect != null)
         {
-            entry.LockedRect.anchoredPosition = position;
-            entry.LockedRect.localScale = Vector3.one * (scale * entry.BaseScaleMultiplier);
-            entry.LockedRect.localRotation = Quaternion.Euler(0f, tiltY, 0f);
+            entry.LockedRect.anchoredPosition = pivotPosition;
+            entry.LockedRect.localScale = Vector3.one * uniformScale;
+            entry.LockedRect.localRotation = rotation;
 
             if (entry.LockedImage != null)
             {
