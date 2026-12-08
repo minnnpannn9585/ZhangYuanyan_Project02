@@ -260,7 +260,7 @@ public sealed class NotebookClue : MonoBehaviour
 [RequireComponent(typeof(CanvasRenderer))]
 internal sealed class NotebookPullHint : MaskableGraphic
 {
-    private const float Beat = 0.26f;
+    private const float Beat = 0.34f;
     private static readonly Vector2[] Chevron =
     {
         new Vector2(-22f, 7f), new Vector2(0f, -13f), new Vector2(22f, 7f),

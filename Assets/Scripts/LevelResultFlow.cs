@@ -241,8 +241,8 @@ public class LevelResultFlow : MonoBehaviour
         if (selectionDotYes != null) selectionDotYes.gameObject.SetActive(false);
         if (selectionDotThink != null) selectionDotThink.gameObject.SetActive(false);
 
-        SetupClickable(yesOption, OnYes);
-        SetupClickable(thinkOption, OnThink);
+        SetupClickable(yesOption, Rect.MinMaxRect(0.385f, 0.502f, 0.453f, 0.562f), OnYes);
+        SetupClickable(thinkOption, Rect.MinMaxRect(0.514f, 0.502f, 0.615f, 0.562f), OnThink);
         selectionGroup.gameObject.SetActive(false);
     }
 
@@ -347,44 +347,53 @@ public class LevelResultFlow : MonoBehaviour
         }
     }
 
-    private void SetupClickable(Transform option, UnityEngine.Events.UnityAction action)
+    private void SetupClickable(Transform option, Rect hitArea, UnityEngine.Events.UnityAction action)
     {
         if (option == null)
         {
             return;
         }
 
-        Graphic graphic = option.GetComponent<Graphic>();
-        if (graphic == null)
-        {
-            graphic = option.GetComponentInChildren<Graphic>(true);
-        }
+        foreach (Graphic graphic in option.GetComponentsInChildren<Graphic>(true))
+            graphic.raycastTarget = false;
 
+        Image target = new GameObject("Option Hit Area", typeof(Image)).GetComponent<Image>();
+        target.gameObject.layer = option.gameObject.layer;
+        target.rectTransform.SetParent(option, false);
+        target.rectTransform.anchorMin = hitArea.min;
+        target.rectTransform.anchorMax = hitArea.max;
+        target.rectTransform.offsetMin = target.rectTransform.offsetMax = Vector2.zero;
+        target.color = Color.clear;
+        BindButton(option, target, action);
+    }
+
+    private void SetupClickable(Transform option, UnityEngine.Events.UnityAction action)
+    {
+        if (option == null)
+            return;
+
+        Graphic graphic = option.GetComponent<Graphic>() ?? option.GetComponentInChildren<Graphic>(true);
         if (graphic == null)
         {
-            Image image = option.gameObject.AddComponent<Image>();
-            image.color = new Color(1f, 1f, 1f, 0f);
-            graphic = image;
+            graphic = option.gameObject.AddComponent<Image>();
+            graphic.color = Color.clear;
         }
 
         graphic.raycastTarget = true;
+        if (graphic is Image image && image.sprite != null && image.sprite.texture.isReadable)
+            image.alphaHitTestMinimumThreshold = 0.1f;
+        BindButton(option, graphic, action);
+    }
 
-        Image optionImage = graphic as Image;
-        if (optionImage != null &&
-            optionImage.sprite != null &&
-            optionImage.sprite.texture != null &&
-            optionImage.sprite.texture.isReadable)
-        {
-            optionImage.alphaHitTestMinimumThreshold = 0.1f;
-        }
-
+    private static void BindButton(Transform option, Graphic target, UnityEngine.Events.UnityAction action)
+    {
         Button button = option.GetComponent<Button>();
         if (button == null)
         {
             button = option.gameObject.AddComponent<Button>();
         }
 
-        button.targetGraphic = graphic;
+        button.targetGraphic = target;
         button.transition = Selectable.Transition.None;
         button.onClick.RemoveAllListeners();
         button.onClick.AddListener(action);

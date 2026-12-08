@@ -15,8 +15,8 @@ public sealed class ClueGestureArrow : MaskableGraphic
 
     private void Update()
     {
-        float phase = Time.unscaledTime * 4f;
-        canvasRenderer.SetAlpha(Mathf.Lerp(0.42f, 1f, 0.5f + 0.5f * Mathf.Sin(phase)));
+        float phase = Time.unscaledTime * 3.2f;
+        canvasRenderer.SetAlpha(Mathf.Lerp(circle ? 0.42f : 0.74f, 1f, 0.5f + 0.5f * Mathf.Sin(phase)));
         if (circle)
             rectTransform.localRotation = Quaternion.Euler(0f, 0f, -16f * Mathf.Sin(phase * 0.55f));
     }
@@ -51,9 +51,10 @@ public sealed class ClueGestureArrow : MaskableGraphic
             return;
         }
 
-        AddTriangle(mesh, new Vector2(-48f, -5f), new Vector2(-48f, 5f), new Vector2(24f, 5f));
-        AddTriangle(mesh, new Vector2(-48f, -5f), new Vector2(24f, 5f), new Vector2(24f, -5f));
-        AddTriangle(mesh, new Vector2(20f, -21f), new Vector2(20f, 21f), new Vector2(49f, 0f));
+        float width = rectTransform.rect.width / 108f;
+        AddTriangle(mesh, new Vector2(-48f * width, -5f), new Vector2(-48f * width, 5f), new Vector2(24f * width, 5f));
+        AddTriangle(mesh, new Vector2(-48f * width, -5f), new Vector2(24f * width, 5f), new Vector2(24f * width, -5f));
+        AddTriangle(mesh, new Vector2(20f * width, -21f), new Vector2(20f * width, 21f), new Vector2(49f * width, 0f));
     }
 
     private void AddTriangle(VertexHelper mesh, Vector2 a, Vector2 b, Vector2 c)

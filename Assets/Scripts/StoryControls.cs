@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Sprites;
 using UnityEngine.UI;
 
-/// <summary>Navigation and playback controls shared by the story and level select.</summary>
+/// <summary>Navigation and playback controls for the story scene.</summary>
 public sealed class StoryControls : MonoBehaviour
 {
     internal const string SettingsSceneName = "SettingSence";
@@ -11,7 +11,6 @@ public sealed class StoryControls : MonoBehaviour
     private Canvas canvas;
     private Image autoOff;
     private Image autoOn;
-    private bool inStory;
     private bool leaving;
 
     public static bool AutoEnabled { get; private set; }
@@ -25,7 +24,8 @@ public sealed class StoryControls : MonoBehaviour
     private void Start()
     {
         canvas = GetComponent<Canvas>();
-        inStory = gameObject.scene.name == TutorialDialogueIntro.IntroTalkSceneName;
+        if (gameObject.scene.name != TutorialDialogueIntro.IntroTalkSceneName)
+            return;
         Bind("setting", () => Navigate(SettingsSceneName), true);
         Bind("menu", () => Navigate(StartMenu.MenuSceneName), true);
         Bind("load", SaveAndOpen, true);
@@ -88,17 +88,8 @@ public sealed class StoryControls : MonoBehaviour
         if (leaving)
             return;
 
-        if (inStory)
-        {
-            AutoEnabled = !AutoEnabled;
-            RefreshAutoArtwork();
-        }
-        else if (SceneFade.TryLoadScene(TutorialDialogueIntro.IntroTalkSceneName, 0.25f, 0.25f))
-        {
-            AutoEnabled = true;
-            RefreshAutoArtwork();
-            leaving = true;
-        }
+        AutoEnabled = !AutoEnabled;
+        RefreshAutoArtwork();
     }
 
     private void RefreshAutoArtwork()

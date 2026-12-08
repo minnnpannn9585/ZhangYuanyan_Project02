@@ -104,6 +104,14 @@ public class DragFoldScene : MonoBehaviour
             }
 
             string key = child.name;
+            if (key == "关卡一 合照1-1" || key == "关卡四 折叠刀打开" || key == "关卡五 存折1-1" ||
+                key == "关卡五 创口贴1-1" || key == "关卡五 项链1-1" ||
+                key == "关卡五 项链照片正面" || key == "关卡五 项链照片反面")
+            {
+                imagesByName[key] = image;
+                image.gameObject.SetActive(false);
+                continue;
+            }
             if (levelThree)
             {
                 switch (key)
@@ -235,6 +243,21 @@ public class DragFoldScene : MonoBehaviour
                 largeScale,
                 largeSpriteOverride);
 
+            if (levelOne && prop.name == "关卡一 合照" && imagesByName.TryGetValue("关卡一 合照1-1", out Image photoBack))
+                item.LowerImage.gameObject.AddComponent<FamilyPhotoClue>().Initialize(item, LowerDesk,
+                    photoBack.sprite, ShowFamilyPhotoFront, ShowFamilyPhotoBack);
+            if (levelThree && prop.name == "关卡三 挂号单")
+            {
+                Rect receiptArt = Rect.MinMaxRect(0.407f, 0.25f, 0.60f, 0.705f);
+                DeskPropArt.HitArea(image, receiptArt);
+                DeskPropArt.HitArea(item.LowerImage, receiptArt);
+                item.DraggedBelowFold += ShowBankQueueTicket;
+            }
+            if (levelFour && prop.name == "关卡四 折叠刀关闭" && imagesByName.TryGetValue("关卡四 折叠刀打开", out Image openKnife))
+                item.LowerImage.gameObject.AddComponent<FoldingKnifeClue>().Initialize(item, openKnife.sprite, ShowFoldingKnife);
+            if (levelFive)
+                InitializeLevelFiveArtwork(item, image, imagesByName);
+
             if (levelOne && clueSubtitle != null)
             {
                 string subtitle = GetLevelOneClue(largeArtworkName);
@@ -249,7 +272,7 @@ public class DragFoldScene : MonoBehaviour
             if (laserPen)
                 item.AddCounterfeitPenLight(ShowCounterfeitPenClue);
             if (image == closedCase && closedCase != null)
-                cigaretteCase.Initialize(item, item.LowerImage, LowerDesk, dividerCanvasY, ShowPaperClue);
+                cigaretteCase.Initialize(item, item.LowerImage, LowerDesk, ShowPaperClue);
             if (hasNotebookClue && image == notebook)
                 gameObject.AddComponent<NotebookClue>().Initialize(item, notebookCorner,
                     deathCertificate, LowerDesk, ShowNotebookClue);
@@ -287,6 +310,35 @@ public class DragFoldScene : MonoBehaviour
         if (showDividerGuide)
         {
             CreateDivider(canvasRect, split);
+        }
+    }
+
+    private void InitializeLevelFiveArtwork(DragFoldItem item, Image image, Dictionary<string, Image> props)
+    {
+        Image lower = item.LowerImage;
+        switch (image.name)
+        {
+            case "关卡五 存折1" when props.TryGetValue("关卡五 存折1-1", out Image passbook):
+                lower.sprite = passbook.sprite;
+                lower.rectTransform.sizeDelta = passbook.rectTransform.rect.size / largeScale;
+                Coroutine passbookNotice = null;
+                item.DraggedBelowFold += () =>
+                {
+                    if (passbookNotice != null)
+                        StopCoroutine(passbookNotice);
+                    passbookNotice = StartCoroutine(ShowPassbookAfterDelay(item));
+                };
+                break;
+            case "关卡五 创口贴" when props.TryGetValue("关卡五 创口贴1-1", out Image bandages):
+                lower.gameObject.AddComponent<DeskInsertClue>().InitializeBandages(item, LowerDesk, bandages);
+                break;
+            case "关卡五 项链1" when props.TryGetValue("关卡五 项链1-1", out Image locket) &&
+                props.TryGetValue("关卡五 项链照片正面", out Image portrait) &&
+                props.TryGetValue("关卡五 项链照片反面", out Image reverse):
+                lower.sprite = locket.sprite;
+                lower.gameObject.AddComponent<DeskInsertClue>().InitializeLocket(item, LowerDesk, locket,
+                    portrait, reverse.sprite, ShowLocket, ShowLocketPhotoBack);
+                break;
         }
     }
 
@@ -356,6 +408,87 @@ public class DragFoldScene : MonoBehaviour
         clueNotices.Enqueue(("If only the government had cracked down sooner. I still don't know why those notes were altered...", 5f, null));
         StartQueuedClues();
     }
+
+    private void ShowFamilyPhotoFront(System.Action finished)
+    {
+        if (!TryStartPropNotice(nameof(ShowFamilyPhotoFront)))
+        {
+            finished();
+            return;
+        }
+
+        clueNotices.Enqueue(("Huh... The baby's swaddle looks like the towel I had as a kid. I think it's the same pattern... So cute.", 5f, null));
+        clueNotices.Enqueue((string.Empty, 0f, () => FinishPhotoIntro(finished)));
+        StartQueuedClues();
+    }
+
+    private static IEnumerator FinishPhotoIntro(System.Action finished)
+    {
+        finished();
+        yield break;
+    }
+
+    private void ShowFamilyPhotoBack()
+    {
+        if (TryStartPropNotice(nameof(ShowFamilyPhotoBack)))
+            StartCoroutine(ShowDatedPhoto());
+    }
+
+    private IEnumerator ShowDatedPhoto()
+    {
+        yield return new WaitForSecondsRealtime(2f);
+        clueNotices.Enqueue(("Spring... This photo is so old. It was taken the year I was born.", 4f, null));
+        StartQueuedClues();
+    }
+
+    private void ShowBankQueueTicket()
+    {
+        if (TryStartPropNotice(nameof(ShowBankQueueTicket)))
+        {
+            clueNotices.Enqueue(("It's a queue ticket from a bank.", 3f, null));
+            StartQueuedClues();
+        }
+    }
+
+    private void ShowFoldingKnife()
+    {
+        if (!TryStartPropNotice(nameof(ShowFoldingKnife)))
+            return;
+
+        clueNotices.Enqueue(("A folding knife?", 2f, null));
+        clueNotices.Enqueue(("What kind of person carries a folding knife around?", 4f, null));
+        StartQueuedClues();
+    }
+
+    private void ShowLocket()
+    {
+        if (TryStartPropNotice(nameof(ShowLocket)))
+        {
+            clueNotices.Enqueue(("There's a photo in the locket!", 3f, null));
+            StartQueuedClues();
+        }
+    }
+
+    private IEnumerator ShowPassbookAfterDelay(DragFoldItem item)
+    {
+        yield return new WaitForSecondsRealtime(3f);
+        if (item.IsBelowFold && TryStartPropNotice(nameof(ShowPassbookAfterDelay)))
+        {
+            clueNotices.Enqueue(("The last transfer was in April 2011... It wasn't for much.", 4f, null));
+            StartQueuedClues();
+        }
+    }
+
+    private void ShowLocketPhotoBack()
+    {
+        if (TryStartPropNotice(nameof(ShowLocketPhotoBack)))
+        {
+            clueNotices.Enqueue(("That name! And this date...?", 4f, null));
+            StartQueuedClues();
+        }
+    }
+
+    private bool TryStartPropNotice(string key) => clueSubtitle != null && LevelRunState.TryStartClue(key);
 
     private void ShowCoinPurseClue()
     {

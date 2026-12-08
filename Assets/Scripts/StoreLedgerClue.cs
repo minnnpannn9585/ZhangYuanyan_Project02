@@ -133,7 +133,7 @@ internal sealed class StoreLedgerClue : MonoBehaviour
                 coverDrag = CoverDrag.Move;
                 Vector2 position = pointer.position;
                 pointer.position = pointer.pressPosition;
-                item.BeginFromPointer(pointer);
+                item.BeginFromPointer(pointer, true);
                 pointer.position = position;
             }
         }
@@ -144,6 +144,8 @@ internal sealed class StoreLedgerClue : MonoBehaviour
 
     private void EndCoverDrag(PointerEventData pointer)
     {
+        if (coverDrag == CoverDrag.Move && pointer.button == PointerEventData.InputButton.Left)
+            item.EndFromPointer();
         if (!IsLeft(pointer) || state != BookState.Closed)
             return;
 

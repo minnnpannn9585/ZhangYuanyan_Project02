@@ -167,7 +167,7 @@ internal sealed class TrainTicketClue : MonoBehaviour, IBeginDragHandler, IDragH
                 gesture = Gesture.Move;
                 Vector2 position = pointer.position;
                 pointer.position = pointer.pressPosition;
-                bundle.BeginFromPointer(pointer);
+                bundle.BeginFromPointer(pointer, true);
                 pointer.position = position;
             }
         }
@@ -178,6 +178,8 @@ internal sealed class TrainTicketClue : MonoBehaviour, IBeginDragHandler, IDragH
 
     public void OnEndDrag(PointerEventData pointer)
     {
+        if (gesture == Gesture.Move && pointer.button == PointerEventData.InputButton.Left)
+            bundle.EndFromPointer();
         if (!IsLeft(pointer) || animating)
             return;
 

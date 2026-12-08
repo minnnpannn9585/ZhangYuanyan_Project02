@@ -31,10 +31,25 @@ public class LevelSceneController : MonoBehaviour
     private FolderPageController folderPageController;
     private bool isFolderShown;
     private bool isFolderSliding;
+    private bool cameraInUse;
+    private Image albumTool;
+    private Image cameraTool;
+    private Image folderTool;
+    private Color albumColor;
+    private Color cameraColor;
+    private Color folderColor;
+
+    internal bool IsFolderInUse => isFolderShown || isFolderSliding;
 
     private void Start()
     {
         tutorial = GetComponent<TutorialDialogueIntro>();
+        albumTool = transform.Find("Image Album")?.GetComponent<Image>();
+        cameraTool = transform.Find("Image Camera")?.GetComponent<Image>();
+        folderTool = transform.Find("Image File Foder")?.GetComponent<Image>();
+        if (albumTool != null) albumColor = albumTool.color;
+        if (cameraTool != null) cameraColor = cameraTool.color;
+        if (folderTool != null) folderColor = folderTool.color;
         SceneFadeOverlay.PlayFadeIn(0.3f);
         ApplySelectedLevel();
         ConfigureAlbumButton();
@@ -169,7 +184,7 @@ public class LevelSceneController : MonoBehaviour
 
     private void Update()
     {
-        if (!isLeaving && !photoCamera.IsOpen && !TutorialInputShield.IsActive && Input.GetKeyDown(KeyCode.Escape))
+        if (!isLeaving && !photoCamera.IsOpen && !IsFolderInUse && !TutorialInputShield.IsActive && Input.GetKeyDown(KeyCode.Escape))
         {
             ReturnToLevelSelect(false);
         }
@@ -191,7 +206,7 @@ public class LevelSceneController : MonoBehaviour
 
     public void OpenAlbum()
     {
-        if (isLeaving || (tutorial != null && !tutorial.CanOpenAlbum))
+        if (isLeaving || cameraInUse || IsFolderInUse || (tutorial != null && !tutorial.CanOpenAlbum))
         {
             return;
         }
@@ -211,6 +226,29 @@ public class LevelSceneController : MonoBehaviour
         // Short local fade-out, then load the album. The overlay belongs to
         // this scene and is destroyed with it, so it cannot block the album.
         SceneFadeOverlay.FadeOutAndLoad(albumSceneName, 0.2f);
+    }
+
+    internal void SetCameraMode(bool active)
+    {
+        cameraInUse = active;
+        RefreshToolIcons();
+    }
+
+    private void RefreshToolIcons()
+    {
+        SetToolDim(albumTool, albumColor, cameraInUse || IsFolderInUse);
+        SetToolDim(cameraTool, cameraColor, IsFolderInUse);
+        SetToolDim(folderTool, folderColor, cameraInUse);
+    }
+
+    private static void SetToolDim(Image icon, Color color, bool dim)
+    {
+        if (icon == null)
+            return;
+
+        if (dim)
+            color.a *= 0.45f;
+        icon.color = color;
     }
 
     private void ConfigureAlbumButton()
@@ -300,7 +338,7 @@ public class LevelSceneController : MonoBehaviour
         triggerButton.targetGraphic = triggerImage;
         triggerButton.transition = Selectable.Transition.None;
         triggerButton.onClick.RemoveAllListeners();
-        triggerButton.onClick.AddListener(ShowFolder);
+        triggerButton.onClick.AddListener(ToggleFolder);
 
         folderPanel = folder as RectTransform;
         if (folderPanel == null)
@@ -312,8 +350,7 @@ public class LevelSceneController : MonoBehaviour
         if (folderImage != null)
         {
             // The folder artwork is a full-screen transparent image. Only its
-            // opaque pixels should block clicks; transparent areas must fall
-            // through to the close catcher so clicking outside closes it.
+            // opaque pixels should catch input before the modal background.
             bool alphaHitTest = SetupAlphaHitTest(folderImage);
             folderImage.raycastTarget = alphaHitTest;
 
@@ -331,8 +368,6 @@ public class LevelSceneController : MonoBehaviour
             }
         }
 
-        // The folder is full-screen with transparent margins. Close only in
-        // the four regions outside the folder artwork; nothing inside closes.
         Rect boardRect = GetFolderBoardLocalRect(folderPanel, folderImage);
         CreateFolderBoardBlocker(folderPanel, boardRect);
 
@@ -358,11 +393,9 @@ public class LevelSceneController : MonoBehaviour
             folderTargetPosition.y);
         folderPanel.anchoredPosition = folderHiddenPosition;
 
-        CreateFolderOutsideClickAreas(folderPanel, boardRect);
         CreateFolderClickCatcher();
 
-        // Keep the FILE FOLDER entry above the open folder and its close
-        // areas so it can always toggle the folder closed again.
+        // Keep the FILE FOLDER entry above the open folder and its input blocker.
         folderTrigger.SetAsLastSibling();
         CreateFolderTriggerHitArea(folderTrigger);
         tutorial?.GuideFolderEntry(folderTrigger as RectTransform);
@@ -399,7 +432,7 @@ public class LevelSceneController : MonoBehaviour
         hitButton.targetGraphic = hitImage;
         hitButton.transition = Selectable.Transition.None;
         hitButton.onClick.RemoveAllListeners();
-        hitButton.onClick.AddListener(ShowFolder);
+        hitButton.onClick.AddListener(ToggleFolder);
     }
 
     private static readonly Rect FolderFallbackBoardRect =
@@ -487,65 +520,13 @@ public class LevelSceneController : MonoBehaviour
         blockerImage.color = new Color(1f, 1f, 1f, 0f);
         blockerImage.raycastTarget = true;
 
-        // A no-op button consumes clicks inside the board. The click catcher
-        // underneath therefore only receives clicks outside the board.
+        // A no-op button consumes clicks on the board around its controls.
         Button blockerButton = blockerObject.GetComponent<Button>();
         blockerButton.targetGraphic = blockerImage;
         blockerButton.transition = Selectable.Transition.None;
         blockerButton.onClick.RemoveAllListeners();
     }
 
-    private void CreateFolderOutsideClickAreas(RectTransform folder, Rect boardRect)
-    {
-        Rect folderRect = folder.rect;
-        float leftWidth = Mathf.Max(0f, boardRect.xMin - folderRect.xMin);
-        float rightWidth = Mathf.Max(0f, folderRect.xMax - boardRect.xMax);
-        float bottomHeight = Mathf.Max(0f, boardRect.yMin - folderRect.yMin);
-        float topHeight = Mathf.Max(0f, folderRect.yMax - boardRect.yMax);
-
-        CreateFolderCloseArea(folder, new Rect(
-            folderRect.xMin, folderRect.yMin, leftWidth, folderRect.height), "FolderCloseLeft");
-        CreateFolderCloseArea(folder, new Rect(
-            boardRect.xMax, folderRect.yMin, rightWidth, folderRect.height), "FolderCloseRight");
-        CreateFolderCloseArea(folder, new Rect(
-            boardRect.xMin, folderRect.yMin, boardRect.width, bottomHeight), "FolderCloseBottom");
-        CreateFolderCloseArea(folder, new Rect(
-            boardRect.xMin, boardRect.yMax, boardRect.width, topHeight), "FolderCloseTop");
-    }
-
-    private void CreateFolderCloseArea(RectTransform folder, Rect area, string objectName)
-    {        if (area.width <= 1f || area.height <= 1f)
-        {
-            return;
-        }
-
-        GameObject areaObject = new GameObject(
-            objectName,
-            typeof(RectTransform),
-            typeof(CanvasRenderer),
-            typeof(Image),
-            typeof(Button));
-        areaObject.layer = 5;
-        areaObject.transform.SetParent(folder, false);
-        areaObject.transform.SetAsLastSibling();
-
-        RectTransform areaRect = areaObject.GetComponent<RectTransform>();
-        areaRect.anchorMin = new Vector2(0.5f, 0.5f);
-        areaRect.anchorMax = new Vector2(0.5f, 0.5f);
-        areaRect.pivot = new Vector2(0.5f, 0.5f);
-        areaRect.anchoredPosition = area.center;
-        areaRect.sizeDelta = area.size;
-
-        Image areaImage = areaObject.GetComponent<Image>();
-        areaImage.color = new Color(0f, 0f, 0f, 0f);
-        areaImage.raycastTarget = true;
-
-        Button areaButton = areaObject.GetComponent<Button>();
-        areaButton.targetGraphic = areaImage;
-        areaButton.transition = Selectable.Transition.None;
-        areaButton.onClick.RemoveAllListeners();
-        areaButton.onClick.AddListener(HideFolder);
-    }
 
     private static bool SetupAlphaHitTest(Image image)
     {
@@ -571,15 +552,14 @@ public class LevelSceneController : MonoBehaviour
     private void CreateFolderClickCatcher()
     {
         GameObject catcherObject = new GameObject(
-            "FolderClickCatcher",
+            "Folder Input Blocker",
             typeof(RectTransform),
             typeof(CanvasRenderer),
-            typeof(Image),
-            typeof(Button));
+            typeof(Image));
 
         catcherObject.layer = 5;
         catcherObject.transform.SetParent(transform, false);
-        catcherObject.transform.SetSiblingIndex(1);
+        catcherObject.transform.SetSiblingIndex(folderPanel.GetSiblingIndex());
 
         RectTransform catcherRect = catcherObject.GetComponent<RectTransform>();
         catcherRect.anchorMin = Vector2.zero;
@@ -591,25 +571,21 @@ public class LevelSceneController : MonoBehaviour
         catcherImage.color = new Color(0f, 0f, 0f, 0f);
         catcherImage.raycastTarget = true;
 
-        Button catcherButton = catcherObject.GetComponent<Button>();
-        catcherButton.targetGraphic = catcherImage;
-        catcherButton.transition = Selectable.Transition.None;
-        catcherButton.onClick.RemoveAllListeners();
-        catcherButton.onClick.AddListener(HideFolder);
-
         catcherObject.SetActive(false);
         folderClickCatcher = catcherObject;
     }
 
     public void ShowFolder()
     {
-        if (folderPanel == null || isFolderShown || isFolderSliding ||
+        if (folderPanel == null || isFolderShown || isFolderSliding || cameraInUse ||
             (tutorial != null && !tutorial.CanOpenFolder))
         {
             return;
         }
 
         isFolderSliding = true;
+        folderClickCatcher?.SetActive(true);
+        RefreshToolIcons();
         if (tutorial?.BeginFolderTutorial() == true)
         {
             folderPageController.PrepareTutorialNavigation();
@@ -656,10 +632,6 @@ public class LevelSceneController : MonoBehaviour
         isFolderSliding = false;
         isFolderShown = true;
 
-        if (folderClickCatcher != null)
-        {
-            folderClickCatcher.SetActive(true);
-        }
         tutorial?.OnFolderOpened(folderPageController.BackControl);
     }
 
@@ -685,20 +657,12 @@ public class LevelSceneController : MonoBehaviour
         isFolderShown = false;
         isFolderSliding = true;
 
-        if (folderClickCatcher != null)
-        {
-            folderClickCatcher.SetActive(false);
-        }
-
         StartCoroutine(SlideFolderOutRoutine());
     }
 
     private void OnMiddleDetailDismissed()
     {
-        if (tutorial?.FinishAfterMiddle() == true)
-        {
-            HideFolder();
-        }
+        tutorial?.FinishAfterMiddle();
     }
 
     private IEnumerator SlideFolderOutRoutine()
@@ -718,6 +682,8 @@ public class LevelSceneController : MonoBehaviour
 
         folderPanel.anchoredPosition = end;
         isFolderSliding = false;
+        folderClickCatcher?.SetActive(false);
+        RefreshToolIcons();
     }
 
     private static float EaseOutBack(float t)

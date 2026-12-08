@@ -173,17 +173,27 @@ public class BagCardCarousel : MonoBehaviour
                     lockedButton.onClick.AddListener(() => OnBagClicked(entry));
                 }
 
+                Image artwork = !entry.IsCompleted && entry.LockedImage != null ? entry.LockedImage : entry.Image;
+                entry.ArtworkBounds = GetArtworkBounds(artwork, rect);
+
                 GameObject label = FindObject(chapterLabelPattern.Replace("{n}", level.ToString()));
                 if (label != null)
                 {
-                    // The local offset is authored on the bag artwork in the scene.
                     var visibleBag = !entry.IsCompleted && entry.LockedRect != null ? entry.LockedRect : rect;
-                    label.transform.SetParent(visibleBag, false);
                     entry.LabelText = label.GetComponent<Text>();
+                    if (entry.LabelText != null)
+                    {
+                        RectTransform labelRect = entry.LabelText.rectTransform;
+                        labelRect.SetParent(visibleBag, false);
+                        labelRect.anchorMin = labelRect.anchorMax = visibleBag.pivot;
+                        labelRect.pivot = Vector2.zero;
+                        labelRect.anchoredPosition = new Vector2(
+                            entry.ArtworkBounds.xMin + entry.ArtworkBounds.width * 0.24f,
+                            entry.ArtworkBounds.yMax - entry.ArtworkBounds.height * 0.28f);
+                        entry.LabelText.alignment = TextAnchor.LowerLeft;
+                    }
                 }
 
-                Image artwork = !entry.IsCompleted && entry.LockedImage != null ? entry.LockedImage : entry.Image;
-                entry.ArtworkBounds = GetArtworkBounds(artwork, rect);
                 entries.Add(entry);
             }
         }

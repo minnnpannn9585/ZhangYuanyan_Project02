@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Sprites;
 using UnityEngine.UI;
 
 /// <summary>
@@ -12,6 +13,7 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
 {
     public event Action DraggedBelowFold;
     internal Image LowerImage => cloneImage;
+    internal bool IsBelowFold => canvasRect.InverseTransformPoint(propRect.position).y < dividerCanvasY;
     /// <summary>
     /// Optional lock: while it returns true the prop cannot be dragged back
     /// above the fold divider (the "invisible line"), only along or below it.
@@ -23,11 +25,13 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
     private RectTransform propRect;
     private RectTransform cloneRect;
     private Image cloneImage;
+    private Image upperImage;
     private float dividerCanvasY;
     private float largeScale = 2f;
     private float currentScale = 1f;
+    private float scaleVelocity;
     private Vector2 dragOffset;
-    private bool isBelow;
+    private bool lowerPointerDragging;
     private bool hasDragged;
     private bool initialized;
 
@@ -52,6 +56,7 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
 
         propRect = transform as RectTransform;
         Image propImage = GetComponent<Image>();
+        upperImage = propImage;
         if (propImage != null)
         {
             propImage.raycastTarget = true;
@@ -108,12 +113,13 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
             cloneRect.gameObject.AddComponent<CounterfeitPenLight>().Initialize(onLit);
     }
 
-    public void BeginFromPointer(PointerEventData eventData)
+    public void BeginFromPointer(PointerEventData eventData, bool fromLowerCopy = false)
     {
         // The large copy below the fold may only appear after the player
         // actually drags this prop. Props that merely start below the fold
         // (partner artwork like "工作册1") stay hidden until then.
         hasDragged = true;
+        lowerPointerDragging = fromLowerCopy;
 
         if (propRect == null || topMaskRect == null)
         {
@@ -151,38 +157,77 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
                 localPoint.y + dragOffset.y,
                 propRect.localPosition.z);
 
-            if (MovementLocked != null && MovementLocked())
-            {
-                // The invisible line: while locked the prop may not cross back
-                // above the fold divider, only move along or below it.
-                Vector2 proposedCanvas = canvasRect.InverseTransformPoint(
-                    topMaskRect.TransformPoint(newLocal));
-                float upperLimit = KeepLowerImageBelowDividerWhileLocked
-                    ? dividerCanvasY - Mathf.Max(1f, LowerImageTopOffset())
-                    : dividerCanvasY;
-                if (proposedCanvas.y > upperLimit)
-                {
-                    Vector3 dividerWorld = canvasRect.TransformPoint(
-                        new Vector3(proposedCanvas.x, upperLimit, 0f));
-                    Vector2 clampedLocal = topMaskRect.InverseTransformPoint(dividerWorld);
-                    newLocal = new Vector3(clampedLocal.x, clampedLocal.y, newLocal.z);
-                }
-            }
-
-            propRect.localPosition = newLocal;
-            if (previousY >= dividerCanvasY && canvasRect.InverseTransformPoint(propRect.position).y < dividerCanvasY)
+            Vector3 wanted = canvasRect.InverseTransformPoint(topMaskRect.TransformPoint(newLocal));
+            Vector3 position = ClampCanvasPosition(wanted, true);
+            propRect.position = canvasRect.TransformPoint(position);
+            if (previousY >= dividerCanvasY && position.y < dividerCanvasY)
                 DraggedBelowFold?.Invoke();
         }
     }
 
-    private float LowerImageTopOffset()
+    private Vector3 ClampCanvasPosition(Vector3 position, bool enforceFoldLock)
     {
-        Rect rect = propRect.rect;
+        const float rim = 8f;
+        Rect game = canvasRect.rect;
+        Rect upper = ArtworkOffsets(upperImage, 1f);
+        Rect lower = ArtworkOffsets(cloneImage, currentScale);
+        float ceiling = game.yMax - rim - upper.yMax;
+        if (enforceFoldLock && MovementLocked != null && MovementLocked())
+        {
+            float inset = KeepLowerImageBelowDividerWhileLocked ? lower.yMax * largeScale / currentScale : 0f;
+            ceiling = Mathf.Min(ceiling, dividerCanvasY - Mathf.Max(1f, inset));
+        }
+
+        position.y = ClampAxis(position.y, game.yMin + rim - lower.yMin, ceiling);
+        bool showsUpper = position.y + upper.yMax > dividerCanvasY;
+        bool showsLower = cloneImage != null && position.y + lower.yMin < dividerCanvasY &&
+            (position.y < dividerCanvasY || lowerPointerDragging);
+        float left = showsLower ? lower.xMin : upper.xMin;
+        float right = showsLower ? lower.xMax : upper.xMax;
+        if (showsUpper && showsLower)
+        {
+            left = Mathf.Min(left, upper.xMin);
+            right = Mathf.Max(right, upper.xMax);
+        }
+
+        position.x = ClampAxis(position.x, game.xMin + rim - left, game.xMax - rim - right);
+        return position;
+    }
+
+    private static float ClampAxis(float value, float min, float max) =>
+        min <= max ? Mathf.Clamp(value, min, max) : (min + max) * 0.5f;
+
+    private Rect ArtworkOffsets(Image image, float scale)
+    {
+        if (image == null)
+            return propRect.rect;
+
+        Rect rect = image.rectTransform.rect;
+        if (image.sprite != null && image.type == Image.Type.Simple)
+        {
+            Vector4 raycast = image.raycastPadding;
+            if (image.preserveAspect)
+            {
+                Vector2 originalSize = rect.size;
+                float aspect = image.sprite.rect.width / image.sprite.rect.height;
+                rect.size = new Vector2(Mathf.Min(rect.width, rect.height * aspect), Mathf.Min(rect.height, rect.width / aspect));
+                rect.position += Vector2.Scale(originalSize - rect.size, image.rectTransform.pivot);
+            }
+            Vector4 spritePadding = DataUtility.GetPadding(image.sprite);
+            Vector2 ratio = rect.size / image.sprite.rect.size;
+            rect.xMin += Mathf.Max(raycast.x, spritePadding.x * ratio.x);
+            rect.yMin += Mathf.Max(raycast.y, spritePadding.y * ratio.y);
+            rect.xMax -= Mathf.Max(raycast.z, spritePadding.z * ratio.x);
+            rect.yMax -= Mathf.Max(raycast.w, spritePadding.w * ratio.y);
+        }
         Vector3 center = canvasRect.InverseTransformVector(propRect.TransformVector(rect.center));
         Vector3 right = canvasRect.InverseTransformVector(propRect.TransformVector(Vector3.right * rect.width * 0.5f));
         Vector3 up = canvasRect.InverseTransformVector(propRect.TransformVector(Vector3.up * rect.height * 0.5f));
-        return (center.y + Mathf.Abs(right.y) + Mathf.Abs(up.y)) * largeScale;
+        Vector2 half = new Vector2(Mathf.Abs(right.x) + Mathf.Abs(up.x), Mathf.Abs(right.y) + Mathf.Abs(up.y));
+        return new Rect(((Vector2)center - half) * scale, half * (2f * scale));
     }
+
+    internal void EndFromPointer() => lowerPointerDragging = false;
 
     public void OnBeginDrag(PointerEventData eventData)
     {
@@ -196,6 +241,7 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
 
     public void OnEndDrag(PointerEventData eventData)
     {
+        EndFromPointer();
     }
 
     private void Update()
@@ -206,34 +252,23 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         }
 
         Vector3 canvasPoint = canvasRect.InverseTransformPoint(propRect.position);
-        bool below = canvasPoint.y < dividerCanvasY;
-
-        if (below != isBelow)
+        bool showLower = hasDragged && (canvasPoint.y < dividerCanvasY || lowerPointerDragging);
+        if (cloneRect.gameObject.activeSelf != showLower)
+            cloneRect.gameObject.SetActive(showLower);
+        if (!showLower)
         {
-            isBelow = below;
-
-            if (below)
-            {
-                currentScale = 1f;
-                cloneRect.gameObject.SetActive(hasDragged);
-            }
-            else
-            {
-                cloneRect.gameObject.SetActive(false);
-                currentScale = 1f;
-            }
-        }
-
-        if (!isBelow)
-        {
+            currentScale = 1f;
+            scaleVelocity = 0f;
             return;
         }
 
-        currentScale = Mathf.MoveTowards(
-            currentScale,
-            largeScale,
-            Time.unscaledDeltaTime * 5f);
+        const float foldTransitionHeight = 175f;
+        float depth = Mathf.Clamp01((dividerCanvasY - canvasPoint.y) / foldTransitionHeight);
+        float targetScale = Mathf.SmoothStep(1f, largeScale, depth);
+        currentScale = Mathf.SmoothDamp(currentScale, targetScale, ref scaleVelocity, 0.085f,
+            Mathf.Infinity, Time.unscaledDeltaTime);
 
+        propRect.position = canvasRect.TransformPoint(ClampCanvasPosition(canvasPoint, false));
         cloneRect.position = propRect.position;
         cloneRect.rotation = propRect.rotation;
         cloneRect.localScale = propRect.localScale * currentScale;
@@ -258,7 +293,7 @@ public class DragFoldProxy : MonoBehaviour, IBeginDragHandler, IDragHandler, IEn
     {
         if (source != null)
         {
-            source.BeginFromPointer(eventData);
+            source.BeginFromPointer(eventData, true);
         }
     }
 
@@ -272,5 +307,6 @@ public class DragFoldProxy : MonoBehaviour, IBeginDragHandler, IDragHandler, IEn
 
     public void OnEndDrag(PointerEventData eventData)
     {
+        source?.EndFromPointer();
     }
 }

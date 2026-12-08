@@ -15,19 +15,20 @@ public class CameraPhotoController : MonoBehaviour
     private static readonly Rect PhotoArea = Rect.MinMaxRect(0.096f, 0.04f, 0.863f, 0.70f);
 
     private readonly List<(Graphic source, Graphic preview)> deskGraphics = new List<(Graphic, Graphic)>();
-    private readonly List<(GameObject target, bool wasActive)> hiddenUi = new List<(GameObject, bool)>();
+    private readonly List<(Image icon, int index)> modeControls = new List<(Image, int)>();
     private RectTransform canvasRect;
     private RectTransform lowerDesk;
     private Image background;
     private Image cameraIcon;
     private Image folderIcon;
     private TutorialDialogueIntro tutorial;
+    private LevelSceneController levelScene;
     private RectTransform overlay;
     private RectTransform layout;
     private RectTransform window;
     private RectTransform zoomRoot;
     private Image frameArtwork;
-    private int iconIndex;
+    private CanvasGroup sideControls;
     private float zoom;
     private Vector2 focus;
     private Vector2 previousPanPointer;
@@ -53,20 +54,15 @@ public class CameraPhotoController : MonoBehaviour
         background = canvasRect.Find("Image背景")?.GetComponent<Image>();
         lowerDesk = GetComponent<DragFoldScene>()?.LowerDesk;
         tutorial = GetComponent<TutorialDialogueIntro>();
+        levelScene = GetComponent<LevelSceneController>();
         if (frame == null || cameraIcon == null || background == null || lowerDesk == null)
             return;
 
-        // The transparent shutter surface leaves the desk visible and receives any
-        // click that misses the camera icon, including clicks outside the frame.
+        // Keep desk objects and navigation underneath the viewfinder from receiving input.
         overlay = CreateRect("CameraMode", canvasRect);
         Stretch(overlay);
         overlay.gameObject.SetActive(false);
-        Image shutterSurface = overlay.gameObject.AddComponent<Image>();
-        shutterSurface.color = Color.clear;
-        Button shutter = overlay.gameObject.AddComponent<Button>();
-        shutter.transition = Selectable.Transition.None;
-        shutter.navigation = new Navigation { mode = Navigation.Mode.None };
-        shutter.onClick.AddListener(TakePhoto);
+        overlay.gameObject.AddComponent<Image>().color = Color.clear;
 
         layout = CreateRect("CameraLayout", overlay);
         layout.sizeDelta = background.rectTransform.rect.size;
@@ -95,6 +91,12 @@ public class CameraPhotoController : MonoBehaviour
         frameArtwork = CreateImage(original, frame);
         Stretch(frameArtwork.rectTransform);
         original.enabled = false;
+        CreateShutter(frame);
+
+        RectTransform side = CreateRect("Camera Side Icons", overlay);
+        Stretch(side);
+        sideControls = side.gameObject.AddComponent<CanvasGroup>();
+        sideControls.blocksRaycasts = false;
 
         cameraIcon.raycastTarget = true;
         cameraIcon.alphaHitTestMinimumThreshold = 0.05f;
@@ -104,6 +106,20 @@ public class CameraPhotoController : MonoBehaviour
         toggle.targetGraphic = cameraIcon;
         toggle.navigation = new Navigation { mode = Navigation.Mode.None };
         toggle.onClick.AddListener(ToggleCameraMode);
+    }
+
+    private void CreateShutter(RectTransform frame)
+    {
+        RectTransform rect = CreateRect("Camera Shutter", frame);
+        rect.anchorMin = rect.anchorMax = new Vector2(0.516f, 0.073f);
+        rect.anchoredPosition = Vector2.zero;
+        rect.sizeDelta = new Vector2(120f, 49f);
+        var artwork = rect.gameObject.AddComponent<CameraShutterGraphic>();
+        artwork.color = Color.white;
+        var button = rect.gameObject.AddComponent<Button>();
+        button.targetGraphic = artwork;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        button.onClick.AddListener(TakePhoto);
     }
 
     private static RectTransform CreateRect(string objectName, Transform parent)
@@ -152,45 +168,47 @@ public class CameraPhotoController : MonoBehaviour
 
     private void ToggleCameraMode()
     {
-        if (isCapturing || (tutorial != null && !tutorial.CanToggleCamera))
+        if (isCapturing || (tutorial != null && !tutorial.CanToggleCamera) ||
+            (!IsOpen && levelScene != null && levelScene.IsFolderInUse))
             return;
 
         if (IsOpen)
         {
             isPanning = false;
-            cameraIcon.transform.SetParent(canvasRect, false);
-            cameraIcon.transform.SetSiblingIndex(iconIndex);
+            foreach (var entry in modeControls)
+            {
+                entry.icon.transform.SetParent(canvasRect, false);
+                entry.icon.transform.SetSiblingIndex(entry.index);
+            }
+            modeControls.Clear();
             overlay.gameObject.SetActive(false);
-            foreach (var entry in hiddenUi)
-                entry.target.SetActive(entry.wasActive);
-            hiddenUi.Clear();
+            levelScene?.SetCameraMode(false);
             tutorial?.OnCameraClosed();
             return;
         }
 
-        iconIndex = cameraIcon.transform.GetSiblingIndex();
         overlay.SetAsLastSibling();
         overlay.gameObject.SetActive(true);
-        cameraIcon.transform.SetParent(layout, false);
+        RememberControl(cameraIcon);
+        RememberControl(canvasRect.Find("Image Album")?.GetComponent<Image>());
+        RememberControl(folderIcon);
+        RememberControl(canvasRect.Find("Image Display Board")?.GetComponent<Image>());
+        modeControls.Sort((left, right) => left.index.CompareTo(right.index));
+        foreach (var entry in modeControls)
+            entry.icon.transform.SetParent(entry.icon == cameraIcon ? overlay : sideControls.transform, false);
         cameraIcon.transform.SetAsLastSibling();
-        HideUi("Image Album");
-        HideUi("Image File Foder");
-        HideUi("Image file folder1");
         FitLayoutToCanvas();
         zoom = 1f / layout.localScale.x;
         focus = canvasRect.InverseTransformPoint(window.TransformPoint(window.rect.center));
         UpdatePreview(0f);
+        levelScene?.SetCameraMode(true);
         tutorial?.OnCameraOpened();
     }
 
-    private void HideUi(string objectName)
+    private void RememberControl(Image icon)
     {
-        Transform target = canvasRect.Find(objectName);
-        if (target == null)
-            return;
-
-        hiddenUi.Add((target.gameObject, target.gameObject.activeSelf));
-        target.gameObject.SetActive(false);
+        if (icon != null)
+            modeControls.Add((icon, icon.transform.GetSiblingIndex()));
     }
 
     private void LateUpdate()
@@ -310,6 +328,7 @@ public class CameraPhotoController : MonoBehaviour
         isCapturing = true;
         frameArtwork.enabled = false;
         cameraIcon.enabled = false;
+        sideControls.alpha = 0f;
         Texture2D photo = null;
         try
         {
@@ -334,7 +353,45 @@ public class CameraPhotoController : MonoBehaviour
                 Destroy(photo);
             frameArtwork.enabled = true;
             cameraIcon.enabled = true;
+            sideControls.alpha = 1f;
             isCapturing = false;
         }
+    }
+}
+
+[RequireComponent(typeof(CanvasRenderer))]
+internal sealed class CameraShutterGraphic : MaskableGraphic
+{
+    protected override void OnPopulateMesh(VertexHelper mesh)
+    {
+        mesh.Clear();
+        Rect outer = GetPixelAdjustedRect();
+        Color32 ink = new Color32(36, 32, 31, 255);
+        RoundedRect(mesh, outer, 8f, color);
+        Vector2 center = outer.center;
+        RoundedRect(mesh, new Rect(center.x - 16f, center.y - 10f, 32f, 20f), 3f, ink);
+        RoundedRect(mesh, new Rect(center.x - 8f, center.y + 6f, 14f, 8f), 2f, ink);
+        RoundedRect(mesh, new Rect(center.x - 6.5f, center.y - 6.5f, 13f, 13f), 6.5f, color);
+        RoundedRect(mesh, new Rect(center.x - 4f, center.y - 4f, 8f, 8f), 4f, ink);
+    }
+
+    private static void RoundedRect(VertexHelper mesh, Rect bounds, float radius, Color32 tint)
+    {
+        const int arcSegments = 5;
+        int start = mesh.currentVertCount;
+        mesh.AddVert(bounds.center, tint, Vector2.zero);
+        for (int corner = 0; corner < 4; corner++)
+        {
+            Vector2 center = new Vector2(corner < 2 ? bounds.xMax - radius : bounds.xMin + radius,
+                corner == 1 || corner == 2 ? bounds.yMax - radius : bounds.yMin + radius);
+            for (int segment = 0; segment <= arcSegments; segment++)
+            {
+                float angle = (-90f + 90f * (corner + segment / (float)arcSegments)) * Mathf.Deg2Rad;
+                mesh.AddVert(center + radius * new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)), tint, Vector2.zero);
+            }
+        }
+        const int count = 4 * (arcSegments + 1);
+        for (int i = 0; i < count; i++)
+            mesh.AddTriangle(start, start + 1 + i, start + 1 + (i + 1) % count);
     }
 }

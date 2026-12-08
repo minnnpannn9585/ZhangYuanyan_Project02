@@ -56,7 +56,7 @@ public sealed class CigaretteCaseClue : MonoBehaviour
         return image;
     }
 
-    internal void Initialize(DragFoldItem item, Image largeCase, RectTransform desk, float dividerCanvasY, Action showClue)
+    internal void Initialize(DragFoldItem item, Image largeCase, RectTransform desk, Action showClue)
     {
         caseImage = largeCase;
         lowerDesk = desk;
@@ -109,8 +109,9 @@ public sealed class CigaretteCaseClue : MonoBehaviour
         AddInk(reveal.rectTransform, "PAID IN FULL", new Vector2(0.402f, 0.654f), 17, 5f);
         AddInk(reveal.rectTransform, "Thanks to the village chief", new Vector2(0.465f, 0.723f), 14, -2f);
 
-        swipeHint = CreateArrow("Swipe Right Hint", lowerDesk, new Vector2(108f, 52f), false);
-        swipeHint.rectTransform.anchoredPosition = new Vector2(0f, dividerCanvasY / 2f + 218f);
+        swipeHint = CreateArrow("Swipe Right Hint", fold.rectTransform, new Vector2(165f, 52f), false);
+        swipeHint.rectTransform.anchorMin = swipeHint.rectTransform.anchorMax = new Vector2(0.50f, 0.64f);
+        swipeHint.color = new Color(0.16f, 0.10f, 0.075f, 0.94f);
         turnHint = CreateArrow("Turn Paper Hint", face.rectTransform, new Vector2(100f, 100f), true);
         turnHint.color = new Color(0.45f, 0.45f, 0.45f, 0.75f);
     }
