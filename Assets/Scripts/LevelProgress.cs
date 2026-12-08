@@ -84,6 +84,7 @@ public static class LevelProgress
 
     public static void ResetAll()
     {
+        FinalInvestigation.Reset();
         for (int levelNumber = 1; levelNumber <= HighestSupportedLevel; levelNumber++)
         {
             PlayerPrefs.DeleteKey(GetCompletedKey(levelNumber));

@@ -643,10 +643,24 @@ public class LevelResultFlow : MonoBehaviour
 
     private void GoToNextLevel()
     {
+        if (level == 5)
+        {
+            if (SceneFade.TryLoadScene(FinalInvestigation.MiddleScene, 0.65f, 0.75f))
+            {
+                LevelProgress.MarkCompleted(level);
+                LevelRunState.ResetFailure(level);
+                LevelRunState.ResetPhotoTracking();
+                FinalInvestigation.Begin();
+            }
+            else
+            {
+                isResolving = false;
+            }
+            return;
+        }
+
         int nextLevel = Mathf.Min(level + 1, 5);
-        string nextScene = level < 5
-            ? LevelProgress.GetLevelSceneName(nextLevel)
-            : LevelProgress.LevelSelectSceneName;
+        string nextScene = LevelProgress.GetLevelSceneName(nextLevel);
         if (string.IsNullOrEmpty(nextScene) || !Application.CanStreamedLevelBeLoaded(nextScene))
         {
             Debug.LogError($"LevelResultFlow: could not advance to scene '{nextScene}'.");

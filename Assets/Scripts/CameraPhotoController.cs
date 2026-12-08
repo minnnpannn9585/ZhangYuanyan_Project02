@@ -345,7 +345,18 @@ public class CameraPhotoController : MonoBehaviour
             photo = new Texture2D(width, height, TextureFormat.RGB24, false);
             photo.ReadPixels(new Rect(x, y, width, height), 0, 0);
             photo.Apply();
-            LevelRunState.RegisterPhoto(PhotoStorage.Save(photo));
+            var capture = new Rect(x, y, width, height);
+            var visibleProps = new List<Image>();
+            foreach (var pair in deskGraphics)
+            {
+                if (pair.source != background && pair.preview is Image image && image.isActiveAndEnabled &&
+                    image.overrideSprite != null && image.color.a >= 0.65f)
+                {
+                    visibleProps.Add(image);
+                }
+            }
+            LevelRunState.RegisterPhoto(PhotoStorage.Save(photo, PhotoEvidence.Identify(
+                LevelProgress.SelectedLevel, capture, visibleProps)));
         }
         finally
         {

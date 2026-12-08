@@ -39,6 +39,7 @@ public class AlbumSceneController : MonoBehaviour
     private GameObject detailRoot;
     private RectTransform detailPhotoRoot;
     private GameObject detailPhotoInstance;
+    private Text detailObjectName;
     private Image detailBackground;
     private Image detailVignette;
     private Sprite detailBackgroundSprite;
@@ -333,7 +334,9 @@ public class AlbumSceneController : MonoBehaviour
             return;
         }
 
-        string sceneName = LevelProgress.GetLevelSceneName(LevelProgress.SelectedLevel);
+        string sceneName = FinalInvestigation.Active
+            ? LevelProgress.LevelSelectSceneName
+            : LevelProgress.GetLevelSceneName(LevelProgress.SelectedLevel);
         if (string.IsNullOrEmpty(sceneName))
         {
             sceneName = LevelProgress.Level1SceneName;
@@ -814,6 +817,9 @@ public class AlbumSceneController : MonoBehaviour
         detailPhotoRoot.pivot = new Vector2(0.5f, 0.5f);
         detailPhotoRoot.sizeDelta = new Vector2(DetailSize, DetailSize);
         detailPhotoRoot.anchoredPosition = Vector2.zero;
+        float photoBottom = (wrapperFrameUv.y - 0.5f) * DetailSize;
+        detailObjectName = FeatheredNotice.Create(detailPhotoRoot, "Photographed Objects",
+            new Vector2(610f, 85f), new Vector2(0f, photoBottom - 45f), albumBoard?.ToolFont);
 
         GameObject cancel = new GameObject(
             "Image cancel",
@@ -946,6 +952,10 @@ public class AlbumSceneController : MonoBehaviour
             new Vector2(DetailSize, DetailSize),
             Vector2.zero,
             photoPath);
+        PhotoEvidence evidence = PhotoStorage.ReadEvidence(photoPath);
+        detailObjectName.text = evidence?.Objects == null
+            ? "Photo taken before object labels were available"
+            : evidence.Objects.Count == 0 ? "No item in frame" : string.Join("  ·  ", evidence.Objects);
 
         detailRoot.SetActive(true);
         detailRoot.transform.SetAsLastSibling();
@@ -1842,10 +1852,16 @@ public static class AlbumSceneBootstrap
             return;
         }
 
-        Canvas canvas = UnityEngine.Object.FindFirstObjectByType<Canvas>();
-        if (canvas != null && canvas.GetComponent<AlbumSceneController>() == null)
+        // A cross-scene fade canvas may still be alive while the album loads.
+        // The album controller belongs to the canvas in this scene.
+        foreach (GameObject root in scene.GetRootGameObjects())
         {
-            canvas.gameObject.AddComponent<AlbumSceneController>();
+            if (!root.TryGetComponent(out Canvas canvas))
+                continue;
+
+            if (canvas.GetComponent<AlbumSceneController>() == null)
+                canvas.gameObject.AddComponent<AlbumSceneController>();
+            return;
         }
     }
 }

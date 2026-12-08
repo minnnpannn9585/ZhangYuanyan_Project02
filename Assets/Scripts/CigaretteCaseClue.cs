@@ -104,9 +104,9 @@ public sealed class CigaretteCaseClue : MonoBehaviour
             new Vector2(0.575f, 0.862f));
         AddInk(fold.rectTransform, "PAID", new Vector2(0.752f, 0.853f), 18, -5f);
         AddCalendarNotice(readingSize);
-        revealMaterial = LocalizePaper(reveal, new Vector4(0.292f, 0.592f, 0.512f, 0.708f),
+        // Leave the handwritten 还清 visible for the final investigation photograph.
+        revealMaterial = LocalizePaper(reveal, Vector4.zero,
             new Vector4(0.343f, 0.711f, 0.695f, 0.808f), new Vector2(0.36f, 0.72f));
-        AddInk(reveal.rectTransform, "PAID IN FULL", new Vector2(0.402f, 0.654f), 17, 5f);
         AddInk(reveal.rectTransform, "Thanks to the village chief", new Vector2(0.465f, 0.723f), 14, -2f);
 
         swipeHint = CreateArrow("Swipe Right Hint", fold.rectTransform, new Vector2(165f, 52f), false);

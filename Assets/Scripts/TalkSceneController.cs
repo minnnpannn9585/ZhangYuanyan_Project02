@@ -101,6 +101,29 @@ public class TalkSceneController : MonoBehaviour
     private Sprite currentBackground;
     private bool fading;
     private Coroutine fadeCoroutine;
+    private TalkDialogue runtimeDialogue;
+    private System.Action runtimeFinished;
+    private float runtimeOpeningDelay;
+
+    internal void ConfigureRuntime(string speaker, string[] lines, string nextScene, System.Action completed,
+        float openingDelay)
+    {
+        runtimeDialogue = ScriptableObject.CreateInstance<TalkDialogue>();
+        foreach (string line in lines)
+        {
+            runtimeDialogue.lines.Add(new TalkDialogueLine { speakerName = speaker, dialogueText = line });
+        }
+        dialogue = runtimeDialogue;
+        nextSceneName = nextScene;
+        runtimeFinished = completed;
+        runtimeOpeningDelay = openingDelay;
+    }
+
+    private void OnDestroy()
+    {
+        if (runtimeDialogue != null)
+            Destroy(runtimeDialogue);
+    }
 
     private void Start()
     {
@@ -114,6 +137,17 @@ public class TalkSceneController : MonoBehaviour
         SetupFonts();
         resolvedCursorSprite = cursorSprite != null ? cursorSprite : Resources.Load<Sprite>("TalkCursor");
         EnsureFadeOverlay();
+        if (runtimeOpeningDelay > 0f)
+            StartCoroutine(ShowFirstLineAfterFade());
+        else
+            ShowLine(0);
+    }
+
+    private IEnumerator ShowFirstLineAfterFade()
+    {
+        fading = true;
+        yield return new WaitForSecondsRealtime(runtimeOpeningDelay);
+        fading = false;
         ShowLine(0);
     }
 
@@ -978,6 +1012,7 @@ public class TalkSceneController : MonoBehaviour
         {
             onFinished.Invoke();
         }
+        runtimeFinished?.Invoke();
 
         if (!string.IsNullOrEmpty(nextSceneName))
         {
