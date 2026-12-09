@@ -309,8 +309,9 @@ public class LevelResultFlow : MonoBehaviour
         if (wrong2Root != null) wrong2Root.gameObject.SetActive(false);
         if (wrong2Text != null) wrong2Text.gameObject.SetActive(false);
 
-        SetupClickable(wrong1Retry, OnSelectWrongRetry);
-        SetupClickable(wrong1End, OnSelectWrongEnd);
+        // Each PNG spans the canvas, but the printed button occupies this rectangle.
+        SetupArtworkButton(wrong1Retry, Rect.MinMaxRect(0.381f, 0.251f, 0.621f, 0.324f), OnSelectWrongRetry);
+        SetupArtworkButton(wrong1End, Rect.MinMaxRect(0.381f, 0.138f, 0.621f, 0.211f), OnSelectWrongEnd);
         SetupClickable(wrongChooseRetry, OnRetry);
         SetupClickable(wrongChooseEnd, OnEndGame);
 
@@ -383,6 +384,23 @@ public class LevelResultFlow : MonoBehaviour
         if (graphic is Image image && image.sprite != null && image.sprite.texture.isReadable)
             image.alphaHitTestMinimumThreshold = 0.1f;
         BindButton(option, graphic, action);
+    }
+
+    private void SetupArtworkButton(Transform option, Rect bounds, UnityEngine.Events.UnityAction action)
+    {
+        Image image = option != null ? option.GetComponent<Image>() : null;
+        if (image == null)
+        {
+            SetupClickable(option, bounds, action);
+            return;
+        }
+
+        Vector2 size = image.rectTransform.rect.size;
+        image.alphaHitTestMinimumThreshold = 0f;
+        image.raycastPadding = new Vector4(bounds.xMin * size.x, bounds.yMin * size.y,
+            (1f - bounds.xMax) * size.x, (1f - bounds.yMax) * size.y);
+        image.raycastTarget = true;
+        BindButton(option, image, action);
     }
 
     private static void BindButton(Transform option, Graphic target, UnityEngine.Events.UnityAction action)

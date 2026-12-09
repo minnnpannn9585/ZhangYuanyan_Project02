@@ -47,6 +47,7 @@ public class BagCardCarousel : MonoBehaviour
     [SerializeField] private string chapterLabelPattern = "ChapterLabel{n}";
     [Tooltip("Colour of the label while its bag is in a side slot.")]
     [SerializeField] private Color labelSideGrey = new Color(0.55f, 0.55f, 0.55f, 1f);
+    [SerializeField] private Vector2 chapterLabelOffset = new Vector2(-287f, 219f);
 
     [Header("Background Rings")]
     [SerializeField] private SelectionRingFeedback leftRings;
@@ -187,10 +188,12 @@ public class BagCardCarousel : MonoBehaviour
                         labelRect.SetParent(visibleBag, false);
                         labelRect.anchorMin = labelRect.anchorMax = visibleBag.pivot;
                         labelRect.pivot = Vector2.zero;
-                        labelRect.anchoredPosition = new Vector2(
-                            entry.ArtworkBounds.xMin + entry.ArtworkBounds.width * 0.24f,
-                            entry.ArtworkBounds.yMax - entry.ArtworkBounds.height * 0.28f);
                         entry.LabelText.alignment = TextAnchor.LowerLeft;
+                        foreach (Shadow shadow in label.GetComponents<Shadow>())
+                            shadow.enabled = false;
+                        var glow = label.AddComponent<Outline>();
+                        glow.effectColor = new Color(0.9f, 0.94f, 1f, 0.17f);
+                        glow.effectDistance = new Vector2(1.35f, 1.35f);
                     }
                 }
 
@@ -586,7 +589,11 @@ public class BagCardCarousel : MonoBehaviour
         Quaternion rotation = Quaternion.Euler(0f, tiltY, 0f);
         float projectedWidth = entry.ArtworkBounds.width * Mathf.Cos(tiltY * Mathf.Deg2Rad);
         float projectedSize = Mathf.Max(1f, Mathf.Max(projectedWidth, entry.ArtworkBounds.height));
-        float uniformScale = scale * referenceSize / projectedSize;
+        // The square corners of chapter 4 and the wide base of chapter 5 need
+        // extra clearance inside the circular frame at the same visual size.
+        float centerSilhouetteScale = entry.Level == 4 ? 0.885f : entry.Level == 5 ? 0.93f : 1f;
+        float silhouetteScale = Mathf.Lerp(1f, centerSilhouetteScale, Mathf.InverseLerp(sideScale, centerScale, scale));
+        float uniformScale = scale * referenceSize / projectedSize * silhouetteScale;
         // Align the visible artwork, including assets with asymmetric transparent margins.
         Vector2 pivotPosition = position - (Vector2)(rotation * (Vector3)(entry.ArtworkBounds.center * uniformScale));
         entry.Rect.anchoredPosition = pivotPosition;
@@ -618,6 +625,11 @@ public class BagCardCarousel : MonoBehaviour
 
         if (entry.LabelText != null)
         {
+            RectTransform label = entry.LabelText.rectTransform;
+            float labelScale = scale / centerScale;
+            label.anchoredPosition = entry.ArtworkBounds.center + chapterLabelOffset * (labelScale / uniformScale);
+            label.localScale = Vector3.one * (0.88f * labelScale / uniformScale);
+            label.localRotation = Quaternion.Inverse(rotation);
             entry.LabelText.color = offset == 0 ? Color.white : labelSideGrey;
         }
     }

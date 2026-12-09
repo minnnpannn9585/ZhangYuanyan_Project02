@@ -9,6 +9,28 @@ using UnityEngine.UI;
 /// </summary>
 public static class TalkSceneSetup
 {
+    [MenuItem("Tools/Talk Scene/Open Next Day Talk")]
+    private static void OpenNextDayTalk()
+    {
+        const string scenePath = "Assets/Scenes/NextDayTalkSence.unity";
+        var scene = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene();
+        if (scene.path != scenePath)
+        {
+            if (!UnityEditor.SceneManagement.EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
+            scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(scenePath);
+        }
+
+        foreach (var root in scene.GetRootGameObjects())
+        {
+            if (root.GetComponent<TalkSceneController>() == null)
+                continue;
+            Selection.activeGameObject = root;
+            SceneView.lastActiveSceneView?.FrameSelected();
+            break;
+        }
+    }
+
     [MenuItem("Tools/Talk Scene/Create Dialogue UI and Asset")]
     public static void CreateTalkUi()
     {

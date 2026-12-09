@@ -1,0 +1,142 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: af6e22a4b143f04489ec304d816cf054, type: 3}
+  m_Name: NextDayTalkDialogue
+  m_EditorClassIdentifier: 
+  lines:
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 0}
+    speakerName: Officer A
+    dialogueText: "Xiaocan, Li\u2019s here for her bag."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 0}
+    speakerName: '        Me'
+    dialogueText: (Turn around)
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 0}
+    speakerName: '        Me'
+    dialogueText: "(She looked kind, around my mother\u2019s age, but far more worn.)"
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 0}
+    speakerName: '        Me'
+    dialogueText: (It was my mother.)
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 0}
+    speakerName: '        Me'
+    dialogueText: (Beside her stood a boy, not much younger than me, still in school.)
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 32898591c5e61db41b77b870da89cdfc, type: 3}
+    speakerName: '        Me'
+    dialogueText: "Here\u2019s your bag. Take care of it. Try not to lose things
+      again."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 1
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 32898591c5e61db41b77b870da89cdfc, type: 3}
+    speakerName: '        Me'
+    dialogueText: "It\u2019s a long trip from the village."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 11329e4153ef7ba43ab822d993be28d1, type: 3}
+    speakerName: ' Xia LI'
+    dialogueText: Thanks, Officer...
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 6ab9ba424a6a15e48b97f2c468863086, type: 3}
+    speakerName: Xia LI
+    dialogueText: (stunned)
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 6ab9ba424a6a15e48b97f2c468863086, type: 3}
+    speakerName: '        Me'
+    dialogueText: Is something wrong?
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 32898591c5e61db41b77b870da89cdfc, type: 3}
+    speakerName: Xia LI
+    dialogueText: "Oh\u2026 Thank you, officer. You\u2019ve worked hard."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 32898591c5e61db41b77b870da89cdfc, type: 3}
+    speakerName: '        Me'
+    dialogueText: "\u2026"
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 32898591c5e61db41b77b870da89cdfc, type: 3}
+    speakerName: Xia LI
+    dialogueText: "It\u2019s nothing\u2026 "
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 32898591c5e61db41b77b870da89cdfc, type: 3}
+    speakerName: Xia LI
+    dialogueText: You just remind me of someone I used to know. A child.
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 32898591c5e61db41b77b870da89cdfc, type: 3}
+    speakerName: '        Me'
+    dialogueText: "Xiaocao xu\uFF1F"
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 6ab9ba424a6a15e48b97f2c468863086, type: 3}
+    speakerName: Xia LI
+    dialogueText: "(Shocked) How\u2026 How do you know that name?"
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 6ab9ba424a6a15e48b97f2c468863086, type: 3}
+    speakerName: '        Me'
+    dialogueText: "\u2026"
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 902dd9ed5b972a7499470cae9703bc33, type: 3}
+    speakerName: Xia LI
+    dialogueText: "You\u2026 You shouldn\u2019t know that. You can\u2019t know that."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 902dd9ed5b972a7499470cae9703bc33, type: 3}
+    speakerName: '        Me'
+    dialogueText: But I do.
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 902dd9ed5b972a7499470cae9703bc33, type: 3}
+    speakerName: '        Me'
+    dialogueText: "I am. What really happened\u2026"
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 902dd9ed5b972a7499470cae9703bc33, type: 3}
+    speakerName: '        Me'
+    dialogueText: "You left me behind, didn\u2019t you\uFF1F"
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0

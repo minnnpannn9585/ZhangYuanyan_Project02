@@ -23,6 +23,7 @@ public class TalkSceneController : MonoBehaviour
 {
     [Header("Content")]
     [SerializeField] private TalkDialogue dialogue;
+    [SerializeField] private bool previewFirstLineInEditor;
     [SerializeField] private string nextSceneName = LevelProgress.LevelSelectSceneName;
     [SerializeField] private bool advanceWithSpace = true;
     [SerializeField] private bool advanceWithClick = true;
@@ -54,6 +55,9 @@ public class TalkSceneController : MonoBehaviour
     [SerializeField] private float backgroundFadeDuration = 0.6f;
     [Tooltip("Optional fade overlay Image. Leave empty to auto-create a full-screen black overlay.")]
     [SerializeField] private Image fadeOverlayImage;
+    [Tooltip("Optional dialogue box to reveal after the opening portrait fade and hide before the closing fade.")]
+    [SerializeField] private GameObject stagedDialogueBox;
+    [SerializeField, Min(0.05f)] private float stagedSceneFadeDuration = 0.8f;
 
     [Header("Character Fade")]
     [Tooltip("Fade duration used when a dialogue line has 'Fade Out Character On Advance' checked.")]
@@ -66,6 +70,8 @@ public class TalkSceneController : MonoBehaviour
     [SerializeField] private Image backgroundImage;
     [SerializeField] private Image characterImage;
     [SerializeField] private GameObject characterRoot;
+    [Tooltip("Optional container for portrait Images with custom positions. A line uses the Image whose Source Image matches its Character sprite.")]
+    [SerializeField] private RectTransform characterVariants;
     [SerializeField] private Text speakerText;
     [SerializeField] private Text contentText;
     [SerializeField] private TMP_Text speakerTmpText;
@@ -99,6 +105,8 @@ public class TalkSceneController : MonoBehaviour
     private RectTransform cursorRect;
 
     private Sprite currentBackground;
+    private Image activeCharacterImage;
+    private Image[] variantImages;
     private bool fading;
     private Coroutine fadeCoroutine;
     private TalkDialogue runtimeDialogue;
@@ -127,6 +135,13 @@ public class TalkSceneController : MonoBehaviour
 
     private void Start()
     {
+        if (characterVariants != null)
+        {
+            variantImages = characterVariants.GetComponentsInChildren<Image>(true);
+            foreach (Image variant in variantImages)
+                variant.enabled = false;
+        }
+
         storyControls = GetComponent<StoryControls>();
         if (nextButton != null)
         {
@@ -137,7 +152,9 @@ public class TalkSceneController : MonoBehaviour
         SetupFonts();
         resolvedCursorSprite = cursorSprite != null ? cursorSprite : Resources.Load<Sprite>("TalkCursor");
         EnsureFadeOverlay();
-        if (runtimeOpeningDelay > 0f)
+        if (stagedDialogueBox != null && dialogue?.lines != null && dialogue.lines.Count > 0)
+            StartCoroutine(PlayStagedOpening());
+        else if (runtimeOpeningDelay > 0f)
             StartCoroutine(ShowFirstLineAfterFade());
         else
             ShowLine(0);
@@ -149,6 +166,54 @@ public class TalkSceneController : MonoBehaviour
         yield return new WaitForSecondsRealtime(runtimeOpeningDelay);
         fading = false;
         ShowLine(0);
+    }
+
+    private IEnumerator PlayStagedOpening()
+    {
+        fading = true;
+        if (fadeOverlayImage != null)
+            fadeOverlayImage.color = Color.black;
+        stagedDialogueBox.SetActive(false);
+        SetCharacter(null, null, 0f);
+
+        TalkDialogueLine firstLine = dialogue.lines[0];
+        if (backgroundImage != null && firstLine.background != null)
+        {
+            currentBackground = firstLine.background;
+            backgroundImage.sprite = currentBackground;
+            backgroundImage.gameObject.SetActive(true);
+        }
+
+        yield return FadeOpacity(fadeOverlayImage, 1f, 0f, stagedSceneFadeDuration);
+        yield return new WaitForSecondsRealtime(0.18f);
+
+        Image portrait = FindCharacterImage(firstLine.character);
+        if (portrait != null)
+        {
+            SetCharacter(firstLine.character, portrait, 0f);
+            yield return FadeOpacity(portrait, 0f, 1f, characterFadeDuration);
+        }
+
+        stagedDialogueBox.SetActive(true);
+        ApplyLineContent(firstLine);
+        fading = false;
+    }
+
+    private static IEnumerator FadeOpacity(Graphic graphic, float from, float to, float duration)
+    {
+        if (graphic == null)
+            yield break;
+
+        Color color = graphic.color;
+        duration = Mathf.Max(0.05f, duration);
+        for (float time = 0f; time < duration; time += Time.unscaledDeltaTime)
+        {
+            color.a = Mathf.SmoothStep(from, to, time / duration);
+            graphic.color = color;
+            yield return null;
+        }
+        color.a = to;
+        graphic.color = color;
     }
 
     private void Update()
@@ -209,7 +274,8 @@ public class TalkSceneController : MonoBehaviour
         }
 
         // Lines flagged in the dialogue asset fade the character out first.
-        if (ShouldFadeCharacterOut())
+        bool stagedLastLine = stagedDialogueBox != null && dialogue?.lines != null && index == dialogue.lines.Count - 1;
+        if (!stagedLastLine && ShouldFadeCharacterOut())
         {
             fadeCoroutine = StartCoroutine(FadeCharacterThenAdvance());
             return;
@@ -253,13 +319,7 @@ public class TalkSceneController : MonoBehaviour
             return false;
         }
 
-        GameObject characterObject = characterRoot != null
-            ? characterRoot
-            : (characterImage != null ? characterImage.gameObject : null);
-
-        return characterObject != null
-            && characterObject.activeInHierarchy
-            && characterImage != null;
+        return activeCharacterImage != null && activeCharacterImage.isActiveAndEnabled;
     }
 
     /// <summary>
@@ -269,9 +329,10 @@ public class TalkSceneController : MonoBehaviour
     {
         fading = true;
 
-        Color color = characterImage.color;
+        Image portrait = activeCharacterImage;
+        Color color = portrait.color;
         color.a = 1f;
-        characterImage.color = color;
+        portrait.color = color;
 
         float duration = Mathf.Max(0.05f, characterFadeDuration);
         float t = 0f;
@@ -279,12 +340,12 @@ public class TalkSceneController : MonoBehaviour
         {
             t += Time.unscaledDeltaTime;
             color.a = 1f - Mathf.Clamp01(t / duration);
-            characterImage.color = color;
+            portrait.color = color;
             yield return null;
         }
 
         color.a = 0f;
-        characterImage.color = color;
+        portrait.color = color;
 
         fading = false;
         fadeCoroutine = null;
@@ -323,9 +384,11 @@ public class TalkSceneController : MonoBehaviour
         }
 
         // Character fade-in: show the character first, fade it in, then reveal text.
-        if (ShouldFadeCharacterIn(line))
+        Image portrait = FindCharacterImage(line.character);
+        if (line.fadeInCharacterOnShow && portrait != null &&
+            (portrait != activeCharacterImage || !portrait.isActiveAndEnabled || portrait.color.a <= 0f))
         {
-            ShowCharacterOnly(line);
+            SetCharacter(line.character, portrait, 0f);
             fadeCoroutine = StartCoroutine(FadeCharacterInThenContent(line));
             return;
         }
@@ -333,45 +396,50 @@ public class TalkSceneController : MonoBehaviour
         ApplyLineContent(line);
     }
 
-    private bool ShouldFadeCharacterIn(TalkDialogueLine line)
+    private Image FindCharacterImage(Sprite sprite)
     {
-        if (line == null || !line.fadeInCharacterOnShow || line.character == null)
+        if (sprite == null)
+            return null;
+        if (variantImages != null)
         {
-            return false;
+            foreach (Image variant in variantImages)
+            {
+                if (variant != null && variant.sprite == sprite)
+                    return variant;
+            }
         }
-
-        GameObject characterObject = characterRoot != null
-            ? characterRoot
-            : (characterImage != null ? characterImage.gameObject : null);
-
-        if (characterObject == null || characterImage == null)
-        {
-            return false;
-        }
-
-        // Only fade when the character is newly appearing.
-        return !characterObject.activeInHierarchy;
+        return characterImage;
     }
 
-    private void ShowCharacterOnly(TalkDialogueLine line)
+    private void SetCharacter(Sprite sprite, Image portrait, float opacity)
     {
-        GameObject characterObject = characterRoot != null
-            ? characterRoot
-            : (characterImage != null ? characterImage.gameObject : null);
-
-        if (characterObject != null)
-        {
-            characterObject.SetActive(true);
-        }
-
+        if (activeCharacterImage != null && activeCharacterImage != portrait)
+            activeCharacterImage.enabled = false;
         if (characterImage != null)
-        {
-            characterImage.sprite = line.character;
+            characterImage.enabled = portrait == characterImage;
 
-            Color color = characterImage.color;
-            color.a = 0f;
-            characterImage.color = color;
-        }
+        GameObject defaultRoot = characterRoot != null ? characterRoot : characterImage?.gameObject;
+        if (defaultRoot != null)
+            defaultRoot.SetActive(portrait != null && (portrait == characterImage ||
+                portrait.transform.IsChildOf(defaultRoot.transform)));
+
+        activeCharacterImage = portrait;
+        if (portrait == null)
+            return;
+
+        portrait.gameObject.SetActive(true);
+        portrait.enabled = true;
+        if (portrait == characterImage)
+            portrait.sprite = sprite;
+
+        SetPortraitOpacity(portrait, opacity);
+    }
+
+    private static void SetPortraitOpacity(Image portrait, float opacity)
+    {
+        Color color = portrait.color;
+        color.a = opacity;
+        portrait.color = color;
     }
 
     /// <summary>
@@ -380,65 +448,29 @@ public class TalkSceneController : MonoBehaviour
     private IEnumerator FadeCharacterInThenContent(TalkDialogueLine line)
     {
         fading = true;
-
-        Color color = characterImage.color;
-        color.a = 0f;
-        characterImage.color = color;
-
-        float duration = Mathf.Max(0.05f, characterFadeDuration);
-        float t = 0f;
-        while (t < duration)
-        {
-            t += Time.unscaledDeltaTime;
-            color.a = Mathf.Clamp01(t / duration);
-            characterImage.color = color;
-            yield return null;
-        }
-
-        color.a = 1f;
-        characterImage.color = color;
-
+        ClearDialogueForPortraitFade();
+        yield return FadeOpacity(activeCharacterImage, 0f, 1f, characterFadeDuration);
+        ApplyLineContent(line, easeInTyping: true);
         fading = false;
         fadeCoroutine = null;
-
-        ApplyLineContent(line);
     }
 
-    /// <summary>
-    /// Applies character, speaker and text (with the typewriter) of a line.
-    /// When <paramref name="deferTyping"/> is set the text typing is skipped;
-    /// the caller is responsible for starting it later (used while a
-    /// character fade-in is still running).
-    /// </summary>
-    private void ApplyLineContent(TalkDialogueLine line, bool deferTyping = false)
+    private void ClearDialogueForPortraitFade()
     {
-        GameObject characterObject = characterRoot != null
-            ? characterRoot
-            : (characterImage != null ? characterImage.gameObject : null);
+        StopCursor();
+        SetSpeaker(null);
+        SetContent(null);
+        if (nextHint != null)
+            nextHint.SetActive(false);
+    }
 
-        if (characterObject != null)
-        {
-            bool showCharacter = line.character != null;
-            characterObject.SetActive(showCharacter);
-
-            if (showCharacter && characterImage != null)
-            {
-                characterImage.sprite = line.character;
-
-                Color charColor = characterImage.color;
-                charColor.a = 1f;
-                characterImage.color = charColor;
-            }
-        }
-
+    private void ApplyLineContent(TalkDialogueLine line, bool easeInTyping = false)
+    {
+        SetCharacter(line.character, FindCharacterImage(line.character), 1f);
         SetSpeaker(line.speakerName);
         WarnMissingGlyphs(line.speakerName);
         WarnMissingGlyphs(line.dialogueText);
-
-        if (!deferTyping)
-        {
-            StartTyping(line.dialogueText);
-        }
+        StartTyping(line.dialogueText, easeInTyping);
 
         if (nextHint != null)
         {
@@ -483,20 +515,20 @@ public class TalkSceneController : MonoBehaviour
         color.a = 1f;
         fadeOverlayImage.color = color;
 
-        bool fadeCharacterIn = line.fadeInCharacterOnShow
-            && line.character != null
-            && characterImage != null;
+        Image portrait = FindCharacterImage(line.character);
+        bool fadeCharacterIn = line.fadeInCharacterOnShow && portrait != null;
 
         currentBackground = line.background;
         backgroundImage.sprite = line.background;
         backgroundImage.gameObject.SetActive(true);
-        ApplyLineContent(line, deferTyping: fadeCharacterIn);
-
         if (fadeCharacterIn)
         {
-            Color charColor = characterImage.color;
-            charColor.a = 0f;
-            characterImage.color = charColor;
+            ClearDialogueForPortraitFade();
+            SetCharacter(line.character, portrait, 0f);
+        }
+        else
+        {
+            ApplyLineContent(line);
         }
 
         t = 0f;
@@ -513,22 +545,8 @@ public class TalkSceneController : MonoBehaviour
 
         if (fadeCharacterIn)
         {
-            float duration = Mathf.Max(0.05f, characterFadeDuration);
-            t = 0f;
-            while (t < duration)
-            {
-                t += Time.unscaledDeltaTime;
-                Color charColor = characterImage.color;
-                charColor.a = Mathf.Clamp01(t / duration);
-                characterImage.color = charColor;
-                yield return null;
-            }
-
-            Color finalColor = characterImage.color;
-            finalColor.a = 1f;
-            characterImage.color = finalColor;
-
-            StartTyping(line.dialogueText);
+            yield return FadeOpacity(portrait, 0f, 1f, characterFadeDuration);
+            ApplyLineContent(line, easeInTyping: true);
         }
 
         fading = false;
@@ -603,7 +621,7 @@ public class TalkSceneController : MonoBehaviour
         }
     }
 
-    private void StartTyping(string full)
+    private void StartTyping(string full, bool easeIn)
     {
         StopTyping();
         StopCursor();
@@ -622,14 +640,14 @@ public class TalkSceneController : MonoBehaviour
             return;
         }
 
-        typeCoroutine = StartCoroutine(TypeLine());
+        typeCoroutine = StartCoroutine(TypeLine(easeIn));
     }
 
     /// <summary>
     /// Typewriter effect: reveals the line one character at a time,
     /// the same idea as an AE typewriter expression (substr(0, time * speed)).
     /// </summary>
-    private IEnumerator TypeLine()
+    private IEnumerator TypeLine(bool easeIn)
     {
         typing = true;
         int visible = 0;
@@ -637,7 +655,8 @@ public class TalkSceneController : MonoBehaviour
 
         while (visible < fullLineText.Length)
         {
-            yield return new WaitForSeconds(delay);
+            float interval = easeIn ? delay * Mathf.SmoothStep(2.8f, 1f, visible / 6f) : delay;
+            yield return new WaitForSeconds(interval);
             visible++;
             visibleText = fullLineText.Substring(0, visible);
             RefreshContent();
@@ -1008,6 +1027,27 @@ public class TalkSceneController : MonoBehaviour
             nextHint.SetActive(false);
         }
 
+        if (stagedDialogueBox != null)
+            StartCoroutine(PlayStagedClosing());
+        else
+            CompleteFinish();
+    }
+
+    private IEnumerator PlayStagedClosing()
+    {
+        stagedDialogueBox.SetActive(false);
+        Image portrait = activeCharacterImage;
+        if (portrait != null && portrait.isActiveAndEnabled)
+        {
+            yield return FadeOpacity(portrait, portrait.color.a, 0f, characterFadeDuration);
+            SetCharacter(null, null, 0f);
+        }
+        yield return FadeOpacity(fadeOverlayImage, 0f, 1f, stagedSceneFadeDuration);
+        CompleteFinish();
+    }
+
+    private void CompleteFinish()
+    {
         if (onFinished != null)
         {
             onFinished.Invoke();
@@ -1016,7 +1056,152 @@ public class TalkSceneController : MonoBehaviour
 
         if (!string.IsNullOrEmpty(nextSceneName))
         {
-            SceneFade.LoadScene(nextSceneName, sceneTransitionDuration, sceneTransitionDuration);
+            SceneFade.LoadScene(nextSceneName, stagedDialogueBox != null ? 0f : sceneTransitionDuration,
+                sceneTransitionDuration);
+        }
+    }
+
+#if UNITY_EDITOR
+    internal int EditorPreviewLineIndex { get; set; }
+
+    [UnityEditor.InitializeOnLoadMethod]
+    private static void RegisterEditorPreview()
+    {
+        UnityEditor.SceneManagement.EditorSceneManager.sceneOpened += (_, __) => RefreshEditorPreviews();
+        UnityEditor.EditorApplication.playModeStateChanged += state =>
+        {
+            if (state == UnityEditor.PlayModeStateChange.EnteredEditMode)
+                RefreshEditorPreviews();
+        };
+        UnityEditor.ObjectChangeEvents.changesPublished += PreviewDialogueAssetChange;
+        UnityEditor.EditorApplication.delayCall += RefreshEditorPreviews;
+    }
+
+    private static void PreviewDialogueAssetChange(ref UnityEditor.ObjectChangeEventStream stream)
+    {
+        for (int i = 0; i < stream.length; i++)
+        {
+            if (stream.GetEventType(i) != UnityEditor.ObjectChangeKind.ChangeAssetObjectProperties)
+                continue;
+            stream.GetChangeAssetObjectPropertiesEvent(i, out var change);
+            if (UnityEditor.EditorUtility.InstanceIDToObject(change.instanceId) is TalkDialogue)
+            {
+                UnityEditor.EditorApplication.delayCall -= RefreshEditorPreviews;
+                UnityEditor.EditorApplication.delayCall += RefreshEditorPreviews;
+                return;
+            }
+        }
+    }
+
+    private static void RefreshEditorPreviews()
+    {
+        if (UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode)
+            return;
+
+        foreach (TalkSceneController controller in FindObjectsByType<TalkSceneController>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (controller.previewFirstLineInEditor)
+                controller.RefreshEditorPreview();
+        }
+        UnityEditor.EditorApplication.QueuePlayerLoopUpdate();
+        UnityEditor.SceneView.RepaintAll();
+    }
+
+    internal void RefreshEditorPreview()
+    {
+        if (UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode)
+            return;
+
+        int lineIndex = dialogue != null && dialogue.lines.Count > 0
+            ? Mathf.Clamp(EditorPreviewLineIndex, 0, dialogue.lines.Count - 1)
+            : -1;
+        TalkDialogueLine line = lineIndex >= 0 ? dialogue.lines[lineIndex] : null;
+        if (stagedDialogueBox != null)
+            stagedDialogueBox.SetActive(true);
+
+        if (backgroundImage != null)
+        {
+            Sprite background = null;
+            for (int i = lineIndex; i >= 0 && background == null; i--)
+                background = dialogue.lines[i]?.background;
+
+            backgroundImage.sprite = background;
+            backgroundImage.gameObject.SetActive(background != null);
+        }
+
+        Sprite sprite = line?.character;
+        Image portrait = sprite != null ? characterImage : null;
+        if (characterVariants != null)
+        {
+            foreach (Image variant in characterVariants.GetComponentsInChildren<Image>(true))
+            {
+                bool matches = sprite != null && variant.sprite == sprite;
+                variant.enabled = matches;
+                if (matches)
+                {
+                    variant.gameObject.SetActive(true);
+                    portrait = variant;
+                }
+            }
+        }
+        if (characterImage != null)
+        {
+            characterImage.sprite = portrait == characterImage ? sprite : null;
+            characterImage.enabled = portrait == characterImage;
+        }
+        GameObject defaultRoot = characterRoot != null ? characterRoot : characterImage?.gameObject;
+        if (defaultRoot != null)
+            defaultRoot.SetActive(portrait != null && (portrait == characterImage ||
+                portrait.transform.IsChildOf(defaultRoot.transform)));
+        SetSpeaker(line?.speakerName);
+        SetContent(line?.dialogueText);
+    }
+#endif
+}
+
+#if UNITY_EDITOR
+[UnityEditor.CustomEditor(typeof(TalkSceneController))]
+internal sealed class TalkSceneControllerEditor : UnityEditor.Editor
+{
+    public override void OnInspectorGUI()
+    {
+        DrawDialogueContent();
+
+        if (DrawDefaultInspector() && serializedObject.FindProperty("previewFirstLineInEditor").boolValue)
+            ((TalkSceneController)target).RefreshEditorPreview();
+    }
+
+    private void DrawDialogueContent()
+    {
+        if (!serializedObject.FindProperty("previewFirstLineInEditor").boolValue ||
+            UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode ||
+            serializedObject.FindProperty("dialogue").objectReferenceValue is not TalkDialogue dialogue)
+            return;
+
+        var controller = (TalkSceneController)target;
+        var dialogueProperties = new UnityEditor.SerializedObject(dialogue);
+        var lines = dialogueProperties.FindProperty("lines");
+
+        UnityEditor.EditorGUILayout.Space();
+        UnityEditor.EditorGUILayout.LabelField("Dialogue Content", UnityEditor.EditorStyles.boldLabel);
+        bool previewChanged = false;
+        if (lines.arraySize > 1)
+        {
+            UnityEditor.EditorGUI.BeginChangeCheck();
+            controller.EditorPreviewLineIndex = UnityEditor.EditorGUILayout.IntSlider(
+                "Preview Line", Mathf.Clamp(controller.EditorPreviewLineIndex + 1, 1, lines.arraySize),
+                1, lines.arraySize) - 1;
+            previewChanged = UnityEditor.EditorGUI.EndChangeCheck();
+        }
+        UnityEditor.EditorGUILayout.PropertyField(lines, includeChildren: true);
+        bool dialogueChanged = dialogueProperties.ApplyModifiedProperties();
+        if (dialogueChanged || previewChanged)
+        {
+            controller.RefreshEditorPreview();
+            UnityEditor.EditorApplication.QueuePlayerLoopUpdate();
+            UnityEditor.SceneView.RepaintAll();
         }
     }
 }
+#endif

@@ -2,18 +2,17 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 
 internal static class FinalInvestigation
 {
     internal const string MiddleScene = "MiddleTalkSence";
-    internal const string MomScene = "TalkToMomSence";
+    internal const string EndingScene = "FinalTalkSence";
     internal const int MaxPhotos = 12;
     internal const int MaxThreads = 7;
     internal const int MaxAttempts = 4;
     private const string StageKey = "FinalInvestigation.Stage";
     private const string AttemptsKey = "FinalInvestigation.Attempts";
-    private const string ConfirmSeenKey = "FinalInvestigation.ConfirmSeen";
+    private const string ConfirmSeenKey = "FinalInvestigation.ConfirmAnimationPlayed";
     private const string ThreadResetKey = "FinalInvestigation.ThreadResetRequired";
     private const int InProgress = 1;
     private const int Failed = 2;
@@ -104,28 +103,32 @@ internal static class FinalInvestigation
 
         foreach (GameObject root in scene.GetRootGameObjects())
         {
-            if (root.TryGetComponent(out Canvas canvas))
+            TalkSceneController box = root.GetComponentInChildren<TalkSceneController>();
+            if (box != null)
             {
-                PlayDialogue(canvas.transform, MiddleLines, "AlbumScene", null, 0.72f);
+                box.ConfigureRuntime("Me", MiddleLines, "AlbumScene", null, 0.72f);
                 return;
             }
         }
     }
 
-    internal static void PlayDialogue(Transform parent, string[] lines, string nextScene, Action finished,
-        float openingDelay = 0f)
+    internal static void PlayDialogue(Transform parent, string[] lines, string nextScene, Action finished)
     {
         var prefab = Resources.Load<GameObject>("FinalDialogueBox");
         TalkSceneController box = UnityEngine.Object.Instantiate(prefab, parent, false)
             .GetComponent<TalkSceneController>();
         box.name = "DialogueBox";
         box.transform.SetAsLastSibling();
+        RectTransform layout = (RectTransform)box.transform;
+        Vector2 viewport = ((RectTransform)parent).rect.size;
+        Vector2 design = layout.rect.size;
+        layout.localScale = Vector3.one * Mathf.Min(1f, viewport.x / design.x, viewport.y / design.y);
         box.ConfigureRuntime("Me", lines, nextScene, () =>
         {
             if (string.IsNullOrEmpty(nextScene))
                 UnityEngine.Object.Destroy(box.gameObject);
             finished?.Invoke();
-        }, openingDelay);
+        }, 0f);
     }
 
     internal static string Check(IReadOnlyList<(string From, string To)> links, out bool orderOnly)

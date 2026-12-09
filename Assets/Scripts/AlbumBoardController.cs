@@ -12,6 +12,7 @@ public sealed class AlbumBoardController : MonoBehaviour
     private const float SlideSeconds = 0.45f;
     private const float DimOpacity = 0.56f;
     private const string BoardLayoutKey = "AlbumBoard.Layout";
+    private static readonly Vector2 BoardDesignSize = new Vector2(1920f, 1080f);
     private static readonly Vector2 CardSize = new Vector2(174f, 118f);
     private static readonly Vector2 PinOffset = new Vector2(0f, CardSize.y * 0.5f + 5f);
     private static readonly Color ThreadColor = new Color(0.65f, 0.06f, 0.09f);
@@ -76,6 +77,7 @@ public sealed class AlbumBoardController : MonoBehaviour
     private float trashOpening;
     private bool draggingOverTrash;
     private Button confirmButton;
+    private RectTransform confirmArtwork;
     private bool confirming;
     private Coroutine limitNotice;
     private Text notice;
@@ -137,68 +139,91 @@ public sealed class AlbumBoardController : MonoBehaviour
 
     private void CreateConfirmButton()
     {
-        var art = new GameObject("Confire", typeof(RectTransform), typeof(RawImage), typeof(Button))
-            .GetComponent<RawImage>();
-        RectTransform rect = art.rectTransform;
+        var hit = new GameObject("Confire", typeof(RectTransform), typeof(Image), typeof(Button))
+            .GetComponent<Image>();
+        RectTransform rect = hit.rectTransform;
         rect.SetParent(boardOverlay, false);
         Vector2 center = (connectButton.image.rectTransform.anchoredPosition + removeDropZone.anchoredPosition) * 0.5f;
         rect.anchoredPosition = center;
-        rect.sizeDelta = new Vector2(205f, 96f);
+        rect.sizeDelta = new Vector2(230f, 108f);
+        hit.color = Color.clear;
+        hit.raycastTarget = true;
+
+        var art = new GameObject("Artwork", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+        confirmArtwork = art.rectTransform;
+        confirmArtwork.SetParent(rect, false);
+        confirmArtwork.sizeDelta = new Vector2(205f, 96f);
         art.texture = confirmSprite.texture;
         art.uvRect = Rect.MinMaxRect(0.35f, 0.22f, 0.81f, 0.60f);
-        confirmButton = art.GetComponent<Button>();
+        art.raycastTarget = false;
+        confirmButton = hit.GetComponent<Button>();
         confirmButton.targetGraphic = art;
         confirmButton.navigation = new Navigation { mode = Navigation.Mode.None };
         confirmButton.onClick.AddListener(Confirm);
 
-        Text label = Instantiate(connectLabel, rect, false);
+        Text label = Instantiate(connectLabel, confirmArtwork, false);
         RectTransform labelRect = label.rectTransform;
         labelRect.anchorMin = new Vector2(0.28f, 0.29f);
         labelRect.anchorMax = new Vector2(0.93f, 0.65f);
         labelRect.offsetMin = labelRect.offsetMax = Vector2.zero;
         label.text = "Confirm";
+        label.raycastTarget = false;
         confirmButton.gameObject.SetActive(false);
     }
 
     private void RefreshConfirm()
     {
         bool show = IsOpen && FinalInvestigation.Active && Connections.Count == FinalInvestigation.MaxThreads;
-        confirmButton.interactable = !FinalInvestigation.RequiresThreadReset;
-        if (confirmButton.gameObject.activeSelf == show)
-            return;
-
+        confirmButton.interactable = show && !transitioning && !confirming;
         confirmButton.gameObject.SetActive(show);
-        if (show && FinalInvestigation.MarkConfirmSeen())
+        if (show)
+            confirmButton.transform.SetAsLastSibling();
+        if (confirmButton.interactable && FinalInvestigation.MarkConfirmSeen())
             StartCoroutine(ShakeConfirm());
     }
 
     private IEnumerator ShakeConfirm()
     {
-        Transform art = confirmButton.transform;
-        const float duration = 0.78f;
-        for (float elapsed = 0f; elapsed < duration && art.gameObject.activeSelf; elapsed += Time.unscaledDeltaTime)
+        const float duration = 1f;
+        for (float elapsed = 0f; elapsed < duration && confirmArtwork.gameObject.activeInHierarchy; elapsed += Time.unscaledDeltaTime)
         {
             float t = elapsed / duration;
-            art.localRotation = Quaternion.Euler(0f, 0f, 6f * Mathf.Sin(t * Mathf.PI * 8f) * (1f - t));
+            float wave = Mathf.Sin(t * Mathf.PI * 7f) * (1f - t);
+            confirmArtwork.anchoredPosition = Vector2.right * (16f * wave);
+            confirmArtwork.localRotation = Quaternion.Euler(0f, 0f, 9f * wave);
             yield return null;
         }
-        art.localRotation = Quaternion.identity;
+        confirmArtwork.anchoredPosition = Vector2.zero;
+        confirmArtwork.localRotation = Quaternion.identity;
     }
 
     private void Confirm()
     {
         if (confirming || transitioning || draggedCard != null || !FinalInvestigation.Active ||
-            Connections.Count != FinalInvestigation.MaxThreads || FinalInvestigation.RequiresThreadReset)
+            Connections.Count != FinalInvestigation.MaxThreads)
             return;
 
+        if (FinalInvestigation.RequiresThreadReset)
+        {
+            ShowNotice("Right-click each red thread to remove it, then reconnect the photos.", true);
+            return;
+        }
+
         confirming = true;
+        RefreshConfirm();
         string problem = FinalInvestigation.Check(Connections, out bool orderOnly);
         if (problem == null)
         {
-            if (SceneFade.TryLoadScene(FinalInvestigation.MomScene, 0.6f, 0.7f))
-                FinalInvestigation.Finish(true);
-            else
+            FinalInvestigation.PlayDialogue(transform, new[] { "What... so that's what really happened..." }, null, () =>
+            {
+                if (SceneFade.TryLoadScene(FinalInvestigation.EndingScene, 0.6f, 0.7f))
+                {
+                    FinalInvestigation.Finish(true);
+                    return;
+                }
                 confirming = false;
+                RefreshConfirm();
+            });
             return;
         }
 
@@ -216,7 +241,10 @@ public sealed class AlbumBoardController : MonoBehaviour
             if (lastAttempt)
                 BrokenThreadEnding.Show(transform, true);
             else
+            {
                 confirming = false;
+                RefreshConfirm();
+            }
         });
     }
 
@@ -290,6 +318,8 @@ public sealed class AlbumBoardController : MonoBehaviour
         {
             return;
         }
+
+        FitBoardToViewport();
 
         if (connectArtwork != null)
         {
@@ -508,6 +538,7 @@ public sealed class AlbumBoardController : MonoBehaviour
     private IEnumerator SlideBoard(bool opening)
     {
         transitioning = true;
+        FitBoardToViewport();
         Vector2 outside = Vector2.up * boardOverlay.rect.height;
         Vector2 from = opening ? outside : Vector2.zero;
         Vector2 to = opening ? Vector2.zero : outside;
@@ -531,11 +562,22 @@ public sealed class AlbumBoardController : MonoBehaviour
         boardOverlay.anchoredPosition = to;
         boardOverlay.gameObject.SetActive(opening);
         backdrop.gameObject.SetActive(opening);
-        if (!opening)
+        if (opening)
+            boardOverlay.SetAsLastSibling();
+        else
         {
             guideCompleted = true;
         }
         transitioning = false;
+        RefreshConfirm();
+    }
+
+    private void FitBoardToViewport()
+    {
+        Vector2 size = ((RectTransform)boardOverlay.parent).rect.size;
+        float fit = Mathf.Min(1f, size.x / BoardDesignSize.x, size.y / BoardDesignSize.y);
+        if (!Mathf.Approximately(boardOverlay.localScale.x, fit))
+            boardOverlay.localScale = Vector3.one * fit;
     }
 
     private bool IsFreePosition(Vector2 position)

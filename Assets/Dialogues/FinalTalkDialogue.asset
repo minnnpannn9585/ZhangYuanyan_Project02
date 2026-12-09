@@ -1,0 +1,140 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: af6e22a4b143f04489ec304d816cf054, type: 3}
+  m_Name: FinalTalkDialogue
+  m_EditorClassIdentifier: 
+  lines:
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 4434f804f5f75014a8d18496a2ec9e82, type: 3}
+    speakerName: Office Wang
+    dialogueText: "How\u2019s the work going?"
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 326d1d5975d3dfc4fa99aa536cb2c9c0, type: 3}
+    speakerName: '        Me'
+    dialogueText: "It\u2019s almost wrapped up\u2026 Most items have been claimed."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 4434f804f5f75014a8d18496a2ec9e82, type: 3}
+    speakerName: Office Wang
+    dialogueText: "Oh, really? Congratulations on finishing today\u2019s work. "
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 4434f804f5f75014a8d18496a2ec9e82, type: 3}
+    speakerName: Office Wang
+    dialogueText: "You\u2019ve done remarkably well on your first day. "
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 069e5c8ff0ae2be4fba241c5c638aa24, type: 3}
+    speakerName: Office Wang
+    dialogueText: "No wonder you\u2019re such a standout student sent down from the
+      provincial and municipal authorities."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 326d1d5975d3dfc4fa99aa536cb2c9c0, type: 3}
+    speakerName: '        Me'
+    dialogueText: "\u2026"
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 0b445dd3ed22d0743aa1407dc04a639d, type: 3}
+    speakerName: Office Wang
+    dialogueText: "What\u2019s wrong? Aren\u2019t you happy to be praised?"
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 3e268c43a54c6124696b6dcd98d4d2cf, type: 3}
+    speakerName: '       Me'
+    dialogueText: "N\u2026 No, it\u2019s not that\u2026"
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 628678150f114f047af381da558183f4, type: 3}
+    speakerName: '       Me'
+    dialogueText: Officer Wang, when will the owner of this last bag come to collect
+      their belongings?
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 3e268c43a54c6124696b6dcd98d4d2cf, type: 3}
+    speakerName: Office Wang
+    dialogueText: (Takes the bag and glances at it)
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 3e268c43a54c6124696b6dcd98d4d2cf, type: 3}
+    speakerName: Office Wang
+    dialogueText: (His expression darkens)
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 3e268c43a54c6124696b6dcd98d4d2cf, type: 3}
+    speakerName: '       Me'
+    dialogueText: "(Noticing something is off) What\u2019s wrong\u2026 Sir?"
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 3e268c43a54c6124696b6dcd98d4d2cf, type: 3}
+    speakerName: Office Wang
+    dialogueText: "Oh\u2026 Oh! It\u2019s nothing."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 4434f804f5f75014a8d18496a2ec9e82, type: 3}
+    speakerName: Office Wang
+    dialogueText: "I\u2019ll reach out to her. Just put it back where it was. It
+      belongs to Li, the tofu vendor from the village. Everyone calls her that."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 3e268c43a54c6124696b6dcd98d4d2cf, type: 3}
+    speakerName: '       Me'
+    dialogueText: She sells tofu? Who is she?
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 326d1d5975d3dfc4fa99aa536cb2c9c0, type: 3}
+    speakerName: Office Wang
+    dialogueText: "What\u2019s this? Did you figure something out?"
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 3e268c43a54c6124696b6dcd98d4d2cf, type: 3}
+    speakerName: '       Me'
+    dialogueText: (I lay out my reasoning to Officer Wang)
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 3e268c43a54c6124696b6dcd98d4d2cf, type: 3}
+    speakerName: Office Wang
+    dialogueText: (Falls silent)
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 3e268c43a54c6124696b6dcd98d4d2cf, type: 3}
+    speakerName: Office Wang
+    dialogueText: "Xiaocan, I\u2019ll take your theory seriously and follow up on
+      it. Draft a report for me later."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
+  - background: {fileID: 21300000, guid: ed353edfa70fd2643b9ce9f23b3465db, type: 3}
+    character: {fileID: 21300000, guid: 3e268c43a54c6124696b6dcd98d4d2cf, type: 3}
+    speakerName: Office Wang
+    dialogueText: "\u2026Li will come collect it tomorrow during the day. You can
+      speak with her then."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
