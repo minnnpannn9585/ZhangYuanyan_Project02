@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-public sealed class AlbumBoardController : MonoBehaviour
+public sealed partial class AlbumBoardController : MonoBehaviour
 {
     private const int Columns = 4;
     private const int Rows = 3;
@@ -25,6 +25,9 @@ public sealed class AlbumBoardController : MonoBehaviour
     private sealed class BoardLayout
     {
         public int RowCount;
+        public bool Guided;
+        public List<string> Candidates = new List<string>();
+        public List<string> Order = new List<string>();
         public List<SavedPhoto> Photos = new List<SavedPhoto>();
         public List<SavedConnection> Links = new List<SavedConnection>();
     }
@@ -58,7 +61,7 @@ public sealed class AlbumBoardController : MonoBehaviour
     private readonly Dictionary<string, RectTransform> cards = new Dictionary<string, RectTransform>();
     private readonly List<BoardThread> threadViews = new List<BoardThread>();
     private readonly List<Text> photoNumbers = new List<Text>();
-    private readonly List<Text> threadNumbers = new List<Text>();
+
     private readonly List<string> numberedPhotos = new List<string>();
     private RectTransform threadLayer;
     private RectTransform threadProjectionLayer;
@@ -83,24 +86,30 @@ public sealed class AlbumBoardController : MonoBehaviour
     private Text notice;
 
     private bool IsOpen => boardOverlay.gameObject.activeSelf;
-    private bool ShouldPlayGuide => TutorialDialogueIntro.WaitingForBoardReturn && !guideCompleted;
-    public bool BlocksAlbumInput => ShouldPlayGuide || IsOpen || FinalInvestigation.IsFailed;
+    private bool ShouldPlayGuide => !FinalInvestigation.Active && TutorialDialogueIntro.WaitingForBoardReturn && !guideCompleted;
+    public bool BlocksAlbumInput => ShouldPlayGuide || IsOpen;
     internal Font ToolFont => connectLabel.font;
-    private float CardScale => Mathf.Clamp((evidenceArea.rect.height / boardRows - 10f) / CardSize.y, 0.16f, 1f);
+    private float CardScale => Mathf.Clamp((evidenceArea.rect.height / boardRows - 10f) / CardSize.y, 0.16f, 1.27f);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetSession()
     {
         PinnedPhotos.Clear();
         Connections.Clear();
+        CandidatePhotos.Clear();
+        InvestigationOrder.Clear();
+        guidedLayout = false;
         guideCompleted = false;
         boardRows = Rows;
     }
 
     private void Awake()
     {
+        boardOverlay.gameObject.SetActive(false);
+        backdrop.gameObject.SetActive(false);
         guide.SetActive(false);
         tip.Hide();
+        ConfigureAlbumNavigation();
 
         Button button = boardIcon.GetComponent<Button>();
         if (button == null)
@@ -110,6 +119,10 @@ public sealed class AlbumBoardController : MonoBehaviour
 
         button.targetGraphic = boardIcon;
         button.navigation = new Navigation { mode = Navigation.Mode.None };
+        ColorBlock iconColors = button.colors;
+        iconColors.highlightedColor = new Color(1f, 0.89f, 0.72f);
+        iconColors.pressedColor = new Color(0.76f, 0.69f, 0.60f);
+        button.colors = iconColors;
         button.onClick.AddListener(OpenBoard);
         connectArtwork = ConfigureBoardTool(connectButton.image, connectLabel, false);
         connectButton.transition = Selectable.Transition.None;
@@ -135,6 +148,29 @@ public sealed class AlbumBoardController : MonoBehaviour
         threadLayer = CreateThreadLayer("Red Threads");
         numberLayer = CreateThreadLayer("Investigation Numbers");
         CreateConfirmButton();
+    }
+
+    private void ConfigureAlbumNavigation()
+    {
+        Transform canvas = boardIcon.transform.parent;
+        canvas.Find("delete")?.gameObject.SetActive(false);
+        canvas.Find("select")?.gameObject.SetActive(false);
+        canvas.Find("ESC")?.gameObject.SetActive(false);
+
+        Sprite artwork = Resources.Load<Sprite>("AlbumDisplayBoardIcon");
+        if (artwork != null)
+            boardIcon.sprite = artwork;
+
+        RectTransform icon = boardIcon.rectTransform;
+        icon.anchorMin = icon.anchorMax = new Vector2(0.875f, 1f);
+        icon.anchoredPosition = new Vector2(0f, -49f);
+        icon.sizeDelta = new Vector2(94f, 70f);
+        boardIcon.preserveAspect = true;
+        Text label = CreateGuideText(icon, "BOARD", new Vector2(88f, 23f), new Vector2(0f, -22f), 21);
+        label.fontStyle = FontStyle.Bold;
+
+        var tipRect = (RectTransform)tip.transform;
+        tipRect.anchorMin = tipRect.anchorMax = icon.anchorMin;
     }
 
     private void CreateConfirmButton()
@@ -173,7 +209,7 @@ public sealed class AlbumBoardController : MonoBehaviour
 
     private void RefreshConfirm()
     {
-        bool show = IsOpen && FinalInvestigation.Active && Connections.Count == FinalInvestigation.MaxThreads;
+        bool show = IsOpen && InvestigationComplete;
         confirmButton.interactable = show && !transitioning && !confirming;
         confirmButton.gameObject.SetActive(show);
         if (show)
@@ -199,65 +235,46 @@ public sealed class AlbumBoardController : MonoBehaviour
 
     private void Confirm()
     {
-        if (confirming || transitioning || draggedCard != null || !FinalInvestigation.Active ||
-            Connections.Count != FinalInvestigation.MaxThreads)
+        if (confirming || transitioning || draggedCard != null || candidateDrag != null || !IsOpen || !InvestigationComplete)
             return;
-
-        if (FinalInvestigation.RequiresThreadReset)
-        {
-            ShowNotice("Right-click each red thread to remove it, then reconnect the photos.", true);
-            return;
-        }
 
         confirming = true;
         RefreshConfirm();
-        string problem = FinalInvestigation.Check(Connections, out bool orderOnly);
-        if (problem == null)
+        StartCoroutine(RevealSolution());
+    }
+
+    private IEnumerator RevealSolution()
+    {
+        for (int i = 0; i < InvestigationOrder.Count; i++)
         {
-            FinalInvestigation.PlayDialogue(transform, new[] { "What... so that's what really happened..." }, null, () =>
-            {
-                if (SceneFade.TryLoadScene(FinalInvestigation.EndingScene, 0.6f, 0.7f))
-                {
-                    FinalInvestigation.Finish(true);
-                    return;
-                }
-                confirming = false;
-                RefreshConfirm();
-            });
-            return;
+            FlashPin(InvestigationOrder[i]);
+            if (i > 0)
+                threadViews[i - 1].Tug();
+            yield return new WaitForSecondsRealtime(0.12f);
         }
 
-        if (orderOnly)
+        FinalInvestigation.PlayDialogue(transform, new[] { "What... so that's what really happened..." }, null, () =>
         {
-            FinalInvestigation.SetThreadResetRequired(true);
-            RefreshConfirm();
-        }
-
-        bool lastAttempt = FinalInvestigation.RecordWrongAttempt();
-        if (lastAttempt)
-            FinalInvestigation.Finish(false);
-        FinalInvestigation.PlayDialogue(transform, new[] { problem }, null, () =>
-        {
-            if (lastAttempt)
-                BrokenThreadEnding.Show(transform, true);
-            else
+            if (SceneFade.TryLoadScene(FinalInvestigation.EndingScene, 0.6f, 0.7f))
             {
-                confirming = false;
-                RefreshConfirm();
+                FinalInvestigation.Finish();
+                return;
             }
+
+            confirming = false;
+            RefreshConfirm();
         });
     }
 
-    private void ShowNotice(string message, bool onBoard)
+    private void ShowAlbumNotice(string message)
     {
         if (limitNotice != null)
             StopCoroutine(limitNotice);
         if (notice != null)
             Destroy(notice.transform.parent.gameObject);
 
-        Transform parent = onBoard ? boardOverlay : boardIcon.transform.parent;
-        notice = FeatheredNotice.Create(parent, "Investigation Notice", new Vector2(670f, 62f),
-            new Vector2(0f, -158f), ToolFont);
+        notice = FeatheredNotice.Create(boardIcon.transform.parent, "Investigation Notice", new Vector2(670f, 62f),
+            Vector2.zero, ToolFont);
         notice.text = message;
         limitNotice = StartCoroutine(SlideNotice((RectTransform)notice.transform.parent));
     }
@@ -320,6 +337,8 @@ public sealed class AlbumBoardController : MonoBehaviour
         }
 
         FitBoardToViewport();
+        UpdateGuidedPins();
+        UpdateHangingPhotos();
 
         if (connectArtwork != null)
         {
@@ -339,21 +358,12 @@ public sealed class AlbumBoardController : MonoBehaviour
 
     private void RefreshEvidenceNumbers()
     {
-        if (!FinalInvestigation.Active)
-            return;
-
         numberLayer.SetAsLastSibling();
         numberedPhotos.Clear();
-        foreach (var link in Connections)
-        {
-            if (!numberedPhotos.Contains(link.From))
-                numberedPhotos.Add(link.From);
-            if (!numberedPhotos.Contains(link.To))
-                numberedPhotos.Add(link.To);
-        }
+        if (FinalInvestigation.Active)
+            numberedPhotos.AddRange(InvestigationOrder);
 
         ResizeNumbers(photoNumbers, numberedPhotos.Count, Color.white);
-        ResizeNumbers(threadNumbers, Connections.Count, new Color(1f, 0.62f, 0.58f));
     }
 
     private void ResizeNumbers(List<Text> numbers, int count, Color color)
@@ -400,14 +410,27 @@ public sealed class AlbumBoardController : MonoBehaviour
         album = GetComponent<AlbumSceneController>();
         LoadBoardLayout();
         var available = new HashSet<string>(PhotoStorage.GetPhotoPaths());
-        bool removedMissingPhotos = false;
+        bool removedMissingPhotos = FinalInvestigation.Active && NormalizeInvestigation(available);
         foreach (string path in new List<string>(PinnedPhotos.Keys))
         {
             if (!available.Contains(path) || !CreateCard(path, PinnedPhotos[path]))
             {
                 ForgetPhoto(path);
+                available.Remove(path);
                 removedMissingPhotos = true;
             }
+        }
+
+        if (FinalInvestigation.Active && NormalizeInvestigation(available))
+        {
+            foreach (string path in new List<string>(cards.Keys))
+            {
+                if (PinnedPhotos.ContainsKey(path))
+                    continue;
+                Destroy(cards[path].gameObject);
+                cards.Remove(path);
+            }
+            removedMissingPhotos = true;
         }
 
         if (removedMissingPhotos)
@@ -415,8 +438,8 @@ public sealed class AlbumBoardController : MonoBehaviour
             SaveBoardLayout();
         }
         RebuildThreads();
-        if (FinalInvestigation.IsFailed)
-            BrokenThreadEnding.Show(transform, false);
+        if (FinalInvestigation.Active)
+            CreateGuidedInterface();
         if (ShouldPlayGuide)
         {
             StartCoroutine(PlayGuide());
@@ -429,9 +452,9 @@ public sealed class AlbumBoardController : MonoBehaviour
         {
             return;
         }
-        if (FinalInvestigation.Active && PinnedPhotos.Count >= FinalInvestigation.MaxPhotos)
+        if (FinalInvestigation.Active)
         {
-            ShowNotice("The board can hold up to " + FinalInvestigation.MaxPhotos + " photos.", false);
+            StageCandidate(path);
             return;
         }
 
@@ -529,7 +552,8 @@ public sealed class AlbumBoardController : MonoBehaviour
 
     private void CloseBoard()
     {
-        if (IsOpen && !transitioning && !confirming && draggedCard == null)
+        if (IsOpen && !transitioning && !confirming && draggedCard == null && candidateDrag == null &&
+            album?.IsViewingPhoto != true)
         {
             StartCoroutine(SlideBoard(false));
         }
@@ -567,8 +591,22 @@ public sealed class AlbumBoardController : MonoBehaviour
         else
         {
             guideCompleted = true;
+            if (FinalInvestigation.Active)
+            {
+                SetConnecting(false);
+                HideGuidedFeedback();
+            }
         }
         transitioning = false;
+        if (opening && FinalInvestigation.Active)
+        {
+            RefreshGuidedInterface();
+            if (!investigationIntroShown)
+            {
+                investigationIntroShown = true;
+                ShowGuidedFeedback(CurrentInvestigationHint());
+            }
+        }
         RefreshConfirm();
     }
 
@@ -631,19 +669,24 @@ public sealed class AlbumBoardController : MonoBehaviour
 
     private void ToggleConnectMode()
     {
-        if (transitioning || confirming || draggedCard != null)
+        if (transitioning || confirming || draggedCard != null || candidateDrag != null)
         {
             return;
         }
 
-        connecting = !connecting;
-        connectLabel.text = connecting ? "Connecting" : "Connect";
+        SetConnecting(!connecting);
         connectClickedAt = Time.unscaledTime;
+    }
+
+    private void SetConnecting(bool enabled)
+    {
+        connecting = enabled;
+        connectLabel.text = connecting ? "Connecting" : "Connect";
     }
 
     private void BeginDrag(RectTransform card, PointerEventData data)
     {
-        if (transitioning || confirming || draggedCard != null || data.button != PointerEventData.InputButton.Left)
+        if (transitioning || confirming || draggedCard != null || candidateDrag != null || data.button != PointerEventData.InputButton.Left)
         {
             return;
         }
@@ -678,7 +721,7 @@ public sealed class AlbumBoardController : MonoBehaviour
         else
         {
             draggingOverTrash = IsOverTrash(data);
-            draggedCard.anchoredPosition = pointer + dragOffset;
+            draggedCard.anchoredPosition = ClampPinnedPosition(pointer + dragOffset);
             UpdateThreads();
         }
     }
@@ -698,21 +741,26 @@ public sealed class AlbumBoardController : MonoBehaviour
         {
             draggedCard = null;
             ClearPreviewThread();
-            if (!connecting)
-            {
+            if (!connecting && !FinalInvestigation.Active)
                 CloseBoard();
-            }
             return;
         }
 
         if (!connecting && IsOverTrash(data))
         {
             PopTrashLid();
-            Destroy(draggedCard.gameObject);
-            cards.Remove(path);
-            ForgetPhoto(path);
-            RebuildThreads();
-            SaveBoardLayout();
+            if (FinalInvestigation.Active)
+            {
+                ReturnInvestigationPhoto(path);
+            }
+            else
+            {
+                Destroy(draggedCard.gameObject);
+                cards.Remove(path);
+                ForgetPhoto(path);
+                RebuildThreads();
+                SaveBoardLayout();
+            }
         }
         else if (connecting)
         {
@@ -720,10 +768,7 @@ public sealed class AlbumBoardController : MonoBehaviour
         }
         else
         {
-            Vector2 limit = (evidenceArea.rect.size - CardSize * CardScale) * 0.5f;
-            Vector2 position = PointerPosition(data) + dragOffset;
-            position = new Vector2(Mathf.Clamp(position.x, -limit.x, limit.x),
-                Mathf.Clamp(position.y, -limit.y, limit.y));
+            Vector2 position = ClampPinnedPosition(PointerPosition(data) + dragOffset);
             PinnedPhotos[path] = position;
             draggedCard.anchoredPosition = position;
             UpdateThreads();
@@ -732,6 +777,20 @@ public sealed class AlbumBoardController : MonoBehaviour
 
         ClearPreviewThread();
         draggedCard = null;
+    }
+
+    private Vector2 ClampPinnedPosition(Vector2 position)
+    {
+        float top = photoRail == null ? evidenceArea.rect.yMax : PhotoRailBottom - 16f;
+        return ClampPhotoToBoard(position, CardSize * (CardScale * 0.5f), top);
+    }
+
+    private Vector2 ClampPhotoToBoard(Vector2 position, Vector2 halfSize, float top)
+    {
+        Rect board = evidenceArea.rect;
+        return new Vector2(
+            Mathf.Clamp(position.x, board.xMin + halfSize.x, board.xMax - halfSize.x),
+            Mathf.Clamp(position.y, board.yMin + halfSize.y, top - halfSize.y));
     }
 
     private bool IsOverTrash(PointerEventData data) =>
@@ -755,37 +814,31 @@ public sealed class AlbumBoardController : MonoBehaviour
             {
                 if (entry.Value != child || entry.Key == from ||
                     !RectTransformUtility.RectangleContainsScreenPoint(entry.Value, data.position, data.pressEventCamera))
-                {
                     continue;
-                }
 
                 string to = entry.Key;
-                if (!Connections.Exists(link => (link.From == from && link.To == to) ||
+                if (FinalInvestigation.Active)
+                    TryConnectInvestigation(from, to);
+                else if (!Connections.Exists(link => (link.From == from && link.To == to) ||
                     (link.From == to && link.To == from)))
-                {
-                    if (FinalInvestigation.Active && Connections.Count >= FinalInvestigation.MaxThreads)
-                    {
-                        ShowNotice("You can't use any more red threads.", true);
-                        return;
-                    }
-                    if (FinalInvestigation.Active && FinalInvestigation.RequiresThreadReset && Connections.Count > 0)
-                    {
-                        ShowNotice("Remove all the threads before connecting the photos again.", true);
-                        return;
-                    }
-                    if (FinalInvestigation.RequiresThreadReset)
-                        FinalInvestigation.SetThreadResetRequired(false);
-                    Connections.Add((from, to));
-                    threadViews.Add(CreateThread("Red Thread", true));
-                    RefreshEvidenceNumbers();
-                    UpdateThreads();
-                    SaveBoardLayout();
-                    RefreshConfirm();
-                }
-
+                    AddConnection(from, to);
                 return;
             }
         }
+        if (FinalInvestigation.Active && AwaitingThread)
+            ShowGuidedFeedback("The thread slipped. Connect the two highlighted pins.");
+    }
+
+    private void AddConnection(string from, string to)
+    {
+        Connections.Add((from, to));
+        var thread = CreateThread("Red Thread", true);
+        threadViews.Add(thread);
+        RefreshEvidenceNumbers();
+        UpdateThreads();
+        thread.Tug();
+        SaveBoardLayout();
+        RefreshConfirm();
     }
 
     private Vector2 PointerPosition(PointerEventData data)
@@ -848,12 +901,24 @@ public sealed class AlbumBoardController : MonoBehaviour
             }
         }
 
-        boardRows = Mathf.Max(Mathf.Max(Rows, layout.RowCount), Mathf.CeilToInt(PinnedPhotos.Count / (float)Columns));
+        guidedLayout = layout.Guided;
+        CandidatePhotos.Clear();
+        CandidatePhotos.AddRange(layout.Candidates ?? new List<string>());
+        InvestigationOrder.Clear();
+        InvestigationOrder.AddRange(layout.Order ?? new List<string>());
+        boardRows = guidedLayout ? Rows :
+            Mathf.Max(Mathf.Max(Rows, layout.RowCount), Mathf.CeilToInt(PinnedPhotos.Count / (float)Columns));
     }
 
     private static void SaveBoardLayout()
     {
-        var layout = new BoardLayout { RowCount = boardRows };
+        var layout = new BoardLayout
+        {
+            RowCount = boardRows,
+            Guided = guidedLayout,
+            Candidates = new List<string>(CandidatePhotos),
+            Order = new List<string>(InvestigationOrder)
+        };
         foreach (var photo in PinnedPhotos)
         {
             layout.Photos.Add(new SavedPhoto { Path = photo.Key, Position = photo.Value });
@@ -893,8 +958,6 @@ public sealed class AlbumBoardController : MonoBehaviour
             Vector2 start = PinPosition(cards[link.From]);
             Vector2 end = PinPosition(cards[link.To]);
             threadViews[i].SetEndpoints(start, end);
-            if (i < threadNumbers.Count && FinalInvestigation.Active)
-                threadNumbers[i].rectTransform.anchoredPosition = (start + end) * 0.5f + Vector2.up * 14f;
         }
         for (int i = 0; i < numberedPhotos.Count; i++)
             photoNumbers[i].rectTransform.anchoredPosition = PinPosition(cards[numberedPhotos[i]]) + new Vector2(-19f, 12f);
@@ -902,7 +965,7 @@ public sealed class AlbumBoardController : MonoBehaviour
 
     private Vector2 PinPosition(RectTransform card)
     {
-        return card.anchoredPosition + PinOffset * CardScale;
+        return card.anchoredPosition + PinOffset * card.localScale.y;
     }
 
     private BoardThread CreateThread(string name, bool interactive)
@@ -946,18 +1009,28 @@ public sealed class AlbumBoardController : MonoBehaviour
     {
         if (button == PointerEventData.InputButton.Left)
         {
-            CloseBoard();
+            if (!FinalInvestigation.Active)
+                CloseBoard();
         }
-        else if (button == PointerEventData.InputButton.Right && !transitioning && !confirming && draggedCard == null)
+        else if (button == PointerEventData.InputButton.Right && !transitioning && !confirming &&
+            draggedCard == null && candidateDrag == null)
         {
             int index = threadViews.IndexOf(thread);
             if (index >= 0)
             {
-                Connections.RemoveAt(index);
-                threadViews.RemoveAt(index);
-                Destroy(thread.gameObject);
-                if (Connections.Count == 0 && FinalInvestigation.RequiresThreadReset)
-                    FinalInvestigation.SetThreadResetRequired(false);
+                if (FinalInvestigation.Active)
+                {
+                    Connections.RemoveRange(index, Connections.Count - index);
+                    RebuildThreads();
+                    RefreshGuidedInterface();
+                    ShowGuidedFeedback(CurrentInvestigationHint());
+                }
+                else
+                {
+                    Connections.RemoveAt(index);
+                    threadViews.RemoveAt(index);
+                    Destroy(thread.gameObject);
+                }
                 RefreshEvidenceNumbers();
                 UpdateThreads();
                 SaveBoardLayout();

@@ -17,6 +17,7 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         ClearCondition,
         Middle,
         MiddleDetail,
+        AlbumShortcuts,
         WrapUp,
         WrapUpEnd,
         Complete
@@ -37,6 +38,8 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         "Use the confirmation sheet in the file folder to select the person you believe owns each bag and return it to them.";
     private const string ClearConditionLine =
         "Returning the bag to its rightful owner is how you clear the level.";
+    private const string AlbumShortcutsLine =
+        "In the album, hold Shift and click to select multiple photos, click a selected photo again to deselect it, and press Delete to remove the selected photos.";
     private const string WrapUpLine1 =
         "Now you've learned all the basic features!";
     private const string WrapUpLine2 =
@@ -74,7 +77,7 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
     public bool CanOpenFolder =>
         !TutorialInputShield.IsActive && (FolderTutorialInactive || step == Step.FolderEntry);
     public bool CanCloseFolder =>
-        FolderTutorialInactive || step == Step.WrapUp || step == Step.WrapUpEnd;
+        FolderTutorialInactive || step == Step.AlbumShortcuts || step == Step.WrapUp || step == Step.WrapUpEnd;
     public bool CanOpenMiddle =>
         !TutorialInputShield.IsActive && (FolderTutorialInactive || step == Step.Middle);
     public bool IsInspectingMiddle => step == Step.MiddleDetail;
@@ -170,6 +173,10 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
                 step = Step.ClearCondition;
                 ShowPortrait(false);
                 PlayLine(ClearConditionLine);
+                break;
+            case Step.AlbumShortcuts:
+                step = Step.WrapUp;
+                PlayLine(WrapUpLine1);
                 break;
             case Step.WrapUp:
                 step = Step.WrapUpEnd;
@@ -318,11 +325,9 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
             return false;
         }
 
-        // The file-folder part of the tutorial is over. Show the wrap-up
-        // dialogue before freeing the scene for normal play.
-        step = Step.WrapUp;
+        step = Step.AlbumShortcuts;
         ShowPortrait(false);
-        PlayLine(WrapUpLine1);
+        PlayLine(AlbumShortcutsLine);
         return true;
     }
 

@@ -4,22 +4,16 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Minimal GameScene controller for the current vertical slice.
-/// It exposes a temporary return button. The real level-complete condition is
-/// still undefined, so that button deliberately does NOT mark level 1 cleared;
-/// it only returns to the level-select screen. When the real condition exists,
-/// call <see cref="CompleteLevelAndReturn"/> from it.
-/// Escape also returns without marking the level cleared.
+/// Configures the desk tools and navigation shared by every level.
 /// </summary>
 public class LevelSceneController : MonoBehaviour
 {
     [SerializeField] private int levelNumber = 1;
     [SerializeField] private string levelSelectSceneName = LevelProgress.LevelSelectSceneName;
     [SerializeField] private string albumSceneName = "AlbumScene";
-    [SerializeField] private string completeButtonText = "Complete Level";
     [SerializeField] private GameObject clueNoticePrefab;
 
-    private Button completeButton;
+    private GameObject deskNavigation;
     private TutorialDialogueIntro tutorial;
     private CameraPhotoController photoCamera;
     private bool isLeaving;
@@ -40,6 +34,7 @@ public class LevelSceneController : MonoBehaviour
     private Color folderColor;
 
     internal bool IsFolderInUse => isFolderShown || isFolderSliding;
+    private bool CanLeaveDesk => !isLeaving && !cameraInUse && !IsFolderInUse && !TutorialInputShield.IsActive;
 
     private void Start()
     {
@@ -47,6 +42,9 @@ public class LevelSceneController : MonoBehaviour
         albumTool = transform.Find("Image Album")?.GetComponent<Image>();
         cameraTool = transform.Find("Image Camera")?.GetComponent<Image>();
         folderTool = transform.Find("Image File Foder")?.GetComponent<Image>();
+        AnchorDeskToolToLeft(albumTool);
+        AnchorDeskToolToLeft(cameraTool);
+        AnchorDeskToolToLeft(folderTool);
         if (albumTool != null) albumColor = albumTool.color;
         if (cameraTool != null) cameraColor = cameraTool.color;
         if (folderTool != null) folderColor = folderTool.color;
@@ -55,7 +53,7 @@ public class LevelSceneController : MonoBehaviour
         ConfigureAlbumButton();
         ConfigureFolderPanel();
         SetupOwnerListHover();
-        CreateCompleteButton();
+        CreateDeskNavigation();
         InitializeResultFlow();
         InitializePropDrag();
         InitializeCamera();
@@ -184,10 +182,15 @@ public class LevelSceneController : MonoBehaviour
 
     private void Update()
     {
-        if (!isLeaving && !photoCamera.IsOpen && !IsFolderInUse && !TutorialInputShield.IsActive && Input.GetKeyDown(KeyCode.Escape))
+        if (deskNavigation != null)
         {
-            ReturnToLevelSelect(false);
+            bool visible = !cameraInUse && !IsFolderInUse;
+            if (deskNavigation.activeSelf != visible)
+                deskNavigation.SetActive(visible);
         }
+
+        if (Input.GetKeyDown(KeyCode.Escape))
+            ReturnToLevelSelectWithoutCompleting();
     }
 
     public void CompleteLevelAndReturn()
@@ -195,13 +198,10 @@ public class LevelSceneController : MonoBehaviour
         ReturnToLevelSelect(true);
     }
 
-    /// <summary>
-    /// Temporary button path: return to the level select without granting a
-    /// clear, because level 1's real success condition is not implemented yet.
-    /// </summary>
     public void ReturnToLevelSelectWithoutCompleting()
     {
-        ReturnToLevelSelect(false);
+        if (CanLeaveDesk)
+            ReturnToLevelSelect(false);
     }
 
     public void OpenAlbum()
@@ -249,6 +249,24 @@ public class LevelSceneController : MonoBehaviour
         if (dim)
             color.a *= 0.45f;
         icon.color = color;
+    }
+
+    private static void AnchorDeskToolToLeft(Image icon)
+    {
+        if (icon == null)
+            return;
+
+        RectTransform rect = icon.rectTransform;
+        Vector2 min = rect.anchorMin;
+        Vector2 max = rect.anchorMax;
+        if (min.x != 0.5f || max.x != 0.5f)
+            return;
+
+        // Keep the authored position at the 1920px reference width.
+        Vector2 position = rect.anchoredPosition;
+        rect.anchorMin = new Vector2(0f, min.y);
+        rect.anchorMax = new Vector2(0f, max.y);
+        rect.anchoredPosition = position + Vector2.right * 960f;
     }
 
     private void ConfigureAlbumButton()
@@ -326,6 +344,8 @@ public class LevelSceneController : MonoBehaviour
         Image triggerImage = folderTrigger.GetComponent<Image>();
         if (triggerImage != null)
         {
+            folderTrigger.gameObject.SetActive(true);
+            triggerImage.enabled = true;
             triggerImage.raycastTarget = true;
         }
 
@@ -702,106 +722,61 @@ public class LevelSceneController : MonoBehaviour
         return c3 * t * t * t - c1 * t * t;
     }
 
-    private void CreateCompleteButton()
+    private void CreateDeskNavigation()
     {
-        if (completeButton != null)
-        {
+        Sprite artwork = Resources.Load<Sprite>("DeskNavigation");
+        if (artwork == null)
             return;
-        }
 
-        Canvas canvas = GetComponent<Canvas>();
-        if (canvas == null)
-        {
-            canvas = FindFirstObjectByType<Canvas>();
-        }
+        var bar = new GameObject("Desk Navigation", typeof(RectTransform), typeof(Image));
+        bar.layer = gameObject.layer;
+        var rect = (RectTransform)bar.transform;
+        rect.SetParent(transform, false);
+        rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.zero;
+        rect.anchoredPosition = new Vector2(0f, 36f);
+        rect.sizeDelta = new Vector2(204f, 70f);
 
-        RectTransform canvasRect = canvas != null ? canvas.transform as RectTransform : null;
-        if (canvasRect == null)
-        {
-            return;
-        }
+        Image image = bar.GetComponent<Image>();
+        image.sprite = artwork;
+        image.raycastTarget = false;
+        deskNavigation = bar;
 
-        Transform existing = canvasRect.Find("CompleteLevelButton");
-        GameObject buttonObject;
-        if (existing != null)
-        {
-            buttonObject = existing.gameObject;
-        }
-        else
-        {
-            buttonObject = new GameObject(
-                "CompleteLevelButton",
-                typeof(RectTransform),
-                typeof(CanvasRenderer),
-                typeof(Image),
-                typeof(Button));
-            buttonObject.transform.SetParent(canvasRect, false);
-        }
+        CreateDeskNavigationButton(rect, "Back to Level Select", 0f, ReturnToLevelSelectWithoutCompleting);
+        CreateDeskNavigationButton(rect, "Back to Main Menu", 0.5f, ReturnToMainMenu);
+    }
 
-        RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
-        buttonRect.anchorMin = new Vector2(1f, 1f);
-        buttonRect.anchorMax = new Vector2(1f, 1f);
-        buttonRect.pivot = new Vector2(1f, 1f);
-        buttonRect.anchoredPosition = new Vector2(-36f, -36f);
-        buttonRect.sizeDelta = new Vector2(292f, 82f);
+    private static void CreateDeskNavigationButton(RectTransform parent, string name, float left,
+        UnityEngine.Events.UnityAction action)
+    {
+        var item = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+        item.layer = parent.gameObject.layer;
+        var rect = (RectTransform)item.transform;
+        rect.SetParent(parent, false);
+        rect.anchorMin = new Vector2(left, 0f);
+        rect.anchorMax = new Vector2(left + 0.5f, 1f);
+        rect.offsetMin = new Vector2(5f, 5f);
+        rect.offsetMax = new Vector2(-5f, -5f);
 
-        Image buttonImage = buttonObject.GetComponent<Image>();
-        if (buttonImage == null)
-        {
-            buttonImage = buttonObject.AddComponent<Image>();
-        }
-
-        buttonImage.color = new Color(0.66f, 0.46f, 0.22f, 0.97f);
-
-        completeButton = buttonObject.GetComponent<Button>();
-        if (completeButton == null)
-        {
-            completeButton = buttonObject.AddComponent<Button>();
-        }
-
-        ColorBlock colors = completeButton.colors;
-        colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(1f, 0.94f, 0.82f, 1f);
-        colors.pressedColor = new Color(0.8f, 0.72f, 0.6f, 1f);
+        var button = item.GetComponent<Button>();
+        button.targetGraphic = item.GetComponent<Image>();
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        ColorBlock colors = button.colors;
+        colors.normalColor = Color.clear;
+        colors.highlightedColor = new Color(1f, 0.9f, 0.75f, 0.12f);
+        colors.pressedColor = new Color(0f, 0f, 0f, 0.27f);
         colors.selectedColor = colors.highlightedColor;
-        completeButton.colors = colors;
-        completeButton.targetGraphic = buttonImage;
-        completeButton.onClick.RemoveAllListeners();
-        completeButton.onClick.AddListener(ReturnToLevelSelectWithoutCompleting);
+        colors.fadeDuration = 0.08f;
+        button.colors = colors;
+        button.onClick.AddListener(action);
+    }
 
-        Transform labelTransform = buttonRect.Find("Text");
-        GameObject labelObject;
-        if (labelTransform != null)
-        {
-            labelObject = labelTransform.gameObject;
-        }
-        else
-        {
-            labelObject = new GameObject("Text", typeof(RectTransform), typeof(Text));
-            labelObject.transform.SetParent(buttonRect, false);
-        }
+    private void ReturnToMainMenu()
+    {
+        if (!CanLeaveDesk || !Application.CanStreamedLevelBeLoaded(StartMenu.MenuSceneName))
+            return;
 
-        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
-        labelRect.anchorMin = Vector2.zero;
-        labelRect.anchorMax = Vector2.one;
-        labelRect.offsetMin = Vector2.zero;
-        labelRect.offsetMax = Vector2.zero;
-
-        Text label = labelObject.GetComponent<Text>();
-        if (label == null)
-        {
-            label = labelObject.AddComponent<Text>();
-        }
-
-        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        label.fontSize = 28;
-        label.fontStyle = FontStyle.Bold;
-        label.alignment = TextAnchor.MiddleCenter;
-        label.color = new Color(0.99f, 0.95f, 0.86f, 1f);
-        label.text = completeButtonText;
-        label.raycastTarget = false;
-
-        buttonObject.transform.SetAsLastSibling();
+        isLeaving = true;
+        SceneFadeOverlay.FadeOutAndLoad(StartMenu.MenuSceneName, 0.2f);
     }
 
     private void ReturnToLevelSelect(bool markCompleted)

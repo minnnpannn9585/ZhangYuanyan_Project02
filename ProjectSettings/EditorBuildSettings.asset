@@ -27,9 +27,6 @@ EditorBuildSettings:
     path: Assets/Scenes/AlbumScene.unity
     guid: 85c0c8e5e5fba9945a732ab6b5c8f7ee
   - enabled: 1
-    path: Assets/Scenes/SettingSence.unity
-    guid: 01e79a8ec96fe8e4289aba49e33c9e9c
-  - enabled: 1
     path: Assets/Scenes/LoadingSence.unity
     guid: 9f3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e
   - enabled: 1

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -7,15 +6,11 @@ internal static class FinalInvestigation
 {
     internal const string MiddleScene = "MiddleTalkSence";
     internal const string EndingScene = "FinalTalkSence";
-    internal const int MaxPhotos = 12;
-    internal const int MaxThreads = 7;
-    internal const int MaxAttempts = 4;
     private const string StageKey = "FinalInvestigation.Stage";
     private const string AttemptsKey = "FinalInvestigation.Attempts";
     private const string ConfirmSeenKey = "FinalInvestigation.ConfirmAnimationPlayed";
     private const string ThreadResetKey = "FinalInvestigation.ThreadResetRequired";
     private const int InProgress = 1;
-    private const int Failed = 2;
     private const int Passed = 3;
 
     private static readonly (int Level, string Name)[] Expected =
@@ -39,13 +34,12 @@ internal static class FinalInvestigation
         "I need to take a closer look at the album, then connect the clues on the display board. Something doesn't add up."
     };
 
-    internal static bool Active => LevelProgress.IsCompleted(5) && PlayerPrefs.GetInt(StageKey) == InProgress;
-    internal static bool IsFailed => LevelProgress.IsCompleted(5) && PlayerPrefs.GetInt(StageKey) == Failed;
-    internal static bool RequiresThreadReset => PlayerPrefs.GetInt(ThreadResetKey) != 0;
+    internal static bool Active => LevelProgress.IsCompleted(5) && PlayerPrefs.GetInt(StageKey) != Passed;
+    internal static int ClueCount => Expected.Length;
 
     internal static void Begin()
     {
-        if (PlayerPrefs.GetInt(StageKey) == 0)
+        if (PlayerPrefs.GetInt(StageKey) != Passed)
             SetStage(InProgress);
     }
 
@@ -55,12 +49,6 @@ internal static class FinalInvestigation
         PlayerPrefs.DeleteKey(AttemptsKey);
         PlayerPrefs.DeleteKey(ConfirmSeenKey);
         PlayerPrefs.DeleteKey(ThreadResetKey);
-    }
-
-    internal static void SetThreadResetRequired(bool required)
-    {
-        PlayerPrefs.SetInt(ThreadResetKey, required ? 1 : 0);
-        PlayerPrefs.Save();
     }
 
     internal static bool MarkConfirmSeen()
@@ -73,15 +61,9 @@ internal static class FinalInvestigation
         return true;
     }
 
-    internal static bool RecordWrongAttempt()
-    {
-        int attempts = PlayerPrefs.GetInt(AttemptsKey) + 1;
-        PlayerPrefs.SetInt(AttemptsKey, attempts);
-        PlayerPrefs.Save();
-        return attempts >= MaxAttempts;
-    }
+    internal static void ResetConfirmCue() => PlayerPrefs.DeleteKey(ConfirmSeenKey);
 
-    internal static void Finish(bool success) => SetStage(success ? Passed : Failed);
+    internal static void Finish() => SetStage(Passed);
 
     private static void SetStage(int stage)
     {
@@ -131,79 +113,31 @@ internal static class FinalInvestigation
         }, 0f);
     }
 
-    internal static string Check(IReadOnlyList<(string From, string To)> links, out bool orderOnly)
+    internal static bool Matches(PhotoEvidence evidence, int step)
     {
-        orderOnly = false;
-        var photos = new List<string>();
-        var evidence = new Dictionary<string, PhotoEvidence>();
-        foreach (var link in links)
-        {
-            AddPhoto(link.From);
-            AddPhoto(link.To);
-        }
-
-        // First match the set of photos to distinct clues regardless of link order.
-        // A single frame containing two clues still only occupies one photo slot.
-        var assigned = new int[Expected.Length];
-        for (int i = 0; i < assigned.Length; i++)
-            assigned[i] = -1;
-
-        var wrongPhotos = new List<int>();
-        for (int i = 0; i < photos.Count; i++)
-        {
-            if (!Match(i, new bool[Expected.Length]))
-                wrongPhotos.Add(i + 1);
-        }
-        if (wrongPhotos.Count != 0)
-            return "Something seems off. " + Describe(wrongPhotos, "photo");
-        if (photos.Count < Expected.Length)
-            return "Something seems off. I only linked " + photos.Count + " different photos. I need eight.";
-
-        var wrongThreads = new List<int>();
-        for (int i = 0; i < links.Count; i++)
-        {
-            var link = links[i];
-            if (!Matches(link.From, i) || !Matches(link.To, i + 1) ||
-                (i > 0 && links[i - 1].To != link.From))
-                wrongThreads.Add(i + 1);
-        }
-        orderOnly = wrongThreads.Count != 0;
-        return orderOnly ? "Something seems off. " + Describe(wrongThreads, "thread") : null;
-
-        void AddPhoto(string path)
-        {
-            if (!evidence.ContainsKey(path))
-            {
-                photos.Add(path);
-                evidence.Add(path, PhotoStorage.ReadEvidence(path));
-            }
-        }
-
-        bool Matches(string path, int clue) => evidence[path]?.HasClue(Expected[clue].Level, Expected[clue].Name) == true;
-
-        bool Match(int photo, bool[] visited)
-        {
-            for (int i = 0; i < Expected.Length; i++)
-            {
-                if (visited[i] || !Matches(photos[photo], i))
-                    continue;
-                visited[i] = true;
-                if (assigned[i] < 0 || Match(assigned[i], visited))
-                {
-                    assigned[i] = photo;
-                    return true;
-                }
-            }
+        var expected = Expected[step];
+        if (evidence?.Level != expected.Level)
             return false;
-        }
+        return evidence.HasClue(expected.Level, expected.Name) ||
+            (expected.Name == PhotoEvidence.Ticket && evidence.Objects?.Contains(PhotoEvidence.Ticket) == true);
     }
 
-    private static string Describe(List<int> numbers, string kind)
+    internal static bool ShowsTarget(PhotoEvidence evidence, int step)
     {
-        if (numbers.Count == 1)
-            return "Could it be " + kind + " " + numbers[0] + "?";
-        string last = numbers[numbers.Count - 1].ToString();
-        numbers.RemoveAt(numbers.Count - 1);
-        return "Could it be " + kind + "s " + string.Join(", ", numbers) + " and " + last + "?";
+        var expected = Expected[step];
+        return evidence?.Level == expected.Level &&
+            (evidence.Objects?.Contains(expected.Name) == true ||
+                (expected.Name == PhotoEvidence.Locket &&
+                 evidence.Objects?.Contains(PhotoEvidence.LocketPhotograph) == true));
+    }
+
+    internal static bool MatchesAnotherClue(PhotoEvidence evidence, int step)
+    {
+        for (int i = 0; i < Expected.Length; i++)
+        {
+            if (i != step && Matches(evidence, i))
+                return true;
+        }
+        return false;
     }
 }

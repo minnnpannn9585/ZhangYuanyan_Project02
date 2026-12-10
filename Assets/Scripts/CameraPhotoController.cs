@@ -161,6 +161,11 @@ public class CameraPhotoController : MonoBehaviour
         preview.fontStyle = source.fontStyle;
         preview.fontSize = source.fontSize;
         preview.alignment = source.alignment;
+        preview.horizontalOverflow = source.horizontalOverflow;
+        preview.verticalOverflow = source.verticalOverflow;
+        preview.resizeTextForBestFit = source.resizeTextForBestFit;
+        preview.resizeTextMinSize = source.resizeTextMinSize;
+        preview.resizeTextMaxSize = source.resizeTextMaxSize;
         preview.text = source.text;
         preview.raycastTarget = false;
         deskGraphics.Add((source, preview));

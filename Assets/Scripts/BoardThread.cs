@@ -88,6 +88,15 @@ public sealed class BoardThread : MaskableGraphic, IPointerClickHandler
         UpdateCurve();
     }
 
+    internal void Tug()
+    {
+        if (!hasShape)
+            return;
+        deflection = Vector2.up * Mathf.Min(18f, length * 0.10f);
+        velocity = Vector2.down * 24f;
+        UpdateCurve();
+    }
+
     private void UpdateCurve()
     {
         float horizontal = to.x - from.x;

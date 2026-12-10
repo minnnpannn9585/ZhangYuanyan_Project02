@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -18,7 +19,8 @@ public class AlbumSceneController : MonoBehaviour
     private const float VerticalSpacing = 20f;
     private const float TopRowY = 300f;
     private const float LeftMargin = 40f;
-    private const float DetailSize = 560f;
+    private const float DetailPhotoScale = 2.45f;
+    private const float DetailMargin = 24f;
     private const float CancelSize = 72f;
     private const float ScrollWheelStep = 90f;
     private const float ScrollbarHeight = 214f;
@@ -40,6 +42,8 @@ public class AlbumSceneController : MonoBehaviour
     private RectTransform detailPhotoRoot;
     private GameObject detailPhotoInstance;
     private Text detailObjectName;
+    private RectTransform detailLayout;
+    private Rect detailBounds;
     private Image detailBackground;
     private Image detailVignette;
     private Sprite detailBackgroundSprite;
@@ -49,6 +53,10 @@ public class AlbumSceneController : MonoBehaviour
     private bool isOpeningDetail;
     private bool isClosingDetail;
     private bool closeRequestedDuringOpen;
+    private bool detailFromBoard;
+    private RectTransform detailSourceThumbnail;
+    private CanvasGroup detailLabelOpacity;
+    private GameObject detailCloseCatcher;
     private AlbumBoardController albumBoard;
     private Coroutine detailOpening;
 
@@ -125,8 +133,7 @@ public class AlbumSceneController : MonoBehaviour
             stepX,
             stepY));
 
-        CreateDetailView(parent, wrapperTemplate);
-        ConfigureSelectionButton(FindAlbumUi(parent, "delete"), DeleteSelectedPhotos);
+        CreateDetailView(parent, slotSize);
         albumBoard?.PlaceIconAboveAlbumPhotos();
     }
 
@@ -393,61 +400,6 @@ public class AlbumSceneController : MonoBehaviour
         rect.offsetMax = offsetMax;
         edge.color = color;
         edge.raycastTarget = false;
-    }
-
-    private static GameObject FindAlbumUi(Transform parent, string objectName)
-    {
-        if (parent != null)
-        {
-            Transform direct = parent.Find(objectName);
-            if (direct != null)
-            {
-                return direct.gameObject;
-            }
-        }
-
-        Transform[] transforms = FindObjectsByType<Transform>(
-            FindObjectsInactive.Include,
-            FindObjectsSortMode.None);
-        foreach (Transform transform in transforms)
-        {
-            if (transform.name == objectName)
-            {
-                return transform.gameObject;
-            }
-        }
-
-        return null;
-    }
-
-    private static void ConfigureSelectionButton(GameObject target, UnityEngine.Events.UnityAction action)
-    {
-        if (target == null)
-        {
-            return;
-        }
-
-        Image image = target.GetComponent<Image>();
-        if (image != null)
-        {
-            image.raycastTarget = true;
-            Texture2D texture = image.sprite != null ? image.sprite.texture : null;
-            if (texture != null && texture.isReadable)
-            {
-                image.alphaHitTestMinimumThreshold = 0.1f;
-            }
-        }
-
-        Button button = target.GetComponent<Button>();
-        if (button == null)
-        {
-            button = target.AddComponent<Button>();
-        }
-
-        button.targetGraphic = image;
-        button.transition = Selectable.Transition.None;
-        button.onClick.RemoveAllListeners();
-        button.onClick.AddListener(action);
     }
 
     private static Sprite GetRoundedScrollbarSprite()
@@ -763,8 +715,9 @@ public class AlbumSceneController : MonoBehaviour
         return slot;
     }
 
-    private void CreateDetailView(Transform parent, GameObject template)
+    private void CreateDetailView(Transform parent, Vector2 slotSize)
     {
+        Vector2 detailSize = slotSize * DetailPhotoScale;
         GameObject root = new GameObject(
             "PhotoDetailView",
             typeof(RectTransform),
@@ -782,6 +735,9 @@ public class AlbumSceneController : MonoBehaviour
         dim.color = new Color(0.2f, 0.2f, 0.2f, 0.55f);
         dim.raycastTarget = true;
         detailBackground = dim;
+        var outsideClick = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+        outsideClick.callback.AddListener(data => CloseBoardPhotoFromOutside((PointerEventData)data));
+        root.AddComponent<EventTrigger>().triggers.Add(outsideClick);
 
         detailCanvasGroup = root.AddComponent<CanvasGroup>();
         detailCanvasGroup.alpha = 0f;
@@ -808,18 +764,24 @@ public class AlbumSceneController : MonoBehaviour
         vignetteImage.raycastTarget = false;
         detailVignette = vignetteImage;
 
+        detailLayout = new GameObject("Detail Layout", typeof(RectTransform)).GetComponent<RectTransform>();
+        detailLayout.SetParent(rootRect, false);
+        detailLayout.anchorMin = detailLayout.anchorMax = new Vector2(0.5f, 0.5f);
+        detailLayout.sizeDelta = Vector2.zero;
+
         GameObject photoRoot = new GameObject("DetailPhotoRoot", typeof(RectTransform));
-        photoRoot.transform.SetParent(rootRect, false);
+        photoRoot.transform.SetParent(detailLayout, false);
 
         detailPhotoRoot = photoRoot.GetComponent<RectTransform>();
         detailPhotoRoot.anchorMin = new Vector2(0.5f, 0.5f);
         detailPhotoRoot.anchorMax = new Vector2(0.5f, 0.5f);
         detailPhotoRoot.pivot = new Vector2(0.5f, 0.5f);
-        detailPhotoRoot.sizeDelta = new Vector2(DetailSize, DetailSize);
+        detailPhotoRoot.sizeDelta = detailSize;
         detailPhotoRoot.anchoredPosition = Vector2.zero;
-        float photoBottom = (wrapperFrameUv.y - 0.5f) * DetailSize;
+        float photoBottom = (wrapperFrameUv.y - 0.5f) * detailSize.y;
         detailObjectName = FeatheredNotice.Create(detailPhotoRoot, "Photographed Objects",
-            new Vector2(610f, 85f), new Vector2(0f, photoBottom - 45f), albumBoard?.ToolFont);
+            new Vector2(610f, 74f), new Vector2(0f, photoBottom - 42f), albumBoard?.ToolFont,
+            softenEnds: true);
 
         GameObject cancel = new GameObject(
             "Image cancel",
@@ -827,7 +789,7 @@ public class AlbumSceneController : MonoBehaviour
             typeof(CanvasRenderer),
             typeof(Image),
             typeof(Button));
-        cancel.transform.SetParent(rootRect, false);
+        cancel.transform.SetParent(detailLayout, false);
 
         RectTransform cancelRect = cancel.GetComponent<RectTransform>();
         cancelRect.anchorMin = new Vector2(0.5f, 0.5f);
@@ -835,8 +797,8 @@ public class AlbumSceneController : MonoBehaviour
         cancelRect.pivot = new Vector2(0.5f, 0.5f);
         cancelRect.sizeDelta = new Vector2(CancelSize, CancelSize);
         cancelRect.anchoredPosition = new Vector2(
-            (wrapperFrameUv.z - 0.5f) * DetailSize + 20f,
-            (wrapperFrameUv.w - 0.5f) * DetailSize + 20f);
+            (wrapperFrameUv.z - 0.5f) * detailSize.x + 20f,
+            (wrapperFrameUv.w - 0.5f) * detailSize.y + 20f);
 
         Image cancelImage = cancel.GetComponent<Image>();
         cancelImage.raycastTarget = true;
@@ -890,7 +852,7 @@ public class AlbumSceneController : MonoBehaviour
             typeof(CanvasRenderer),
             typeof(Image),
             typeof(Button));
-        closeCatcher.transform.SetParent(rootRect, false);
+        closeCatcher.transform.SetParent(detailLayout, false);
         closeCatcher.transform.SetAsLastSibling();
 
         RectTransform catcherRect = closeCatcher.GetComponent<RectTransform>();
@@ -908,19 +870,74 @@ public class AlbumSceneController : MonoBehaviour
         catcherButton.targetGraphic = catcherImage;
         catcherButton.transition = Selectable.Transition.None;
         catcherButton.onClick.AddListener(ForceCloseDetailImmediate);
+        detailCloseCatcher = closeCatcher;
 
         root.SetActive(false);
         detailRoot = root;
+        RectTransform notice = (RectTransform)detailObjectName.transform.parent;
+        detailLabelOpacity = notice.gameObject.AddComponent<CanvasGroup>();
+        Vector2 frameMin = Vector2.Scale(new Vector2(wrapperFrameUv.x, wrapperFrameUv.y) - Vector2.one * 0.5f, detailSize);
+        Vector2 frameMax = Vector2.Scale(new Vector2(wrapperFrameUv.z, wrapperFrameUv.w) - Vector2.one * 0.5f, detailSize);
+        Vector2 min = Vector2.Min(frameMin, notice.anchoredPosition - notice.sizeDelta * 0.5f);
+        Vector2 max = Vector2.Max(frameMax, notice.anchoredPosition + notice.sizeDelta * 0.5f);
+        max = Vector2.Max(max, cancelRect.anchoredPosition + cancelRect.sizeDelta * 0.5f);
+        detailBounds = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        FitDetailLayout();
     }
 
-    private void OpenDetail(string photoPath)
+    private void OnRectTransformDimensionsChange()
     {
-        if (AlbumInputBlocked || detailRoot == null || detailPhotoRoot == null)
+        FitDetailLayout();
+    }
+
+    private void FitDetailLayout()
+    {
+        if (detailLayout == null || detailBounds.width <= 0f || detailBounds.height <= 0f)
+            return;
+
+        Vector2 available = ((RectTransform)detailLayout.parent).rect.size - Vector2.one * (DetailMargin * 2f);
+        float scale = Mathf.Clamp(Mathf.Min(available.x / detailBounds.width, available.y / detailBounds.height), 0.1f, 1f);
+        detailLayout.localScale = Vector3.one * scale;
+        detailLayout.anchoredPosition = -detailBounds.center * scale;
+    }
+
+    internal void OpenBoardPhotoDetail(string photoPath, RectTransform thumbnail)
+    {
+        OpenDetail(photoPath, thumbnail);
+    }
+
+    private void OpenDetail(string photoPath, RectTransform sourceThumbnail = null)
+    {
+        bool fromBoard = sourceThumbnail != null;
+        if (IsViewingPhoto || (!fromBoard && AlbumInputBlocked) || detailRoot == null || detailPhotoRoot == null)
         {
             return;
         }
 
+        detailFromBoard = fromBoard;
+        detailSourceThumbnail = sourceThumbnail;
+        detailCloseCatcher.SetActive(!fromBoard);
         detailOpening = StartCoroutine(OpenDetailRoutine(photoPath));
+    }
+
+    private void CloseBoardPhotoFromOutside(PointerEventData data)
+    {
+        if (!detailFromBoard || data.button != PointerEventData.InputButton.Left || data.dragging)
+            return;
+
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            detailPhotoRoot, data.position, data.pressEventCamera, out Vector2 localPoint))
+            return;
+        if (!DetailFrameRect().Contains(localPoint))
+            CloseDetail();
+    }
+
+    private Rect DetailFrameRect()
+    {
+        Rect photoRect = detailPhotoRoot.rect;
+        Vector2 min = photoRect.min + Vector2.Scale(photoRect.size, new Vector2(wrapperFrameUv.x, wrapperFrameUv.y));
+        Vector2 max = photoRect.min + Vector2.Scale(photoRect.size, new Vector2(wrapperFrameUv.z, wrapperFrameUv.w));
+        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
     }
 
     private IEnumerator OpenDetailRoutine(string photoPath)
@@ -949,20 +966,25 @@ public class AlbumSceneController : MonoBehaviour
         detailPhotoInstance = CreatePhotoSlot(
             detailPhotoRoot,
             wrapperTemplate,
-            new Vector2(DetailSize, DetailSize),
+            ((RectTransform)wrapperTemplate.transform).sizeDelta,
             Vector2.zero,
             photoPath);
+        detailPhotoInstance.transform.localScale = Vector3.one * DetailPhotoScale;
+        detailPhotoRoot.anchoredPosition = Vector2.zero;
+        detailPhotoRoot.localRotation = Quaternion.identity;
+        detailLabelOpacity.alpha = 1f;
         PhotoEvidence evidence = PhotoStorage.ReadEvidence(photoPath);
         detailObjectName.text = evidence?.Objects == null
-            ? "Photo taken before object labels were available"
+            ? "No item labels saved for this photo"
             : evidence.Objects.Count == 0 ? "No item in frame" : string.Join("  ·  ", evidence.Objects);
 
         detailRoot.SetActive(true);
         detailRoot.transform.SetAsLastSibling();
+        FitDetailLayout();
 
         if (imageCancelButton != null)
         {
-            imageCancelButton.SetActive(true);
+            imageCancelButton.SetActive(!detailFromBoard);
         }
 
         if (detailCanvasGroup != null)
@@ -1074,12 +1096,11 @@ public class AlbumSceneController : MonoBehaviour
             {
                 albumBoard.PinPhoto(entry.Path);
             }
-
             ClearSelection();
             return;
         }
 
-        if (Input.GetKeyDown(KeyCode.D) && selectedEntries.Count > 0)
+        if (Input.GetKeyDown(KeyCode.Delete) && selectedEntries.Count > 0)
         {
             DeleteSelectedPhotos();
         }
@@ -1232,7 +1253,7 @@ public class AlbumSceneController : MonoBehaviour
 
             if (RectTransformUtility.RectangleContainsScreenPoint(entry.Rect, pointer, null))
             {
-                if (Input.GetKey(KeyCode.S))
+                if (entry.Selected || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift))
                 {
                     ToggleSelection(entry);
                 }
@@ -1335,26 +1356,21 @@ public class AlbumSceneController : MonoBehaviour
             detailCanvasGroup.blocksRaycasts = true;
         }
 
-        const float duration = 0.16f;
-        float timer = 0f;
-        Vector3 startScale = detailPhotoRoot != null
-            ? detailPhotoRoot.localScale
-            : Vector3.one;
-
-        while (timer < duration)
+        if (detailFromBoard)
         {
-            timer += Time.unscaledDeltaTime;
-            float progress = Mathf.Clamp01(timer / duration);
-            float eased = Mathf.SmoothStep(0f, 1f, progress);
-
-            SetBackdropAlpha(1f - eased);
-
-            if (detailPhotoRoot != null)
+            yield return AnimateBoardPhotoReturn();
+        }
+        else
+        {
+            const float duration = 0.16f;
+            Vector3 startScale = detailPhotoRoot.localScale;
+            for (float timer = 0f; timer < duration; timer += Time.unscaledDeltaTime)
             {
+                float eased = Mathf.SmoothStep(0f, 1f, timer / duration);
+                SetBackdropAlpha(1f - eased);
                 detailPhotoRoot.localScale = Vector3.Lerp(startScale, Vector3.one * 0.94f, eased);
+                yield return null;
             }
-
-            yield return null;
         }
 
         if (detailRoot != null)
@@ -1376,6 +1392,8 @@ public class AlbumSceneController : MonoBehaviour
 
         if (detailPhotoRoot != null)
         {
+            detailPhotoRoot.anchoredPosition = Vector2.zero;
+            detailPhotoRoot.localRotation = Quaternion.identity;
             detailPhotoRoot.localScale = Vector3.one;
         }
 
@@ -1386,7 +1404,47 @@ public class AlbumSceneController : MonoBehaviour
         }
 
         ClearDetailBackground();
+        detailSourceThumbnail = null;
         isClosingDetail = false;
+    }
+
+    private IEnumerator AnimateBoardPhotoReturn()
+    {
+        const float duration = 0.36f;
+        var photoOpacity = detailPhotoInstance.AddComponent<CanvasGroup>();
+        Vector2 start = detailPhotoRoot.anchoredPosition;
+        Vector3 startScale = detailPhotoRoot.localScale;
+        Vector2 targetPosition = start;
+        float targetScale = 0.88f;
+        Quaternion targetRotation = Quaternion.identity;
+
+        if (detailSourceThumbnail != null)
+        {
+            Rect frame = DetailFrameRect();
+            Rect source = detailSourceThumbnail.rect;
+            Vector3 right = detailLayout.InverseTransformVector(
+                detailSourceThumbnail.TransformVector(Vector3.right));
+            Vector2 sourceCenter = detailLayout.InverseTransformPoint(
+                detailSourceThumbnail.TransformPoint(source.center));
+            targetScale = right.magnitude * Mathf.Min(source.width / frame.width, source.height / frame.height);
+            targetRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(right.y, right.x) * Mathf.Rad2Deg);
+            Vector2 centerOffset = targetRotation * (frame.center * targetScale);
+            targetPosition = sourceCenter - centerOffset;
+        }
+
+        for (float time = 0f; time < duration; time += Time.unscaledDeltaTime)
+        {
+            float progress = time / duration;
+            float eased = Mathf.SmoothStep(0f, 1f, progress);
+            detailPhotoRoot.anchoredPosition = Vector2.Lerp(start, targetPosition, eased);
+            detailPhotoRoot.localScale = Vector3.Lerp(startScale, Vector3.one * targetScale, eased);
+            detailPhotoRoot.localRotation = Quaternion.Slerp(Quaternion.identity, targetRotation, eased);
+            detailLabelOpacity.alpha = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(progress / 0.45f));
+            SetBackdropAlpha(1f - eased);
+            photoOpacity.alpha = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 0.98f, progress));
+            yield return null;
+        }
+        photoOpacity.alpha = 0f;
     }
 
     private void SetBackdropAlpha(float alpha)

@@ -6,7 +6,6 @@ using UnityEngine.UI;
 /// <summary>Navigation and playback controls for the story scene.</summary>
 public sealed class StoryControls : MonoBehaviour
 {
-    internal const string SettingsSceneName = "SettingSence";
     private readonly List<Image> controls = new List<Image>();
     private Canvas canvas;
     private Image autoOff;
@@ -26,7 +25,6 @@ public sealed class StoryControls : MonoBehaviour
         canvas = GetComponent<Canvas>();
         if (gameObject.scene.name != TutorialDialogueIntro.IntroTalkSceneName)
             return;
-        Bind("setting", () => Navigate(SettingsSceneName), true);
         Bind("menu", () => Navigate(StartMenu.MenuSceneName), true);
         Bind("load", SaveAndOpen, true);
         autoOff = Bind("auto1", ToggleAuto, false);

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Sprites;
 using UnityEngine.UI;
 
 internal sealed class TrainTicketClue : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
@@ -14,6 +15,7 @@ internal sealed class TrainTicketClue : MonoBehaviour, IBeginDragHandler, IDragH
     private RectTransform desk;
     private RectTransform bundleRect;
     private RectTransform ticket;
+    private Image ticketImage;
     private NotebookPullHint hint;
     private Action onExtracted;
     private Gesture gesture;
@@ -36,13 +38,12 @@ internal sealed class TrainTicketClue : MonoBehaviour, IBeginDragHandler, IDragH
         GetComponent<Image>().raycastPadding = new Vector4(stackSize.x * BundleArt.xMin, stackSize.y * BundleArt.yMin,
             stackSize.x * (1f - BundleArt.xMax), stackSize.y * (1f - BundleArt.yMax));
 
-        Image ticketImage = new GameObject("关卡五 抽出的车票", typeof(Image)).GetComponent<Image>();
+        ticketImage = new GameObject("关卡五 抽出的车票", typeof(Image)).GetComponent<Image>();
         ticketImage.sprite = artwork;
         ticket = ticketImage.rectTransform;
         ticket.SetParent(desk, false);
         ticket.anchorMin = ticket.anchorMax = Vector2.one * 0.5f;
-        float width = Mathf.Min(396f, desk.rect.width * 0.24f);
-        ticket.sizeDelta = new Vector2(width, width * artwork.rect.height / artwork.rect.width);
+        SizeTicketToBundle();
         ticketImage.raycastTarget = false;
         ticket.gameObject.SetActive(false);
         var drag = ticket.gameObject.AddComponent<EventTrigger>();
@@ -194,6 +195,7 @@ internal sealed class TrainTicketClue : MonoBehaviour, IBeginDragHandler, IDragH
     {
         extracted = animating = true;
         hint.gameObject.SetActive(false);
+        SizeTicketToBundle();
         Vector2 origin = desk.InverseTransformPoint(bundleRect.position);
         Vector2 half = ticket.rect.size * 0.5f;
         float bundleRight = desk.InverseTransformPoint(bundleRect.TransformPoint(bundleRect.rect.xMax, 0f, 0f)).x;
@@ -224,6 +226,17 @@ internal sealed class TrainTicketClue : MonoBehaviour, IBeginDragHandler, IDragH
         image.raycastTarget = true;
         animating = false;
         onExtracted?.Invoke();
+    }
+
+    private void SizeTicketToBundle()
+    {
+        Sprite artwork = ticketImage.sprite;
+        Vector4 padding = DataUtility.GetPadding(artwork);
+        float visibleWidth = Mathf.Max(1f, artwork.rect.width - padding.x - padding.z);
+        Vector3 stackWidth = bundleRect.TransformVector(Vector3.right * (bundleRect.rect.width * BundleArt.width));
+        float paperWidth = desk.InverseTransformVector(stackWidth).magnitude;
+        float scale = Mathf.Min(paperWidth / visibleWidth, desk.rect.width * 0.34f / artwork.rect.width);
+        ticket.sizeDelta = artwork.rect.size * scale;
     }
 
     private Vector2 DeskPoint(Vector2 screen, Camera eventCamera)

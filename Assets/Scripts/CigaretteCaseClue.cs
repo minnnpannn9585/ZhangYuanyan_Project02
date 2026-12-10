@@ -33,7 +33,6 @@ public sealed class CigaretteCaseClue : MonoBehaviour
     private ClueGestureArrow swipeHint;
     private ClueGestureArrow turnHint;
     private Material foldMaterial;
-    private Material revealMaterial;
     private Sprite stripSprite;
     private Action onCaseOpened;
     private Vector2 paperPosition;
@@ -104,10 +103,6 @@ public sealed class CigaretteCaseClue : MonoBehaviour
             new Vector2(0.575f, 0.862f));
         AddInk(fold.rectTransform, "PAID", new Vector2(0.752f, 0.853f), 18, -5f);
         AddCalendarNotice(readingSize);
-        // Leave the handwritten 还清 visible for the final investigation photograph.
-        revealMaterial = LocalizePaper(reveal, Vector4.zero,
-            new Vector4(0.343f, 0.711f, 0.695f, 0.808f), new Vector2(0.36f, 0.72f));
-        AddInk(reveal.rectTransform, "Thanks to the village chief", new Vector2(0.465f, 0.723f), 14, -2f);
 
         swipeHint = CreateArrow("Swipe Right Hint", fold.rectTransform, new Vector2(165f, 52f), false);
         swipeHint.rectTransform.anchorMin = swipeHint.rectTransform.anchorMax = new Vector2(0.50f, 0.64f);
@@ -465,6 +460,5 @@ public sealed class CigaretteCaseClue : MonoBehaviour
     {
         if (stripSprite != null) Destroy(stripSprite);
         if (foldMaterial != null) Destroy(foldMaterial);
-        if (revealMaterial != null) Destroy(revealMaterial);
     }
 }

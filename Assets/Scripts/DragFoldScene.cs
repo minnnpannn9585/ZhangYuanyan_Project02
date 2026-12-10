@@ -26,6 +26,7 @@ public class DragFoldScene : MonoBehaviour
     [SerializeField] private bool showDividerGuide = false;
 
     private bool initialized;
+    private readonly List<Sprite> framedArtwork = new List<Sprite>();
     private Text clueSubtitle;
     private CanvasGroup cluePanel;
     private CanvasGroup clueText;
@@ -104,6 +105,7 @@ public class DragFoldScene : MonoBehaviour
             }
 
             string key = child.name;
+            FrameEnglishArtwork(image);
             if (key == "关卡一 合照1-1" || key == "关卡四 折叠刀打开" || key == "关卡五 存折1-1" ||
                 key == "关卡五 创口贴1-1" || key == "关卡五 项链1-1" ||
                 key == "关卡五 项链照片正面" || key == "关卡五 项链照片反面")
@@ -311,6 +313,45 @@ public class DragFoldScene : MonoBehaviour
         {
             CreateDivider(canvasRect, split);
         }
+    }
+
+    private void FrameEnglishArtwork(Image image)
+    {
+        Sprite source = image.sprite;
+        if (source == null)
+            return;
+
+        // The new layout exports contain canvas margins. Crop them in sprite space
+        // so the authored desk placement and the gesture hit areas still line up.
+        Rect frame;
+        switch (source.name)
+        {
+            case "报纸":
+                frame = Rect.MinMaxRect(0.302f, 0.303f, 0.603f, 0.827f);
+                break;
+            case "车票":
+                frame = Rect.MinMaxRect(0.210f, 0.036f, 0.744f, 0.973f);
+                break;
+            case "医院病历门诊":
+                frame = Rect.MinMaxRect(0.277f, 0.132f, 0.725f, 0.935f);
+                break;
+            case "0ccef913637a88249022ab902fddcbdb.jpg-1":
+                frame = Rect.MinMaxRect(0.227f, 0f, 0.775f, 1f);
+                break;
+            default:
+                return;
+        }
+
+        Sprite framed = DeskPropArt.Crop(source, frame);
+        framed.name = source.name;
+        image.sprite = framed;
+        framedArtwork.Add(framed);
+    }
+
+    private void OnDestroy()
+    {
+        foreach (Sprite sprite in framedArtwork)
+            Destroy(sprite);
     }
 
     private void InitializeLevelFiveArtwork(DragFoldItem item, Image image, Dictionary<string, Image> props)

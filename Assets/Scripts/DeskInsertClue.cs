@@ -84,6 +84,7 @@ internal sealed class DeskInsertClue : MonoBehaviour
         DeskPropArt.HitArea(piece, insertArt);
         pieceArtwork = DeskPropArt.Artwork(piece);
         front = DeskPropArt.Crop(front, PortraitCrop);
+        front.name = portrait.sprite.name;
         back = DeskPropArt.Crop(reverse, PortraitCrop);
         back.name = reverse.name;
         pieceArtwork.sprite = front;

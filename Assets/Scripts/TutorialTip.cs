@@ -36,7 +36,7 @@ public sealed class TutorialTip : MonoBehaviour
     public void ShowAtUpperRight(RectTransform icon)
     {
         gameObject.SetActive(true);
-        rect.anchoredPosition = icon.anchoredPosition + new Vector2(40f, 43f);
+        rect.position = icon.position + rect.parent.TransformVector(new Vector3(40f, 43f, 0f));
         rect.localScale = baseScale;
         rect.SetAsLastSibling();
         shownAt = Time.unscaledTime;
