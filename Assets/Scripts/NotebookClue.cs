@@ -95,6 +95,34 @@ public sealed class NotebookClue : MonoBehaviour
         AddEvent(certificate.gameObject, EventTriggerType.BeginDrag, BeginMoveCertificate);
         AddEvent(certificate.gameObject, EventTriggerType.Drag, MoveCertificate);
         AddEvent(certificate.gameObject, EventTriggerType.EndDrag, EndMoveCertificate);
+        item.SaveClue = saved =>
+        {
+            saved.step = (int)state;
+            saved.flags = certificate.gameObject.activeSelf ? 1 : 0;
+            saved.firstPiece = corner.rectTransform.anchoredPosition;
+            saved.secondPiece = certificate.rectTransform.anchoredPosition;
+        };
+        item.RestoreClue = saved =>
+        {
+            state = (PageState)saved.step;
+            if (state != PageState.Extracted)
+                return;
+
+            originalCorner.gameObject.SetActive(false);
+            RectTransform fragment = corner.rectTransform;
+            fragment.SetParent(desk, true);
+            fragment.anchorMin = fragment.anchorMax = Vector2.one * 0.5f;
+            fragment.anchoredPosition = saved.firstPiece;
+            fragment.localRotation *= Quaternion.Euler(0f, 0f, -11f);
+            fragment.SetAsLastSibling();
+            corner.gameObject.SetActive(true);
+            cornerOpacity.alpha = 1f;
+            certificate.rectTransform.anchoredPosition = (saved.flags & 1) != 0
+                ? saved.secondPiece : CertificatePosition();
+            certificate.rectTransform.SetAsLastSibling();
+            certificate.gameObject.SetActive(true);
+            certificateOpacity.alpha = 1f;
+        };
     }
 
     private void LateUpdate()
@@ -169,13 +197,18 @@ public sealed class NotebookClue : MonoBehaviour
             certificate.rectTransform.SetAsLastSibling();
     }
 
-    private IEnumerator RevealCertificate()
+    private Vector2 CertificatePosition()
     {
         Vector2 center = desk.InverseTransformPoint(notebook.position);
         Vector2 halfSize = certificate.rectTransform.rect.size * 0.5f;
         float gap = halfSize.x + 205f;
         float side = center.x + gap + halfSize.x <= desk.rect.xMax ? 1f : -1f;
-        certificate.rectTransform.anchoredPosition = ClampToDesk(center + Vector2.right * side * gap, halfSize);
+        return ClampToDesk(center + Vector2.right * side * gap, halfSize);
+    }
+
+    private IEnumerator RevealCertificate()
+    {
+        certificate.rectTransform.anchoredPosition = CertificatePosition();
         certificate.rectTransform.SetAsLastSibling();
         certificate.gameObject.SetActive(true);
         const float duration = 0.42f;

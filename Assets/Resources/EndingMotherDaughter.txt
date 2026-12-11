@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 320" role="img" aria-labelledby="heart-title heart-description">
+  <title id="heart-title">Mother and daughter</title>
+  <desc id="heart-description">A mother with a low bun bends slightly toward her daughter. Their hands nearly meet and a fine thread joins two hearts between them.</desc>
+  <g id="linework" fill="none" stroke="#fff" stroke-width="2.35" stroke-linecap="butt" stroke-linejoin="round">
+    <g id="mother">
+      <path id="mother-bun" d="M 88 75 C 75 73 65 81 61 91 C 55 106 63 122 79 125 C 83 126 87 126 91 125"/>
+      <path id="mother-hair" d="M 169 89 C 166 64 145 50 123 51 C 98 52 82 70 84 97 C 85 119 95 139 109 151 C 111 142 112 135 110 129 C 107 121 109 113 117 109 C 129 104 145 95 152 82 C 155 86 161 89 169 89 Z"/>
+      <path id="mother-profile" d="M 169 89 C 169 100 170 105 176 112 C 181 118 182 120 179 123 C 176 125 172 125 168 126 C 168 131 166 141 160 149 C 153 158 141 158 131 152 C 122 147 115 139 110 129"/>
+      <path id="mother-eyelid" d="M 153 111 C 157 114 162 114 165 110"/>
+      <path id="mother-smile" d="M 155 138 C 160 140 164 139 167 136"/>
+      <path id="mother-bodice" d="M 117 143 C 119 159 113 171 100 179 C 73 189 45 204 34 237 C 30 250 27 265 25 278 C 59 276 84 271 107 260 C 119 252 128 242 137 232 C 146 222 154 218 164 218 C 172 218 178 222 185 223 C 192 224 196 222 198 217 C 206 217 216 221 225 220 C 230 219 231 214 227 211 C 218 206 208 199 198 198 C 177 196 160 205 143 211 C 132 215 120 222 108 228 C 99 233 93 233 87 233"/>
+      <path id="mother-neck-and-collar" d="M 140 156 C 137 169 141 174 149 179 C 163 183 176 190 185 197 M 98 180 C 109 184 120 192 128 200 C 135 188 140 183 149 179"/>
+      <path id="mother-cuff" d="M 133 217 C 138 221 141 226 142 227"/>
+    </g>
+    <g id="daughter">
+      <path id="daughter-hair" d="M 350 134 C 351 105 372 91 394 94 C 419 97 435 116 434 145 C 434 164 434 180 442 192 C 429 193 416 187 413 174 C 410 162 414 152 407 143 C 395 141 384 130 379 118 C 373 127 360 133 350 134 Z"/>
+      <path id="daughter-profile" d="M 350 134 C 352 144 349 148 343 153 C 340 156 342 159 348 161 C 348 171 355 181 368 184 C 382 188 399 177 405 162 C 408 156 408 150 407 143"/>
+      <path id="daughter-eyelid" d="M 353 149 C 358 145 363 145 367 148"/>
+      <path id="daughter-smile" d="M 350 169 C 354 171 359 170 362 167"/>
+      <path id="daughter-neck-and-collar" d="M 368 184 C 370 193 366 199 357 204 C 351 207 345 212 340 218 M 389 181 C 388 194 396 199 409 203 C 400 211 391 218 381 220 C 373 217 365 212 357 204"/>
+      <path id="daughter-bodice" d="M 409 203 C 439 211 467 224 481 252 C 485 261 488 270 490 278 C 456 277 435 271 412 260 C 400 255 387 249 373 247 C 360 245 350 246 337 243 C 324 240 312 232 301 228 C 292 225 282 224 274 222 C 269 221 267 216 272 214 C 281 211 288 214 294 214 C 293 210 297 207 301 208 C 315 209 321 214 335 220 C 347 225 358 229 376 227"/>
+      <path id="daughter-cuff" d="M 367 228 C 362 232 360 239 360 245"/>
+    </g>
+    <g id="connection">
+      <path id="mother-heart" d="M 211 173 C 203 166 196 161 196 154 C 196 146 206 144 211 151 C 216 144 226 146 226 154 C 226 161 218 168 211 173 Z"/>
+      <path id="daughter-heart" d="M 315 196 C 308 190 302 185 302 179 C 302 172 311 170 315 176 C 320 170 329 172 329 179 C 329 185 323 191 315 196 Z"/>
+      <path id="heart-thread" d="M 226 154 C 253 153 269 177 302 179"/>
+    </g>
+  </g>
+</svg>

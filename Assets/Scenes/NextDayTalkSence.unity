@@ -627,7 +627,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   dialogue: {fileID: 11400000, guid: 291facba6d1d4a43b18e10322ee203fc, type: 2}
   previewFirstLineInEditor: 1
-  nextSceneName: 
+  nextSceneName: EndingTimeline
   advanceWithSpace: 1
   advanceWithClick: 1
   autoAdvanceDelay: 1

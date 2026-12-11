@@ -221,6 +221,7 @@ public class LevelSceneController : MonoBehaviour
         }
 
         isLeaving = true;
+        GetComponent<DragFoldScene>()?.SaveDesk();
         tutorial?.OnAlbumOpened();
 
         // Short local fade-out, then load the album. The overlay belongs to
@@ -776,6 +777,7 @@ public class LevelSceneController : MonoBehaviour
             return;
 
         isLeaving = true;
+        GetComponent<DragFoldScene>()?.SaveDesk();
         SceneFadeOverlay.FadeOutAndLoad(StartMenu.MenuSceneName, 0.2f);
     }
 
@@ -792,6 +794,7 @@ public class LevelSceneController : MonoBehaviour
         {
             LevelProgress.MarkCompleted(levelNumber);
         }
+        GetComponent<DragFoldScene>()?.SaveDesk();
 
         if (string.IsNullOrWhiteSpace(levelSelectSceneName) ||
             !Application.CanStreamedLevelBeLoaded(levelSelectSceneName))

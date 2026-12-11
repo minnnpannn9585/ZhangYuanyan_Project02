@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: af6e22a4b143f04489ec304d816cf054, type: 3}
+  m_Name: EndingTalkDialogue
+  m_EditorClassIdentifier: 
+  lines:
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 902dd9ed5b972a7499470cae9703bc33, type: 3}
+    speakerName: Xia LI
+    dialogueText: ' I came to town this time to see a lawyer and file for divorce.
+      But I missed my stop, and left my bag behind.'
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 1
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 902dd9ed5b972a7499470cae9703bc33, type: 3}
+    speakerName: Xia LI
+    dialogueText: '  Maybe it was fate, though. We ended up meeting after all.'
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 1
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 32898591c5e61db41b77b870da89cdfc, type: 3}
+    speakerName: Xia LI
+    dialogueText: " I\u2019m on my own feet now. I don\u2019t want to live with that
+      man anymore. I\u2019ve never forgiven him for what he did."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 1
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 32898591c5e61db41b77b870da89cdfc, type: 3}
+    speakerName: Me
+    dialogueText: "...That\u2019s good. I\u2019m happy for you, Mom."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 1
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 11329e4153ef7ba43ab822d993be28d1, type: 3}
+    speakerName: Me
+    dialogueText: ' (We exchanged contact information. )'
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 1
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 11329e4153ef7ba43ab822d993be28d1, type: 3}
+    speakerName: Me
+    dialogueText: (I still remember.)
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 1
+  - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
+    character: {fileID: 21300000, guid: 11329e4153ef7ba43ab822d993be28d1, type: 3}
+    speakerName: ' Me'
+    dialogueText: (She looked at me with tears in her eyes and said her final words.)
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 1

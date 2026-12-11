@@ -35,19 +35,6 @@ public class TalkSceneController : MonoBehaviour
     [Tooltip("Typing speed. 40 = 40 characters per second.")]
     [SerializeField] private float charactersPerSecond = 40f;
 
-    [Header("Line Cursor")]
-    [Tooltip("Show a blinking prompt at the end of each finished line.")]
-    [SerializeField] private bool showCursor = true;
-    [Tooltip("Optional cursor image. Leave empty to auto-load Resources/TalkCursor (a small rounded triangle).")]
-    [SerializeField] private Sprite cursorSprite;
-    [Tooltip("Cursor size in screen pixels when using the sprite cursor.")]
-    [SerializeField] private Vector2 cursorSize = new Vector2(24f, 24f);
-    [Tooltip("Character appended after the text when no sprite is available. Falls back to '>' when the font has no such glyph.")]
-    [SerializeField] private string cursorSymbol = "▼";
-    [SerializeField] private Color cursorColor = Color.white;
-    [Tooltip("Blink on/off interval in seconds.")]
-    [SerializeField] private float cursorBlinkInterval = 0.5f;
-
     [Header("Background Transition")]
     [Tooltip("Fade the screen to black and back when the line's background sprite changes.")]
     [SerializeField] private bool fadeOnBackgroundChange = true;
@@ -58,6 +45,8 @@ public class TalkSceneController : MonoBehaviour
     [Tooltip("Optional dialogue box to reveal after the opening portrait fade and hide before the closing fade.")]
     [SerializeField] private GameObject stagedDialogueBox;
     [SerializeField, Min(0.05f)] private float stagedSceneFadeDuration = 0.8f;
+    [Tooltip("In the ending dialogue, reveal the room through a first-person blink before this dialogue box appears.")]
+    [SerializeField] private GameObject firstPersonOpeningDialogueBox;
 
     [Header("Character Fade")]
     [Tooltip("Fade duration used when a dialogue line has 'Fade Out Character On Advance' checked.")]
@@ -96,13 +85,8 @@ public class TalkSceneController : MonoBehaviour
     private bool typing;
     private string fullLineText;
 
-    private Coroutine cursorCoroutine;
-    private bool cursorOn;
     private bool lineComplete;
-    private string visibleText;
-    private Sprite resolvedCursorSprite;
-    private Image cursorImage;
-    private RectTransform cursorRect;
+    private DialogueAdvancePrompt advancePrompt;
 
     private Sprite currentBackground;
     private Image activeCharacterImage;
@@ -142,7 +126,15 @@ public class TalkSceneController : MonoBehaviour
                 variant.enabled = false;
         }
 
-        storyControls = GetComponent<StoryControls>();
+        if (TryGetComponent(out StoryControls originalControls))
+        {
+            originalControls.enabled = false;
+            foreach (string controlName in new[] { "auto1", "auto2", "load", "menu" })
+                transform.Find(controlName)?.gameObject.SetActive(false);
+        }
+        storyControls = StoryControls.Attach((RectTransform)transform, () => !finished && !fading,
+            () => autoWait = 0f);
+        storyControls.gameObject.SetActive(false);
         if (nextButton != null)
         {
             nextButton.onClick.RemoveListener(Next);
@@ -150,14 +142,57 @@ public class TalkSceneController : MonoBehaviour
         }
 
         SetupFonts();
-        resolvedCursorSprite = cursorSprite != null ? cursorSprite : Resources.Load<Sprite>("TalkCursor");
         EnsureFadeOverlay();
-        if (stagedDialogueBox != null && dialogue?.lines != null && dialogue.lines.Count > 0)
+        if (firstPersonOpeningDialogueBox != null && dialogue?.lines != null && dialogue.lines.Count > 0)
+            StartCoroutine(PlayFirstPersonOpening());
+        else if (stagedDialogueBox != null && dialogue?.lines != null && dialogue.lines.Count > 0)
             StartCoroutine(PlayStagedOpening());
         else if (runtimeOpeningDelay > 0f)
             StartCoroutine(ShowFirstLineAfterFade());
         else
             ShowLine(0);
+    }
+
+    private IEnumerator PlayFirstPersonOpening()
+    {
+        fading = true;
+        firstPersonOpeningDialogueBox.SetActive(false);
+        ClearDialogueForPortraitFade();
+        SetCharacter(null, null, 0f);
+
+        TalkDialogueLine firstLine = dialogue.lines[0];
+        if (backgroundImage != null && firstLine.background != null)
+        {
+            currentBackground = firstLine.background;
+            backgroundImage.sprite = currentBackground;
+            backgroundImage.gameObject.SetActive(true);
+        }
+        if (!EndingBlink.ConsumeOpening(gameObject.scene.name))
+            yield return EndingBlink.Play((RectTransform)transform, backgroundImage);
+
+        CanvasGroup box = firstPersonOpeningDialogueBox.GetComponent<CanvasGroup>();
+        if (box == null)
+            box = firstPersonOpeningDialogueBox.AddComponent<CanvasGroup>();
+        box.alpha = 0f;
+        firstPersonOpeningDialogueBox.SetActive(true);
+        const float duration = 0.35f;
+        for (float elapsed = 0f; elapsed < duration; elapsed += Time.unscaledDeltaTime)
+        {
+            box.alpha = Mathf.SmoothStep(0f, 1f, elapsed / duration);
+            yield return null;
+        }
+        box.alpha = 1f;
+
+        Image portrait = FindCharacterImage(firstLine.character);
+        if (portrait != null)
+        {
+            SetCharacter(firstLine.character, portrait, 0f);
+            yield return FadeOpacity(portrait, 0f, 1f, characterFadeDuration);
+        }
+
+        yield return new WaitForSecondsRealtime(0.10f);
+        ApplyLineContent(firstLine, easeInTyping: true);
+        fading = false;
     }
 
     private IEnumerator ShowFirstLineAfterFade()
@@ -218,7 +253,7 @@ public class TalkSceneController : MonoBehaviour
 
     private void Update()
     {
-        if (finished || fading)
+        if (finished || fading || storyControls?.Leaving == true)
         {
             return;
         }
@@ -236,7 +271,8 @@ public class TalkSceneController : MonoBehaviour
         {
             // When a NextButton exists it advances on its own onClick;
             // skip the global click so one click never advances twice.
-            if (IsPointerOverButton() || storyControls?.IsPointerOverControl(Input.mousePosition) == true)
+            if (advancePrompt?.IsUnderPointer() == true || IsPointerOverButton() ||
+                storyControls?.IsPointerOverControl(Input.mousePosition) == true)
             {
                 return;
             }
@@ -258,9 +294,21 @@ public class TalkSceneController : MonoBehaviour
         }
     }
 
+    private void LateUpdate()
+    {
+        bool ready = lineComplete && !fading && !finished && storyControls?.Leaving != true;
+        if (ready && advancePrompt == null)
+        {
+            Graphic text = contentTmpText != null ? contentTmpText : (Graphic)contentText;
+            if (text != null && text.rectTransform.parent is RectTransform box)
+                advancePrompt = DialogueAdvancePrompt.Create(box, Next, DialogueAdvancePrompt.BoxCorner);
+        }
+        advancePrompt?.Show(ready);
+    }
+
     public void Next()
     {
-        if (finished || fading)
+        if (finished || fading || storyControls?.Leaving == true)
         {
             return;
         }
@@ -272,6 +320,9 @@ public class TalkSceneController : MonoBehaviour
             CompleteLine();
             return;
         }
+
+        lineComplete = false;
+        advancePrompt?.Show(false);
 
         // Lines flagged in the dialogue asset fade the character out first.
         bool stagedLastLine = stagedDialogueBox != null && dialogue?.lines != null && index == dialogue.lines.Count - 1;
@@ -457,7 +508,8 @@ public class TalkSceneController : MonoBehaviour
 
     private void ClearDialogueForPortraitFade()
     {
-        StopCursor();
+        lineComplete = false;
+        advancePrompt?.Show(false);
         SetSpeaker(null);
         SetContent(null);
         if (nextHint != null)
@@ -466,6 +518,7 @@ public class TalkSceneController : MonoBehaviour
 
     private void ApplyLineContent(TalkDialogueLine line, bool easeInTyping = false)
     {
+        storyControls.gameObject.SetActive(true);
         SetCharacter(line.character, FindCharacterImage(line.character), 1f);
         SetSpeaker(line.speakerName);
         WarnMissingGlyphs(line.speakerName);
@@ -624,19 +677,13 @@ public class TalkSceneController : MonoBehaviour
     private void StartTyping(string full, bool easeIn)
     {
         StopTyping();
-        StopCursor();
         fullLineText = full ?? string.Empty;
         lineComplete = false;
-        cursorOn = true;
-        visibleText = string.Empty;
-        RefreshContent();
+        SetContent(string.Empty);
 
         if (!typewriter || charactersPerSecond <= 0f)
         {
-            visibleText = fullLineText;
-            lineComplete = true;
-            RefreshContent();
-            StartCursor();
+            CompleteLine();
             return;
         }
 
@@ -658,14 +705,12 @@ public class TalkSceneController : MonoBehaviour
             float interval = easeIn ? delay * Mathf.SmoothStep(2.8f, 1f, visible / 6f) : delay;
             yield return new WaitForSeconds(interval);
             visible++;
-            visibleText = fullLineText.Substring(0, visible);
-            RefreshContent();
+            SetContent(fullLineText.Substring(0, visible));
         }
 
         typing = false;
         typeCoroutine = null;
         lineComplete = true;
-        StartCursor();
     }
 
     /// <summary>
@@ -674,10 +719,8 @@ public class TalkSceneController : MonoBehaviour
     private void CompleteLine()
     {
         StopTyping();
-        visibleText = fullLineText;
+        SetContent(fullLineText);
         lineComplete = true;
-        RefreshContent();
-        StartCursor();
     }
 
     private void StopTyping()
@@ -691,200 +734,12 @@ public class TalkSceneController : MonoBehaviour
         typing = false;
     }
 
-    /// <summary>
-    /// Renders the current visible text plus the blinking cursor suffix
-    /// (hidden cursor keeps its space via a transparent color, so the text
-    /// does not jump while blinking).
-    /// </summary>
-    private void RefreshContent()
-    {
-        string shown = visibleText ?? string.Empty;
-
-        if (showCursor && lineComplete && !finished && !UsingSpriteCursor())
-        {
-            string symbol = ResolveCursorSymbol();
-            if (!string.IsNullOrEmpty(symbol))
-            {
-                string rgb = ColorUtility.ToHtmlStringRGB(cursorColor);
-                shown += cursorOn
-                    ? $"<color=#{rgb}FF>{symbol}</color>"
-                    : $"<color=#{rgb}00>{symbol}</color>";
-            }
-        }
-
-        SetContent(shown);
-    }
-
-    private bool UsingSpriteCursor()
-    {
-        return resolvedCursorSprite != null && contentText != null;
-    }
-
-    private string ResolveCursorSymbol()
-    {
-        if (string.IsNullOrEmpty(cursorSymbol))
-        {
-            return string.Empty;
-        }
-
-        // Prefer the configured symbol; fall back to '>' when the font
-        // cannot render it, so the cursor never blinks as an empty box.
-        if (dialogueFont != null && !dialogueFont.HasCharacter(cursorSymbol[0]))
-        {
-            return ">";
-        }
-
-        return cursorSymbol;
-    }
-
-    private void StartCursor()
-    {
-        StopCursor();
-
-        if (!showCursor || finished || !lineComplete)
-        {
-            return;
-        }
-
-        cursorOn = true;
-
-        if (UsingSpriteCursor())
-        {
-            EnsureCursorImage();
-            UpdateCursorPosition();
-            if (cursorImage != null)
-            {
-                cursorImage.enabled = true;
-            }
-        }
-        else
-        {
-            RefreshContent();
-        }
-
-        cursorCoroutine = StartCoroutine(BlinkCursor());
-    }
-
-    private IEnumerator BlinkCursor()
-    {
-        float interval = Mathf.Max(0.1f, cursorBlinkInterval);
-
-        while (!finished && lineComplete)
-        {
-            yield return new WaitForSeconds(interval);
-
-            if (finished || !lineComplete)
-            {
-                break;
-            }
-
-            cursorOn = !cursorOn;
-
-            if (UsingSpriteCursor())
-            {
-                UpdateCursorPosition();
-                if (cursorImage != null)
-                {
-                    cursorImage.enabled = cursorOn;
-                }
-            }
-            else
-            {
-                RefreshContent();
-            }
-        }
-
-        cursorCoroutine = null;
-    }
-
-    private void StopCursor()
-    {
-        if (cursorCoroutine != null)
-        {
-            StopCoroutine(cursorCoroutine);
-            cursorCoroutine = null;
-        }
-
-        if (cursorImage != null)
-        {
-            cursorImage.enabled = false;
-        }
-    }
-
-    /// <summary>
-    /// Creates the cursor Image (child of the dialogue text's parent) the
-    /// first time a finished line needs it. Hidden by default.
-    /// </summary>
-    private void EnsureCursorImage()
-    {
-        if (cursorImage != null || resolvedCursorSprite == null || contentText == null)
-        {
-            return;
-        }
-
-        GameObject go = new GameObject("CursorImage", typeof(RectTransform), typeof(Image));
-        go.transform.SetParent(contentText.transform.parent, false);
-        go.transform.SetAsLastSibling();
-
-        cursorRect = (RectTransform)go.transform;
-        cursorRect.sizeDelta = cursorSize;
-
-        cursorImage = go.GetComponent<Image>();
-        cursorImage.sprite = resolvedCursorSprite;
-        cursorImage.color = cursorColor;
-        cursorImage.raycastTarget = false;
-        cursorImage.preserveAspect = true;
-        cursorImage.enabled = false;
-    }
-
-    /// <summary>
-    /// Positions the cursor right after the last character of the last line.
-    /// TextGenerator coordinates use the rect's TOP-LEFT corner as origin with
-    /// y pointing down, so they are converted to pivot-relative local space.
-    /// </summary>
-    private void UpdateCursorPosition()
-    {
-        if (cursorImage == null || contentText == null)
-        {
-            return;
-        }
-
-        Canvas.ForceUpdateCanvases();
-
-        TextGenerator generator = contentText.cachedTextGeneratorForLayout;
-        if (generator == null || generator.characterCountVisible <= 0)
-        {
-            cursorImage.enabled = false;
-            return;
-        }
-
-        UICharInfo last = generator.characters[generator.characterCountVisible - 1];
-        UILineInfo lastLine = generator.lines[generator.lineCount - 1];
-
-        Vector2 topLeft = new Vector2(
-            last.cursorPos.x + last.charWidth,
-            last.cursorPos.y + lastLine.height * 0.5f);
-
-        RectTransform rt = contentText.rectTransform;
-        Vector2 size = rt.rect.size;
-        Vector2 pivot = rt.pivot;
-
-        // Generator origin is the rect's TOP-LEFT corner with y pointing down,
-        // while anchoredPosition locates the PIVOT with y pointing up:
-        //   x = genX - size.x * pivot.x
-        //   y = size.y * (1 - pivot.y) - genY
-        Vector2 local = new Vector2(
-            topLeft.x - size.x * pivot.x,
-            size.y * (1f - pivot.y) - topLeft.y);
-
-        cursorRect.anchoredPosition = rt.anchoredPosition + local
-            + new Vector2(cursorSize.x * 0.5f + 3f, 0f);
-    }
-
     private void OnDisable()
     {
         StopTyping();
-        StopCursor();
+        advancePrompt?.Show(false);
+        if (storyControls != null)
+            storyControls.gameObject.SetActive(false);
 
         if (fadeCoroutine != null)
         {
@@ -1013,9 +868,10 @@ public class TalkSceneController : MonoBehaviour
 
         finished = true;
         storyControls?.StopAuto();
+        if (storyControls != null)
+            storyControls.gameObject.SetActive(false);
 
-        StopCursor();
-        RefreshContent();
+        advancePrompt?.Show(false);
 
         if (nextButton != null)
         {

@@ -57,6 +57,22 @@ internal sealed class TrainTicketClue : MonoBehaviour, IBeginDragHandler, IDragH
         hint.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 90f);
         hint.raycastTarget = false;
         hint.gameObject.SetActive(false);
+        stack.SaveClue = saved =>
+        {
+            saved.step = extracted && ticket.gameObject.activeSelf ? 1 : 0;
+            saved.firstPiece = ticket.anchoredPosition;
+        };
+        stack.RestoreClue = saved =>
+        {
+            if (saved.step == 0)
+                return;
+            extracted = true;
+            SizeTicketToBundle();
+            ticket.anchoredPosition = saved.firstPiece;
+            ticket.localRotation = Quaternion.Euler(0f, 0f, -4f);
+            ticketImage.raycastTarget = true;
+            ticket.gameObject.SetActive(true);
+        };
     }
 
     private void LateUpdate()

@@ -92,6 +92,48 @@ internal sealed class StoreLedgerClue : MonoBehaviour
         hint.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -90f);
         hint.raycastTarget = false;
         hint.gameObject.SetActive(false);
+        item.SaveClue = SaveLedger;
+        item.RestoreClue = RestoreLedger;
+    }
+
+    private void SaveLedger(DragFoldItem.SavedProp saved)
+    {
+        saved.step = state == BookState.Open ? 1 : 0;
+        saved.flags = (photoClipped ? 1 : 0) | (photoExamined ? 2 : 0) | (rightPageExamined ? 4 : 0)
+                      | (formMoved ? 8 : 0) | (allPropsDialoguePending ? 16 : 0);
+        saved.firstPiece = form.rectTransform.anchoredPosition;
+        saved.secondPiece = photo.rectTransform.anchoredPosition;
+    }
+
+    private void RestoreLedger(DragFoldItem.SavedProp saved)
+    {
+        photoClipped = (saved.flags & 1) != 0;
+        photoExamined = (saved.flags & 2) != 0;
+        rightPageExamined = (saved.flags & 4) != 0;
+        formMoved = (saved.flags & 8) != 0;
+        allPropsDialoguePending = (saved.flags & 16) != 0;
+        openingDialogueQueued = openingDialogueScheduled =
+            LevelRunState.HasStartedClue(nameof(StoreLedgerClue) + "." + Dialogue.Ledger);
+        if (saved.step == 0)
+            return;
+
+        state = BookState.Open;
+        DrawTurn(1f);
+        coverGroup.blocksRaycasts = false;
+        spreadGroup.blocksRaycasts = true;
+        spread.gameObject.SetActive(true);
+        form.gameObject.SetActive(true);
+        photo.gameObject.SetActive(true);
+        form.rectTransform.anchoredPosition = saved.firstPiece;
+        if (photoClipped)
+            PlaceClippedPhoto();
+        else
+            photo.rectTransform.anchoredPosition = saved.secondPiece;
+        if (!openingDialogueScheduled)
+        {
+            openingDialogueScheduled = true;
+            StartCoroutine(AnnounceLedgerEntries());
+        }
     }
 
     private void LateUpdate()

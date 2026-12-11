@@ -26,6 +26,18 @@ public class DragFoldScene : MonoBehaviour
     [SerializeField] private bool showDividerGuide = false;
 
     private bool initialized;
+    [System.Serializable]
+    private sealed class DeskSnapshot
+    {
+        public List<DragFoldItem.SavedProp> props = new List<DragFoldItem.SavedProp>();
+    }
+
+    private readonly Dictionary<string, DragFoldItem> savedItems = new Dictionary<string, DragFoldItem>();
+    private readonly HashSet<DragFoldItem> examinedItems = new HashSet<DragFoldItem>();
+    private string deskKey;
+    private string lastSnapshot;
+    private float nextSnapshotTime;
+    private bool suppressCheckpoint;
     private readonly List<Sprite> framedArtwork = new List<Sprite>();
     private Text clueSubtitle;
     private CanvasGroup cluePanel;
@@ -57,6 +69,7 @@ public class DragFoldScene : MonoBehaviour
         }
 
         initialized = true;
+        deskKey = LevelRunState.DeskKey(LevelProgress.SelectedLevel);
 
         RectTransform levelRoot = FindActiveLevelRoot(canvasRect);
         if (levelRoot == null)
@@ -245,6 +258,12 @@ public class DragFoldScene : MonoBehaviour
                 largeScale,
                 largeSpriteOverride);
 
+            string id = prop.name;
+            for (int copy = 2; savedItems.ContainsKey(id); copy++)
+                id = prop.name + "#" + copy;
+            savedItems.Add(id, item);
+            item.DraggedBelowFold += () => examinedItems.Add(item);
+
             if (levelOne && prop.name == "关卡一 合照" && imagesByName.TryGetValue("关卡一 合照1-1", out Image photoBack))
                 item.LowerImage.gameObject.AddComponent<FamilyPhotoClue>().Initialize(item, LowerDesk,
                     photoBack.sprite, ShowFamilyPhotoFront, ShowFamilyPhotoBack);
@@ -309,11 +328,92 @@ public class DragFoldScene : MonoBehaviour
             ledgerClue.Initialize(ledgerItem, LowerDesk, ledgerSpread, vanForm, vanPhoto, ShowLedgerClue);
         }
 
+        RestoreDesk(unexaminedProps);
         if (showDividerGuide)
         {
             CreateDivider(canvasRect, split);
         }
     }
+
+    private void RestoreDesk(HashSet<DragFoldItem> unexaminedProps)
+    {
+        lastSnapshot = PlayerPrefs.GetString(deskKey);
+        if (string.IsNullOrEmpty(lastSnapshot))
+            return;
+        try
+        {
+            DeskSnapshot snapshot = JsonUtility.FromJson<DeskSnapshot>(lastSnapshot);
+            if (snapshot?.props == null)
+                return;
+            foreach (DragFoldItem.SavedProp prop in snapshot.props)
+            {
+                if (prop == null || !savedItems.TryGetValue(prop.id, out DragFoldItem item))
+                    continue;
+                item.Restore(prop);
+                if ((prop.flags & ExaminedFlag) != 0)
+                {
+                    examinedItems.Add(item);
+                    unexaminedProps.Remove(item);
+                }
+            }
+        }
+        catch (System.ArgumentException)
+        {
+            Debug.LogWarning("Could not read the saved desk layout.");
+        }
+    }
+
+    private const int ExaminedFlag = 1 << 30;
+
+    internal void SaveDesk()
+    {
+        if (string.IsNullOrEmpty(deskKey) || suppressCheckpoint)
+            return;
+        var snapshot = new DeskSnapshot();
+        foreach (var pair in savedItems)
+        {
+            if (pair.Value.HasMoved)
+            {
+                DragFoldItem.SavedProp prop = pair.Value.Capture(pair.Key);
+                if (examinedItems.Contains(pair.Value))
+                    prop.flags |= ExaminedFlag;
+                snapshot.props.Add(prop);
+            }
+        }
+        string json = JsonUtility.ToJson(snapshot);
+        if (json == lastSnapshot)
+            return;
+        lastSnapshot = json;
+        PlayerPrefs.SetString(deskKey, json);
+        PlayerPrefs.Save();
+    }
+
+    internal void DiscardDesk()
+    {
+        suppressCheckpoint = true;
+        if (!string.IsNullOrEmpty(deskKey))
+        {
+            PlayerPrefs.DeleteKey(deskKey);
+            PlayerPrefs.Save();
+        }
+    }
+
+    private void LateUpdate()
+    {
+        if (Input.GetMouseButtonUp(0) || (!Input.GetMouseButton(0) && Time.unscaledTime >= nextSnapshotTime))
+        {
+            nextSnapshotTime = Time.unscaledTime + 0.75f;
+            SaveDesk();
+        }
+    }
+
+    private void OnApplicationPause(bool paused)
+    {
+        if (paused)
+            SaveDesk();
+    }
+
+    private void OnApplicationQuit() => SaveDesk();
 
     private void FrameEnglishArtwork(Image image)
     {

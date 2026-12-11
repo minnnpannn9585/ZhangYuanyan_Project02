@@ -1,266 +1,219 @@
-using UnityEngine.SceneManagement;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public class StartMenu : MonoBehaviour
 {
     public const string MenuSceneName = "StartMenu";
     internal const string CutsceneSceneName = "Cutscene";
-    private const string LegacyLevelSelectSceneName = "SampleScene";
-    private const string DefaultStartSceneName = CutsceneSceneName;
-    internal const string SavedSceneKey = "MainMenu.LastScene";
+    private const string SavedSceneKey = "MainMenu.LastScene";
+    private const string SavedLevelKey = "MainMenu.LastLevel";
+    private static readonly Vector2 ArtworkSize = new Vector2(1360f, 764f);
+    private static readonly Color ButtonRed = new Color32(198, 0, 0, 255);
 
-    private const float MenuButtonLeft = 112f;
-    private const float MenuButtonWidth = 500f;
-    private const float MenuButtonHeight = 104f;
-    private const float MenuButtonTopY = 140f;
-    private const float MenuButtonSpacing = 140f;
+    [SerializeField] private string newGameSceneName = CutsceneSceneName;
+    [SerializeField] private Sprite titleArt;
+    [SerializeField] private Sprite startArt;
+    [SerializeField] private Sprite continueArt;
+    [SerializeField] private Sprite exitArt;
 
-    [SerializeField] private string newGameSceneName = DefaultStartSceneName;
-
-    private Button startButton;
-    private Button loadButton;
-    private Font builtInFont;
+    private RectTransform menuLayer;
+    private readonly List<(Image Text, Image Glow)> buttonGlows = new List<(Image, Image)>();
+    private Material glowMaterial;
+    private bool leaving;
 
     private void Awake()
     {
-        builtInFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        CacheButtons();
-        DisableBackgroundRaycasts();
-        ConfigureMenuButtons();
+        foreach (Graphic graphic in GetComponentsInChildren<Graphic>(true))
+            graphic.raycastTarget = false;
+        foreach (Button legacyButton in GetComponentsInChildren<Button>(true))
+            legacyButton.gameObject.SetActive(false);
+
+        menuLayer = new GameObject("Main Menu Artwork", typeof(RectTransform)).GetComponent<RectTransform>();
+        menuLayer.SetParent(transform, false);
+        menuLayer.sizeDelta = ArtworkSize;
+        Shader glowShader = Resources.Load<Shader>("StartMenuDepth");
+        if (glowShader != null && glowShader.isSupported)
+        {
+            glowMaterial = new Material(glowShader);
+            glowMaterial.SetFloat("_Blur", 3.6f);
+        }
+        PlaceArtwork("Title", titleArt, new Rect(83f, 101f, 415f, 327f));
+        AddButton("Start", startArt, new Rect(79f, 536f, 96f, 33f), StartNewGame);
+        Button resume = AddButton("Continue", continueArt, new Rect(79f, 598f, 127f, 33f), ContinueGame);
+        resume.interactable = GetSavedScene() != null || ManualSaveSlot.Read() != null;
+        AddButton("Exit", exitArt, new Rect(79f, 661f, 79f, 32f), ExitGame);
         gameObject.AddComponent<StartMenuAtmosphere>();
+        LateUpdate();
     }
 
-    private void Start()
+    private void LateUpdate()
     {
-        BindButtons();
-        RefreshLoadButton();
-    }
-
-    private void CacheButtons()
-    {
-        Button[] buttons = GetComponentsInChildren<Button>(true);
-        foreach (Button button in buttons)
+        Rect canvas = ((RectTransform)transform).rect;
+        float scale = Mathf.Min(canvas.width / ArtworkSize.x, canvas.height / ArtworkSize.y);
+        menuLayer.localScale = Vector3.one * scale;
+        foreach (var pair in buttonGlows)
         {
-            switch (button.name)
-            {
-                case "StartButton":
-                    startButton = button;
-                    break;
-                case "LoadBtn":
-                    loadButton = button;
-                    break;
-            }
+            // Follow the Button's own color transition, including keyboard focus.
+            float amount = Mathf.Clamp01((1f - pair.Text.canvasRenderer.GetColor().g) / (1f - ButtonRed.g));
+            pair.Glow.canvasRenderer.SetAlpha(amount * 0.30f);
         }
     }
 
-    /// <summary>
-    /// The menu scene is assembled from several full-screen artwork images.
-    /// They must not swallow clicks meant for the buttons on the left.
-    /// </summary>
-    private void DisableBackgroundRaycasts()
+    private Image PlaceArtwork(string label, Sprite sprite, Rect placement)
     {
-        Image[] images = GetComponentsInChildren<Image>(true);
-        foreach (Image image in images)
+        Image image = new GameObject(label, typeof(Image)).GetComponent<Image>();
+        RectTransform rect = image.rectTransform;
+        rect.SetParent(menuLayer, false);
+        rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+        rect.sizeDelta = placement.size;
+        rect.anchoredPosition = new Vector2(placement.center.x, -placement.center.y);
+        if (sprite != null)
         {
-            if (image.GetComponent<Button>() != null)
-            {
-                continue;
-            }
-
-            image.raycastTarget = false;
+            // Each source is exported as a full-screen transparent layer.
+            // Crop the visible region so only the text and its margin are clickable.
+            Rect source = sprite.rect;
+            Vector2 scale = source.size / ArtworkSize;
+            image.sprite = Sprite.Create(sprite.texture, new Rect(
+                source.x + placement.x * scale.x,
+                source.y + (ArtworkSize.y - placement.yMax) * scale.y,
+                placement.width * scale.x, placement.height * scale.y),
+                Vector2.one * 0.5f, sprite.pixelsPerUnit);
         }
+        image.raycastTarget = false;
+        return image;
     }
 
-    private void BindButtons()
+    private Button AddButton(string label, Sprite sprite, Rect placement, UnityEngine.Events.UnityAction action)
     {
-        if (startButton != null)
+        Image glow = null;
+        if (glowMaterial != null && sprite != null)
         {
-            startButton.onClick.RemoveListener(StartNewGame);
-            startButton.onClick.AddListener(StartNewGame);
+            const float margin = 8f;
+            Rect haloBounds = Rect.MinMaxRect(placement.xMin - margin, placement.yMin - margin,
+                placement.xMax + margin, placement.yMax + margin);
+            glow = PlaceArtwork(label + " Glow", sprite, haloBounds);
+            glow.material = glowMaterial;
+            glow.color = ButtonRed;
+            glow.canvasRenderer.SetAlpha(0f);
         }
-
-        if (loadButton != null)
-        {
-            loadButton.onClick.RemoveListener(LoadSavedGame);
-            loadButton.onClick.AddListener(LoadSavedGame);
-        }
-    }
-
-    private void ConfigureMenuButtons()
-    {
-        ConfigureMenuButton(startButton, "Start", 0);
-        ConfigureMenuButton(loadButton, "Load", 1);
-    }
-
-    private void ConfigureMenuButton(Button button, string label, int verticalIndex)
-    {
-        if (button == null)
-        {
-            return;
-        }
-
-        RectTransform buttonRect = button.transform as RectTransform;
-        if (buttonRect != null)
-        {
-            buttonRect.anchorMin = new Vector2(0f, 0.5f);
-            buttonRect.anchorMax = new Vector2(0f, 0.5f);
-            buttonRect.pivot = new Vector2(0f, 0.5f);
-            buttonRect.anchoredPosition = new Vector2(
-                MenuButtonLeft,
-                MenuButtonTopY - verticalIndex * MenuButtonSpacing);
-            buttonRect.sizeDelta = new Vector2(MenuButtonWidth, MenuButtonHeight);
-        }
-
-        Image buttonImage = button.GetComponent<Image>();
-        if (buttonImage != null)
-        {
-            buttonImage.color = new Color(0.71f, 0.52f, 0.23f, 0.96f);
-            buttonImage.type = Image.Type.Sliced;
-            buttonImage.raycastTarget = true;
-        }
-
+        Image image = PlaceArtwork(label, sprite, placement);
+        image.raycastTarget = true;
+        image.raycastPadding = new Vector4(-12f, -10f, -12f, -10f);
+        Button button = image.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
         ColorBlock colors = button.colors;
-        colors.normalColor = new Color(1f, 1f, 1f, 1f);
-        colors.highlightedColor = new Color(1f, 0.95f, 0.85f, 1f);
-        colors.pressedColor = new Color(0.85f, 0.8f, 0.72f, 1f);
-        colors.selectedColor = colors.highlightedColor;
-        colors.disabledColor = new Color(0.75f, 0.75f, 0.75f, 0.6f);
+        colors.highlightedColor = colors.selectedColor = ButtonRed;
+        colors.pressedColor = new Color32(162, 0, 0, 255);
+        colors.disabledColor = new Color(1f, 1f, 1f, 0.42f);
+        colors.fadeDuration = 0.14f;
         button.colors = colors;
-
-        Text labelText = button.GetComponentInChildren<Text>(true);
-        if (labelText == null)
-        {
-            labelText = new GameObject("Text", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
-            labelText.rectTransform.SetParent(buttonRect, false);
-        }
-
-        RectTransform labelRect = labelText.rectTransform;
-        labelRect.anchorMin = Vector2.zero;
-        labelRect.anchorMax = Vector2.one;
-        labelRect.offsetMin = Vector2.zero;
-        labelRect.offsetMax = Vector2.zero;
-
-        labelText.font = builtInFont;
-        labelText.fontSize = 34;
-        labelText.fontStyle = FontStyle.Bold;
-        labelText.alignment = TextAnchor.MiddleCenter;
-        labelText.color = new Color(0.18f, 0.12f, 0.05f, 1f);
-        labelText.text = label;
-        labelText.raycastTarget = false;
-
-        // The menu artwork contains full-screen photos; keep the buttons on top
-        // so they render above the artwork and receive clicks.
-        button.transform.SetAsLastSibling();
+        button.onClick.AddListener(action);
+        if (glow != null)
+            buttonGlows.Add((image, glow));
+        return button;
     }
 
     private void StartNewGame()
     {
-        string sceneName = string.IsNullOrWhiteSpace(newGameSceneName)
-            ? DefaultStartSceneName
-            : newGameSceneName;
-        if (Application.CanStreamedLevelBeLoaded(sceneName))
-        {
-            bool hasExistingProgress = !string.IsNullOrEmpty(GetSavedSceneName()) ||
-                                       LevelProgress.IsLevel1Completed || LevelProgress.IsBag1IntroPlayed;
-            TutorialDialogueIntro.BeginNewGame(hasExistingProgress);
-            LevelProgress.ResetBag1Intro();
-            LevelProgress.ResetAll();
-        }
-
-        LoadScene(sceneName);
-    }
-
-    private void LoadSavedGame()
-    {
-        if (ManualSaveSlot.Read() != null)
-        {
-            SavedGameLoading.ReturnScene = MenuSceneName;
-            LoadScene(SavedGameLoading.SceneName);
+        string sceneName = string.IsNullOrWhiteSpace(newGameSceneName) ? CutsceneSceneName : newGameSceneName;
+        if (leaving || !Application.CanStreamedLevelBeLoaded(sceneName))
             return;
-        }
 
-        string savedSceneName = GetSavedSceneName();
-        if (string.IsNullOrEmpty(savedSceneName))
-        {
-            RefreshLoadButton();
-            return;
-        }
-
-        if (Application.CanStreamedLevelBeLoaded(savedSceneName))
-            TutorialDialogueIntro.ResumeSavedGame();
-
-        LoadScene(savedSceneName);
-    }
-
-    private void LoadScene(string sceneName)
-    {
-        if (!Application.CanStreamedLevelBeLoaded(sceneName))
-        {
-            Debug.LogError($"Scene '{sceneName}' is not available in Build Settings.");
-
-            if (sceneName == GetSavedSceneName())
-            {
-                PlayerPrefs.DeleteKey(SavedSceneKey);
-                PlayerPrefs.Save();
-                RefreshLoadButton();
-            }
-
-            return;
-        }
-
-        SaveLastScene(sceneName);
+        leaving = true;
+        bool hasExistingProgress = GetSavedScene() != null || ManualSaveSlot.Read() != null ||
+                                   LevelProgress.IsLevel1Completed || LevelProgress.IsBag1IntroPlayed;
+        TutorialDialogueIntro.BeginNewGame(hasExistingProgress);
+        LevelProgress.ResetBag1Intro();
+        LevelProgress.ResetAll();
+        LevelProgress.SetSelectedLevel(1);
+        LevelRunState.BeginNewRun();
+        AlbumBoardController.BeginNewBoard();
+        AlbumSceneController.ClearPhotoTextureCache();
+        PhotoStorage.BeginNewAlbum();
+        ManualSaveSlot.Clear();
+        SaveCheckpoint(sceneName);
         SceneManager.LoadScene(sceneName);
     }
 
-    private void RefreshLoadButton()
+    private void ContinueGame()
     {
-        if (loadButton == null)
-        {
+        if (leaving)
             return;
-        }
 
-        string savedSceneName = GetSavedSceneName();
-        loadButton.interactable = ManualSaveSlot.Read() != null ||
-                                  (!string.IsNullOrEmpty(savedSceneName) &&
-                                   Application.CanStreamedLevelBeLoaded(savedSceneName));
-    }
-
-    internal static string GetSavedSceneName()
-    {
-        if (!PlayerPrefs.HasKey(SavedSceneKey))
-        {
-            return string.Empty;
-        }
-
-        string savedSceneName = PlayerPrefs.GetString(SavedSceneKey, string.Empty);
-        if (savedSceneName == LegacyLevelSelectSceneName ||
-            savedSceneName == TutorialDialogueIntro.IntroTalkSceneName)
-        {
-            savedSceneName = LevelProgress.LevelSelectSceneName;
-        }
-
-        return IsResumableScene(savedSceneName) ? savedSceneName : string.Empty;
-    }
-
-    internal static bool IsResumableScene(string sceneName)
-    {
-        return !string.IsNullOrWhiteSpace(sceneName) &&
-               sceneName != MenuSceneName &&
-               sceneName != CutsceneSceneName &&
-               sceneName != SavedGameLoading.SceneName &&
-               Application.CanStreamedLevelBeLoaded(sceneName);
-    }
-
-    private static void SaveLastScene(string sceneName)
-    {
-        if (!IsResumableScene(sceneName))
-        {
+        string sceneName = GetSavedScene();
+        ManualSaveSlot olderSave = sceneName == null || !PlayerPrefs.HasKey(SavedLevelKey)
+            ? ManualSaveSlot.Read() : null;
+        if (sceneName == null && olderSave == null)
             return;
+
+        leaving = true;
+        if (sceneName == null)
+        {
+            olderSave.RestoreProgress();
+            sceneName = LevelProgress.GetLevelSceneName(olderSave.selectedLevel);
         }
+        else
+        {
+            int level = PlayerPrefs.GetInt(SavedLevelKey, LegacyLevel(olderSave));
+            LevelProgress.SetSelectedLevel(Mathf.Clamp(level, 1, 5));
+        }
+
+        TutorialDialogueIntro.ResumeSavedGame();
+        SceneManager.LoadScene(sceneName);
+    }
+
+    private static int LegacyLevel(ManualSaveSlot olderSave)
+    {
+        if (olderSave != null)
+            return olderSave.selectedLevel;
+
+        int level = 1;
+        while (level < 5 && LevelProgress.IsCompleted(level))
+            level++;
+        return level;
+    }
+
+    private void ExitGame()
+    {
+        if (leaving)
+            return;
+        PlayerPrefs.Save();
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
+
+    private static string GetSavedScene()
+    {
+        string name = PlayerPrefs.GetString(SavedSceneKey);
+        if (name == "SampleScene")
+            name = LevelProgress.LevelSelectSceneName;
+        return !string.IsNullOrEmpty(name) && name != MenuSceneName && name != SavedGameLoading.SceneName &&
+               Application.CanStreamedLevelBeLoaded(name) ? name : null;
+    }
+
+    internal static void SaveCheckpoint(string sceneName)
+    {
+        if (sceneName == MenuSceneName || sceneName == SavedGameLoading.SceneName)
+            return;
 
         PlayerPrefs.SetString(SavedSceneKey, sceneName);
+        PlayerPrefs.SetInt(SavedLevelKey, LevelProgress.SelectedLevel);
         PlayerPrefs.Save();
+    }
+
+    private void OnDestroy()
+    {
+        if (glowMaterial != null)
+            Destroy(glowMaterial);
+        if (menuLayer == null)
+            return;
+        foreach (Image image in menuLayer.GetComponentsInChildren<Image>())
+            Destroy(image.sprite);
     }
 }
 
@@ -273,13 +226,9 @@ public static class SceneResumeBootstrap
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
-    private static void OnSceneLoaded(Scene scene, LoadSceneMode loadSceneMode)
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (StartMenu.IsResumableScene(scene.name) &&
-            (scene.name != TutorialDialogueIntro.IntroTalkSceneName || !PlayerPrefs.HasKey(StartMenu.SavedSceneKey)))
-        {
-            PlayerPrefs.SetString(StartMenu.SavedSceneKey, scene.name);
-            PlayerPrefs.Save();
-        }
+        if (mode == LoadSceneMode.Single)
+            StartMenu.SaveCheckpoint(scene.name);
     }
 }

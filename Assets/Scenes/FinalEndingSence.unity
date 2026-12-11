@@ -1,0 +1,292 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!29 &1
+OcclusionCullingSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_OcclusionBakeSettings:
+    smallestOccluder: 5
+    smallestHole: 0.25
+    backfaceThreshold: 100
+  m_SceneGUID: 00000000000000000000000000000000
+  m_OcclusionCullingData: {fileID: 0}
+--- !u!104 &2
+RenderSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 9
+  m_Fog: 0
+  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  m_FogMode: 3
+  m_FogDensity: 0.01
+  m_LinearFogStart: 0
+  m_LinearFogEnd: 300
+  m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
+  m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
+  m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
+  m_AmbientIntensity: 1
+  m_AmbientMode: 3
+  m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
+  m_SkyboxMaterial: {fileID: 0}
+  m_HaloStrength: 0.5
+  m_FlareStrength: 1
+  m_FlareFadeSpeed: 3
+  m_HaloTexture: {fileID: 0}
+  m_SpotCookie: {fileID: 10001, guid: 0000000000000000e000000000000000, type: 0}
+  m_DefaultReflectionMode: 0
+  m_DefaultReflectionResolution: 128
+  m_ReflectionBounces: 1
+  m_ReflectionIntensity: 1
+  m_CustomReflection: {fileID: 0}
+  m_Sun: {fileID: 0}
+  m_UseRadianceAmbientProbe: 0
+--- !u!157 &3
+LightmapSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 12
+  m_GIWorkflowMode: 1
+  m_GISettings:
+    serializedVersion: 2
+    m_BounceScale: 1
+    m_IndirectOutputScale: 1
+    m_AlbedoBoost: 1
+    m_EnvironmentLightingMode: 0
+    m_EnableBakedLightmaps: 0
+    m_EnableRealtimeLightmaps: 0
+  m_LightmapEditorSettings:
+    serializedVersion: 12
+    m_Resolution: 2
+    m_BakeResolution: 40
+    m_AtlasSize: 1024
+    m_AO: 0
+    m_AOMaxDistance: 1
+    m_CompAOExponent: 1
+    m_CompAOExponentDirect: 0
+    m_ExtractAmbientOcclusion: 0
+    m_Padding: 2
+    m_LightmapParameters: {fileID: 0}
+    m_LightmapsBakeMode: 1
+    m_TextureCompression: 1
+    m_FinalGather: 0
+    m_FinalGatherFiltering: 1
+    m_FinalGatherRayCount: 256
+    m_ReflectionCompression: 2
+    m_MixedBakeMode: 2
+    m_BakeBackend: 1
+    m_PVRSampling: 1
+    m_PVRDirectSampleCount: 32
+    m_PVRSampleCount: 512
+    m_PVRBounces: 2
+    m_PVREnvironmentSampleCount: 256
+    m_PVREnvironmentReferencePointCount: 2048
+    m_PVRFilteringMode: 1
+    m_PVRDenoiserTypeDirect: 1
+    m_PVRDenoiserTypeIndirect: 1
+    m_PVRDenoiserTypeAO: 1
+    m_PVRFilterTypeDirect: 0
+    m_PVRFilterTypeIndirect: 0
+    m_PVRFilterTypeAO: 0
+    m_PVREnvironmentMIS: 1
+    m_PVRCulling: 1
+    m_PVRFilteringGaussRadiusDirect: 1
+    m_PVRFilteringGaussRadiusIndirect: 5
+    m_PVRFilteringGaussRadiusAO: 2
+    m_PVRFilteringAtrousPositionSigmaDirect: 0.5
+    m_PVRFilteringAtrousPositionSigmaIndirect: 2
+    m_PVRFilteringAtrousPositionSigmaAO: 1
+    m_ExportTrainingData: 0
+    m_TrainingDataDestination: TrainingData
+    m_LightProbeSampleCountMultiplier: 4
+  m_LightingDataAsset: {fileID: 0}
+  m_LightingSettings: {fileID: 0}
+--- !u!196 &4
+NavMeshSettings:
+  serializedVersion: 2
+  m_ObjectHideFlags: 0
+  m_BuildSettings:
+    serializedVersion: 3
+    agentTypeID: 0
+    agentRadius: 0.5
+    agentHeight: 2
+    agentSlope: 45
+    agentClimb: 0.4
+    ledgeDropHeight: 0
+    maxJumpAcrossDistance: 0
+    minRegionArea: 2
+    manualCellSize: 0
+    cellSize: 0.16666667
+    manualTileSize: 0
+    tileSize: 256
+    buildHeightMesh: 0
+    maxJobWorkers: 0
+    preserveTilesOutsideBounds: 0
+    debug:
+      m_Flags: 0
+  m_NavMeshData: {fileID: 0}
+--- !u!1 &846288401
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 846288404}
+  - component: {fileID: 846288403}
+  - component: {fileID: 846288402}
+  - component: {fileID: 846288405}
+  m_Layer: 0
+  m_Name: Main Camera
+  m_TagString: MainCamera
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!81 &846288402
+AudioListener:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 846288401}
+  m_Enabled: 1
+--- !u!20 &846288403
+Camera:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 846288401}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_ClearFlags: 1
+  m_BackGroundColor: {r: 0, g: 0, b: 0, a: 1}
+  m_projectionMatrixMode: 1
+  m_GateFitMode: 2
+  m_FOVAxisMode: 0
+  m_Iso: 200
+  m_ShutterSpeed: 0.005
+  m_Aperture: 16
+  m_FocusDistance: 10
+  m_FocalLength: 50
+  m_BladeCount: 5
+  m_Curvature: {x: 2, y: 11}
+  m_BarrelClipping: 0.25
+  m_Anamorphism: 0
+  m_SensorSize: {x: 36, y: 24}
+  m_LensShift: {x: 0, y: 0}
+  m_NormalizedViewPortRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+  near clip plane: 0.3
+  far clip plane: 1000
+  field of view: 60
+  orthographic: 1
+  orthographic size: 5
+  m_Depth: -1
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 3
+  m_HDR: 1
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRT: 0
+  m_OcclusionCulling: 1
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
+--- !u!4 &846288404
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 846288401}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: -10}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &846288405
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 846288401}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3d54ec58ab6b41d8ad5867badfaf18b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  dialogueFont: {fileID: 12800000, guid: 2063d863a2444a17924df3550a649f30, type: 3}
+  firstLine: "It was all our fault. I couldn't bring myself to come see you. You were happy."
+  secondLine: "Parents who love you. A steady job. A bright future... As long as you're happy, I'm willing to let it all go."
+  roomArt: {fileID: 2800000, guid: 5366f048b8d44c6cacb1aa61d11e64b8, type: 3}
+  projectorLight: {fileID: 4800000, guid: 03ef2e883f64491686196ff99853e1ad, type: 3}
+  wall:
+    serializedVersion: 2
+    x: 0.17
+    y: 0.425
+    width: 0.66
+    height: 0.535
+  startupSeconds: 2.4
+  startupSound: {fileID: 0}
+  filmEffect: {fileID: 4800000, guid: 6e4d10512ea84eb881cc9653a9bdd093, type: 3}
+  films:
+  - clip: {fileID: 32900000, guid: 45e988f2ffda4448bb02c73dabc69b07, type: 3}
+    crop: {serializedVersion: 2, x: 0.0890625, y: 0, width: 0.821875, height: 1}
+    fadeAudioAtEnd: 0
+    captions:
+    - "At the Tokyo Olympics, in the women’s 100-metre butterfly,"
+    - "Maggie Mac Neil touched the wall to claim Canada’s first gold medal of the Games."
+    - "She was born in China and adopted by a Canadian family as an infant."
+    - "After her victory, people grew curious about how a girl of Chinese heritage"
+    - "had grown up in Canada and won an Olympic gold for her adoptive country."
+    - "Once again, conversations turned to the girls from that same era"
+    - "who were given away amid a culture that favoured sons and strict family-planning rules."
+    - "The circumstances of one’s birth do not define a life."
+    - "Even abandoned at birth because of a preference for boys,"
+    - "a person can break free from fate’s restraints and shine on their own terms,"
+    - "unchained by blood ties and the weight of the past."
+  - clip: {fileID: 32900000, guid: 93c3663a541443208508cf9b5a371243, type: 3}
+    crop: {serializedVersion: 2, x: 0, y: 0.08333333, width: 1, height: 0.83333333}
+    fadeAudioAtEnd: 1
+    captions:
+    - "When she was small, her older brother took Fangfang to Kunming and told her to wait for him by the roadside."
+    - "He never returned."
+    - "Jenny remembers her home in Yunnan, and that her father had wanted a son."
+    - "She was later adopted by an American family."
+    - "At fourteen, she travelled back to China alone for the first time and volunteered over her summer holiday."
+    - "In later years, she shared her childhood memories in documentaries and public talks, speaking in her own voice."
+    - "The young girl sitting on that street in Kunming had no understanding of what was unfolding."
+    - "Today, she can tell the story of that day and her long, fractured coming-of-age,"
+    - "sharing the narrative she long held hidden inside her with the world."
+  - clip: {fileID: 32900000, guid: 228c063a681842a8a416e797eb6bf04f, type: 3}
+    crop: {serializedVersion: 2, x: 0.0890625, y: 0, width: 0.821875, height: 1}
+    fadeAudioAtEnd: 1
+    captions:
+    - "In 1995, five-year-old Yang Niuhua was abducted in Guizhou by Yu Huaying and trafficked to Handan in Hebei Province."
+    - "Twenty-six years later, she recorded what she could recall of her early life in a video to search for her birth family."
+    - "She found her elder sister, only to learn that her parents had passed away."
+    - "After locating her relatives, she filed police reports and appeared in court many times,"
+    - "recounting every detail she remembered."
+    - "The court ultimately found that Yu Huaying had worked with accomplices to traffic multiple children."
+    - "Yang Niuhua was searching for her own home."
+    - "The clues she provided also helped bring the suffering of many other families to light."
+  endFont: {fileID: 12800000, guid: 086c878782034b38a62a6ade1a3c7381, type: 3}
+  endFontSize: 200
+  finalWish: "Girl, may you have courage to face all things, and a calm, resilient heart that dares to march forward."
+--- !u!1660057539 &9223372036854775807
+SceneRoots:
+  m_ObjectHideFlags: 0
+  m_Roots:
+  - {fileID: 846288404}

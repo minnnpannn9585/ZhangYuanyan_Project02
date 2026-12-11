@@ -10,6 +10,11 @@ public sealed class CounterfeitPenLight : MonoBehaviour, IPointerClickHandler
     private Sprite beamSprite;
     private Texture2D beamTexture;
     private Action onLit;
+    internal bool IsLit
+    {
+        get => beam.activeSelf;
+        set => beam.SetActive(value);
+    }
 
     public void Initialize(Action onLit)
     {

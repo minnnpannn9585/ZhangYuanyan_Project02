@@ -147,6 +147,13 @@ internal sealed class InterludeWordDust : BaseMeshEffect
     private readonly List<UIVertex> source = new List<UIVertex>();
     private readonly UIVertex[] grain = new UIVertex[4];
     private float progress;
+    private Quaternion driftRotation = Quaternion.identity;
+
+    public void SetDriftDirection(Vector2 direction)
+    {
+        float angle = Vector2.SignedAngle(new Vector2(1f, 0.48f), direction);
+        driftRotation = Quaternion.Euler(0f, 0f, angle);
+    }
 
     public void SetProgress(float value)
     {
@@ -194,7 +201,8 @@ internal sealed class InterludeWordDust : BaseMeshEffect
         float move = Mathf.SmoothStep(0f, 1f, travel);
         float rise = move * (1f - 0.2f * move);
         float opacity = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.22f, 1f, travel));
-        Vector3 drift = new Vector3((48f + 83f * variation) * move, (19f + 46f * Hash(seed + 5)) * rise);
+        Vector3 drift = driftRotation *
+            new Vector3((48f + 83f * variation) * move, (19f + 46f * Hash(seed + 5)) * rise);
         float shrink = Mathf.Lerp(1f, 0.24f, Mathf.SmoothStep(0f, 1f, travel));
         Vector3 center = Sample(letter, (x + 0.5f) / Columns, (y + 0.5f) / Rows).position;
         grain[0] = Sample(letter, x / (float)Columns, y / (float)Rows);

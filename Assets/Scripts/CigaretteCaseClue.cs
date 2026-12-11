@@ -99,9 +99,7 @@ public sealed class CigaretteCaseClue : MonoBehaviour
         AddPointerEvent(reveal.gameObject, EventTriggerType.Drag, DragPaper);
         AddPointerEvent(reveal.gameObject, EventTriggerType.EndDrag, EndPaperDrag);
 
-        foldMaterial = LocalizePaper(fold, new Vector4(0.627f, 0.792f, 0.86f, 0.906f), Vector4.zero,
-            new Vector2(0.575f, 0.862f));
-        AddInk(fold.rectTransform, "PAID", new Vector2(0.752f, 0.853f), 18, -5f);
+        foldMaterial = AddFoldedPaperEnglishInk(fold, localizedPaperShader, paperFont);
         AddCalendarNotice(readingSize);
 
         swipeHint = CreateArrow("Swipe Right Hint", fold.rectTransform, new Vector2(165f, 52f), false);
@@ -109,6 +107,34 @@ public sealed class CigaretteCaseClue : MonoBehaviour
         swipeHint.color = new Color(0.16f, 0.10f, 0.075f, 0.94f);
         turnHint = CreateArrow("Turn Paper Hint", face.rectTransform, new Vector2(100f, 100f), true);
         turnHint.color = new Color(0.45f, 0.45f, 0.45f, 0.75f);
+        item.SaveClue = saved =>
+        {
+            saved.step = (int)(step == PaperStep.TurningOver ? PaperStep.Revealed : step);
+            saved.firstPiece = paperPosition;
+            saved.secondPiece = reveal.rectTransform.anchoredPosition;
+        };
+        item.RestoreClue = RestorePaper;
+    }
+
+    private void RestorePaper(DragFoldItem.SavedProp saved)
+    {
+        step = (PaperStep)saved.step;
+        paperPosition = saved.firstPiece;
+        caseImage.sprite = step == PaperStep.Closed ? closedCase
+            : (step == PaperStep.Open || step == PaperStep.Returned ? caseWithNote : emptyCase);
+        noteTab.gameObject.SetActive(step == PaperStep.Open || step == PaperStep.Returned);
+        strip.rectTransform.anchoredPosition = paperPosition;
+        strip.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -9f);
+        strip.gameObject.SetActive(step == PaperStep.Strip);
+        fold.rectTransform.anchoredPosition = paperPosition;
+        fold.gameObject.SetActive(step == PaperStep.Folded);
+        swipeHint.gameObject.SetActive(step == PaperStep.Folded);
+        face.rectTransform.anchoredPosition = paperPosition;
+        face.gameObject.SetActive(step == PaperStep.CalendarFace);
+        turnHint.gameObject.SetActive(step == PaperStep.CalendarFace);
+        reveal.rectTransform.anchoredPosition = saved.secondPiece;
+        revealOpacity.alpha = 1f;
+        reveal.gameObject.SetActive(step == PaperStep.Revealed);
     }
 
     private Image CreatePaper(string objectName, Sprite sprite, float size)
@@ -372,13 +398,14 @@ public sealed class CigaretteCaseClue : MonoBehaviour
         noteTab.gameObject.SetActive(true);
     }
 
-    private Material LocalizePaper(Image image, Vector4 first, Vector4 second, Vector2 sample)
+    internal static Material AddFoldedPaperEnglishInk(Image image, Shader shader, Font font, int fontSize = 18)
     {
-        var material = new Material(localizedPaperShader);
-        material.SetVector("_InkArea1", first);
-        material.SetVector("_InkArea2", second);
-        material.SetVector("_PaperSample", new Vector4(sample.x, sample.y, 0f, 0f));
+        var material = new Material(shader);
+        material.SetVector("_InkArea1", new Vector4(0.627f, 0.792f, 0.86f, 0.906f));
+        material.SetVector("_InkArea2", Vector4.zero);
+        material.SetVector("_PaperSample", new Vector4(0.575f, 0.862f, 0f, 0f));
         image.material = material;
+        AddInk(image.rectTransform, font, "PAID", new Vector2(0.752f, 0.853f), fontSize, -5f);
         return material;
     }
 
@@ -395,11 +422,12 @@ public sealed class CigaretteCaseClue : MonoBehaviour
             "for misconduct at the gambling table.\n" +
             "Pay in full by the deadline, or we will\n" +
             "come to collect in person!";
-        AddInk(panel.rectTransform, notice, Vector2.one * 0.5f,
+        AddInk(panel.rectTransform, paperFont, notice, Vector2.one * 0.5f,
             Mathf.RoundToInt(readingSize * 0.029f), 0f, new Vector2(0.53f, 0.18f) * readingSize);
     }
 
-    private void AddInk(RectTransform paper, string words, Vector2 anchor, int size, float angle, Vector2? textSize = null)
+    private static void AddInk(RectTransform paper, Font font, string words, Vector2 anchor, int size,
+        float angle, Vector2? textSize = null)
     {
         var text = new GameObject("English Ink", typeof(Text)).GetComponent<Text>();
         text.rectTransform.SetParent(paper, false);
@@ -407,7 +435,7 @@ public sealed class CigaretteCaseClue : MonoBehaviour
         text.rectTransform.anchoredPosition = Vector2.zero;
         text.rectTransform.sizeDelta = textSize ?? new Vector2(180f, 27f);
         text.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
-        text.font = paperFont;
+        text.font = font;
         text.fontStyle = FontStyle.BoldAndItalic;
         text.fontSize = size;
         text.color = new Color32(42, 44, 62, 220);

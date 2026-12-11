@@ -2,13 +2,17 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-/// <summary>Depth and tear animation on the layered main-menu artwork.</summary>
+/// <summary>Depth, tears and subtle paper movement on the main-menu artwork.</summary>
 public sealed class StartMenuAtmosphere : MonoBehaviour
 {
     private static readonly Vector2 OriginalArtSize = new Vector2(1600f, 900f);
     private static readonly int Blur = Shader.PropertyToID("_Blur");
     private static readonly int DeskFocus = Shader.PropertyToID("_DeskFocus");
     private static readonly int TearMask = Shader.PropertyToID("_TearMask");
+    private static readonly int PhotoGustAge = Shader.PropertyToID("_PhotoGustAge");
+    private const float TearInterval = 6f;
+    private const float GustInterval = 8f;
+    private const float GustDuration = 1.35f;
 
     private sealed class Layer
     {
@@ -23,9 +27,12 @@ public sealed class StartMenuAtmosphere : MonoBehaviour
     private RectTransform person;
     private RawImage tear;
     private RawImage splash;
+    private Material portraitMaterial;
     private Vector2 drift;
     private float nextTearAt;
     private float tearStartedAt = float.NegativeInfinity;
+    private float nextGustAt;
+    private float gustStartedAt = float.NegativeInfinity;
 
     private void Awake()
     {
@@ -37,7 +44,10 @@ public sealed class StartMenuAtmosphere : MonoBehaviour
         AddLayer("Image桌板", 0.17f, shader, 0.4f, 3.7f);
         AddLayer("Image档案册", 0.83f, shader, 1.6f);
         AddLayer("Image手铐", 0.48f, shader, 1.2f);
-        AddLayer("Image一寸照", 0.54f, shader, 0.8f);
+        Image portrait = AddLayer("Image一寸照", 0.54f, shader, 0.8f);
+        if (portrait != null)
+            portraitMaterial = portrait.material;
+        nextGustAt = Time.unscaledTime + GustInterval;
         AddLayer("Image相片", 0.64f, shader, 0.35f);
         AddLayer("Image毛巾", 0.22f, shader, 2.2f);
         AddLayer("Image加黑层", 0f);
@@ -51,7 +61,7 @@ public sealed class StartMenuAtmosphere : MonoBehaviour
         Texture texture = figure.sprite.texture;
         tear = CreateWater("Falling tear", person, texture, waterMaterial, new Rect(765f, 69f, 23f, 47f));
         splash = CreateWater("Tabletop ripple", person, texture, waterMaterial, new Rect(774f, 563f, 33f, 22f));
-        nextTearAt = Time.unscaledTime + 3f;
+        nextTearAt = Time.unscaledTime + TearInterval;
     }
 
     private Image AddLayer(string objectName, float depth, Shader shader = null, float blur = 0f,
@@ -117,10 +127,22 @@ public sealed class StartMenuAtmosphere : MonoBehaviour
             layer.Rect.anchoredPosition = layer.Rest + drift * layer.Depth * cover;
         }
 
-        if (person == null)
-            return;
+        if (portraitMaterial != null)
+            AnimatePortrait(now);
+        if (person != null)
+            AnimateTears(now);
+    }
 
-        AnimateTears(now);
+    private void AnimatePortrait(float now)
+    {
+        if (now >= nextGustAt)
+        {
+            gustStartedAt = now;
+            nextGustAt = now + GustInterval;
+        }
+
+        float age = now - gustStartedAt;
+        portraitMaterial.SetFloat(PhotoGustAge, age >= 0f && age < GustDuration ? age : -1f);
     }
 
     private void AnimateTears(float now)
@@ -128,7 +150,7 @@ public sealed class StartMenuAtmosphere : MonoBehaviour
         if (now >= nextTearAt)
         {
             tearStartedAt = now;
-            nextTearAt = now + Random.Range(7.6f, 8.8f);
+            nextTearAt = now + TearInterval;
         }
 
         const float fallTime = 0.86f;

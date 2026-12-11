@@ -1878,6 +1878,16 @@ public class AlbumSceneController : MonoBehaviour
         }
     }
 
+    internal static void ClearPhotoTextureCache()
+    {
+        foreach (Texture2D texture in photoTextureCache.Values)
+        {
+            if (texture != null)
+                Destroy(texture);
+        }
+        photoTextureCache.Clear();
+    }
+
     private static void RemoveCachedTexture(string path)
     {
         if (photoTextureCache.TryGetValue(path, out Texture2D texture))

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 620 520" role="img" aria-labelledby="hands-title hands-description">
+  <title id="hands-title">Hands holding an open locket</title>
+  <desc id="hands-description">Two cupped hands cradle the open heart locket, with thumbs resting on its outer rims.</desc>
+  <g id="linework" fill="none" stroke="#fff" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round">
+    <g id="left-hand">
+      <path id="left-palm" d="M 44 377 C 25 354 12 327 8 302 C 5 283 7 263 2 246 C -4 226 -16 214 -23 199 C -29 186 -24 175 -15 172 C -5 168 3 173 10 183 C 19 196 26 209 34 216 M 123 352 C 145 330 153 314 150 295 C 147 282 140 275 129 268"/>
+      <path id="left-finger-index" d="M 31 208 C 22 193 14 170 16 153 C 17 140 22 132 31 131 C 41 130 47 136 47 146 C 46 156 48 170 56 179"/>
+      <path id="left-finger-middle" d="M 48 146 C 46 134 49 122 57 117 C 66 112 77 116 80 125 C 82 132 79 142 82 153"/>
+      <path id="left-finger-ring" d="M 80 125 C 82 115 91 111 98 114 C 105 117 108 123 107 131 L 108 143"/>
+      <path id="left-finger-little" d="M 107 127 C 110 119 117 117 124 121 Q 132 126 132 137"/>
+      <path id="left-thumb" d="M 38 299 C 48 296 55 283 64 273 C 75 261 87 251 103 249 C 117 246 126 252 128 261 C 131 273 116 281 105 286 C 95 291 89 300 86 309"/>
+      <path id="left-thumb-nail" d="M 101 253 C 107 252 113 255 115 260 C 116 266 109 270 102 272"/>
+      <path id="left-wrist" d="M 44 377 C 57 392 72 408 83 431 M 123 352 C 113 365 109 380 109 393 C 109 406 113 420 113 431"/>
+    </g>
+    <g id="right-hand">
+      <path id="right-palm" d="M 470 386 C 492 363 507 337 513 311 C 518 289 514 267 521 247 C 527 228 539 212 546 198 C 551 186 548 176 540 172 C 530 167 521 175 514 184 C 504 198 497 211 490 218 M 394 352 C 374 331 365 314 369 296 C 372 283 379 274 388 269"/>
+      <path id="right-finger-index" d="M 491 209 C 501 191 508 171 506 154 C 505 141 499 134 491 132 C 480 130 475 137 475 147 C 475 158 475 170 467 180"/>
+      <path id="right-finger-middle" d="M 475 147 C 477 133 474 121 466 117 C 457 113 448 117 445 126 C 443 134 446 144 443 154"/>
+      <path id="right-finger-ring" d="M 445 126 C 442 116 434 112 426 115 C 419 118 417 125 418 133 L 417 146"/>
+      <path id="right-finger-little" d="M 418 129 C 414 121 407 119 401 122 Q 392 128 392 139"/>
+      <path id="right-thumb" d="M 482 300 C 475 296 470 282 462 272 C 453 259 442 248 429 246 C 415 244 407 250 405 259 C 403 270 413 279 424 285 C 433 289 437 298 439 311"/>
+      <path id="right-thumb-nail" d="M 430 251 C 424 250 418 252 416 258 C 415 263 422 268 429 269"/>
+      <path id="right-wrist" d="M 470 386 C 455 399 444 415 435 431 M 394 352 C 404 365 409 381 409 394 C 409 408 404 421 405 431"/>
+    </g>
+  </g>
+</svg>

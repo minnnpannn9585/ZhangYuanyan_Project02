@@ -34,6 +34,13 @@ internal sealed class FamilyPhotoClue : MonoBehaviour, IBeginDragHandler, IDragH
         DeskPropArt.HitArea(host, PhotoArt);
         DeskPropArt.HitArea(item.GetComponent<Image>(), PhotoArt);
         artwork = DeskPropArt.Artwork(host);
+        item.SaveClue = saved => saved.step = isBack ? 1 : 0;
+        item.RestoreClue = saved =>
+        {
+            canTurn = LevelRunState.HasStartedClue("ShowFamilyPhotoFront");
+            isBack = saved.step == 1 && item.IsBelowFold;
+            artwork.sprite = isBack ? back : front;
+        };
         GetComponent<DragFoldProxy>().enabled = false;
         prop.DraggedBelowFold += () =>
         {

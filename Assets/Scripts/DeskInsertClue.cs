@@ -109,6 +109,39 @@ internal sealed class DeskInsertClue : MonoBehaviour
         insertArt = artwork;
         item.MovementLocked = () => loose || animating;
         item.KeepLowerImageBelowDividerWhileLocked = true;
+        item.SaveClue = saved =>
+        {
+            saved.flags = (loose ? 1 : 0) | (portraitBack ? 2 : 0) | (readyAt >= 0f ? 4 : 0);
+            saved.firstPiece = piece.rectTransform.anchoredPosition;
+        };
+        item.RestoreClue = saved =>
+        {
+            loose = (saved.flags & 1) != 0;
+            if (locket)
+            {
+                portraitBack = (saved.flags & 2) != 0;
+                pieceArtwork.sprite = portraitBack ? back : front;
+                if ((saved.flags & 4) != 0)
+                    readyAt = Time.unscaledTime;
+                if (loose)
+                {
+                    piece.rectTransform.SetParent(desk, true);
+                    piece.rectTransform.anchorMin = piece.rectTransform.anchorMax = Vector2.one * 0.5f;
+                }
+            }
+            else
+            {
+                piece.gameObject.SetActive(loose);
+                flap.gameObject.SetActive(loose);
+                if (loose)
+                {
+                    flap.rectTransform.localRotation = Quaternion.Euler(-132f, 0f, -4f);
+                    flap.rectTransform.anchoredPosition = Vector2.up * (host.rect.height * 0.09f);
+                }
+            }
+            if (loose)
+                piece.rectTransform.anchoredPosition = saved.firstPiece;
+        };
         DeskPropArt.HitArea(item.LowerImage, surfaceArt);
         DeskPropArt.On(piece, EventTriggerType.BeginDrag, BeginPieceDrag);
         DeskPropArt.On(piece, EventTriggerType.Drag, DragPiece);

@@ -28,6 +28,8 @@ internal sealed class FoldingKnifeClue : MonoBehaviour
         host.rectTransform.sizeDelta = new Vector2(height * closed.rect.width / closed.rect.height, height);
         DeskPropArt.HitArea(host, ClosedArt);
         artwork = DeskPropArt.Artwork(host);
+        item.SaveClue = saved => saved.step = isOpen ? 1 : 0;
+        item.RestoreClue = saved => SetBladeOpen(saved.step == 1 && item.IsBelowFold);
 
         Rect crop = Rect.MinMaxRect(0.14f, 0.03f, 0.502f, 0.515f);
         Vector2 pin = new Vector2(0.491f, 0.508f);
@@ -61,12 +63,17 @@ internal sealed class FoldingKnifeClue : MonoBehaviour
             yield return null;
         }
         blade.gameObject.SetActive(false);
-        artwork.sprite = opening ? opened : closed;
-        DeskPropArt.HitArea(host, opening ? OpenArt : ClosedArt);
-        isOpen = opening;
+        SetBladeOpen(opening);
         turning = false;
         if (opening)
             onOpened();
+    }
+
+    private void SetBladeOpen(bool open)
+    {
+        artwork.sprite = open ? opened : closed;
+        DeskPropArt.HitArea(host, open ? OpenArt : ClosedArt);
+        isOpen = open;
     }
 
     private void OnDisable()

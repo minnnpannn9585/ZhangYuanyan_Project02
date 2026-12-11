@@ -103,6 +103,12 @@ public sealed partial class AlbumBoardController : MonoBehaviour
         boardRows = Rows;
     }
 
+    internal static void BeginNewBoard()
+    {
+        ResetSession();
+        PlayerPrefs.DeleteKey(BoardLayoutKey);
+    }
+
     private void Awake()
     {
         boardOverlay.gameObject.SetActive(false);

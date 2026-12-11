@@ -824,6 +824,7 @@ public class LevelResultFlow : MonoBehaviour
         // Retry returns to the start of this level and keeps the photos taken
         // in this level plus the failure count.
         LevelRunState.BeginLevel(level);
+        GetComponent<DragFoldScene>()?.DiscardDesk();
         SceneFadeOverlay.FadeOutAndLoad(
             LevelProgress.GetLevelSceneName(level), 0.2f);
     }
@@ -836,6 +837,7 @@ public class LevelResultFlow : MonoBehaviour
         }
 
         isLeavingLevel = true;
+        GetComponent<DragFoldScene>()?.DiscardDesk();
         LevelRunState.ClearCurrentLevelPhotos();
         LevelRunState.ResetFailure(level);
         LevelRunState.ResetPhotoTracking();
@@ -844,6 +846,7 @@ public class LevelResultFlow : MonoBehaviour
 
     private void OnWrong2Acknowledge()
     {
+        GetComponent<DragFoldScene>()?.DiscardDesk();
         LevelRunState.ClearCurrentLevelPhotos();
         LevelRunState.ResetFailure(level);
         LevelRunState.ResetPhotoTracking();

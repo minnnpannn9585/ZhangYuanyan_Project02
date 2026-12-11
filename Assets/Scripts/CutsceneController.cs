@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public class CutsceneController : MonoBehaviour
@@ -30,14 +29,20 @@ public class CutsceneController : MonoBehaviour
     private int currentStepIndex = -1;
     private bool isTransitioning;
     private bool hasFinished;
-    private Text continueHint;
+    private DialogueAdvancePrompt advancePrompt;
+    private StoryControls storyControls;
+    private float nextAutoAt;
 
     private void Awake()
     {
         AutoAssignReferences();
         CacheImageAlphas();
         HideCutsceneVisuals();
-        CreateContinueHint();
+        Transform oldHint = transform.Find("ContinueHint");
+        if (oldHint != null)
+            oldHint.gameObject.SetActive(false);
+        storyControls = StoryControls.Attach((RectTransform)transform, () => !hasFinished, ScheduleAutoAdvance);
+        advancePrompt = DialogueAdvancePrompt.Create((RectTransform)transform, Advance, new Vector2(0.95f, 0.05f));
     }
 
     private void Start()
@@ -53,21 +58,29 @@ public class CutsceneController : MonoBehaviour
 
     private void Update()
     {
-        if (isTransitioning || steps.Length == 0)
-        {
+        if (hasFinished || storyControls.Leaving || isTransitioning || currentStepIndex < 0)
             return;
-        }
 
-        if (!Input.GetMouseButtonDown(0) &&
-            !Input.GetKeyDown(KeyCode.Space) &&
-            !Input.GetKeyDown(KeyCode.Return))
-        {
+        bool overControl = storyControls.IsPointerOverControl(Input.mousePosition) || advancePrompt.IsUnderPointer();
+        if (overControl && (Input.GetMouseButton(0) || Input.GetMouseButtonUp(0)))
             return;
-        }
 
+        bool keyboardAdvance = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return);
+        if (Input.GetMouseButtonDown(0) || keyboardAdvance || (StoryControls.AutoEnabled && Time.unscaledTime >= nextAutoAt))
+            Advance();
+    }
+
+    private void Advance()
+    {
+        if (hasFinished || storyControls.Leaving || isTransitioning || currentStepIndex < 0)
+            return;
+
+        advancePrompt.Show(false);
         if (currentStepIndex >= steps.Length - 1)
         {
             FinishCutscene();
+            if (!hasFinished)
+                advancePrompt.Show(!string.IsNullOrWhiteSpace(steps[currentStepIndex].dialogue));
             return;
         }
 
@@ -83,7 +96,6 @@ public class CutsceneController : MonoBehaviour
 
         isTransitioning = true;
         currentStepIndex = stepIndex;
-        UpdateContinueHint();
         CutsceneStep step = steps[stepIndex];
 
         if (dialogueText != null && dialogueText.color.a > 0.01f)
@@ -107,6 +119,8 @@ public class CutsceneController : MonoBehaviour
 
         yield return RunParallel(visualFades);
         isTransitioning = false;
+        advancePrompt.Show(!hasFinished && !string.IsNullOrWhiteSpace(step.dialogue));
+        ScheduleAutoAdvance();
     }
 
     private void FinishCutscene()
@@ -115,8 +129,6 @@ public class CutsceneController : MonoBehaviour
         {
             return;
         }
-
-        hasFinished = true;
 
         string targetScene = string.IsNullOrWhiteSpace(nextSceneName)
             ? LevelProgress.LevelSelectSceneName
@@ -135,52 +147,16 @@ public class CutsceneController : MonoBehaviour
             return;
         }
 
-        SceneFade.LoadScene(targetScene);
+        hasFinished = SceneFade.TryLoadScene(targetScene, 0.8f, 1.2f);
+        if (hasFinished)
+            storyControls.StopAuto();
     }
 
-    private void CreateContinueHint()
+    private void ScheduleAutoAdvance()
     {
-        Transform existing = transform.Find("ContinueHint");
-        GameObject hintObject = existing != null
-            ? existing.gameObject
-            : new GameObject("ContinueHint", typeof(RectTransform), typeof(Text));
-
-        hintObject.transform.SetParent(transform, false);
-
-        RectTransform hintRect = hintObject.GetComponent<RectTransform>();
-        hintRect.anchorMin = new Vector2(1f, 1f);
-        hintRect.anchorMax = new Vector2(1f, 1f);
-        hintRect.pivot = new Vector2(1f, 1f);
-        hintRect.anchoredPosition = new Vector2(-36f, -28f);
-        hintRect.sizeDelta = new Vector2(420f, 44f);
-
-        continueHint = hintObject.GetComponent<Text>();
-        if (continueHint == null)
-        {
-            continueHint = hintObject.AddComponent<Text>();
-        }
-
-        continueHint.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        continueHint.fontSize = 24;
-        continueHint.fontStyle = FontStyle.Italic;
-        continueHint.alignment = TextAnchor.MiddleRight;
-        continueHint.color = new Color(0.96f, 0.92f, 0.84f, 0.72f);
-        continueHint.raycastTarget = false;
-        continueHint.text = "Click to continue";
-
-        hintObject.transform.SetAsLastSibling();
-    }
-
-    private void UpdateContinueHint()
-    {
-        if (continueHint == null)
-        {
-            return;
-        }
-
-        continueHint.text = currentStepIndex >= steps.Length - 1
-            ? "Click to finish"
-            : "Click to continue";
+        string line = currentStepIndex >= 0 ? steps[currentStepIndex].dialogue : null;
+        int characters = line?.Trim().Length ?? 0;
+        nextAutoAt = Time.unscaledTime + Mathf.Clamp(0.65f + characters / 18f, 2.2f, 11f);
     }
 
     private void AutoAssignReferences()

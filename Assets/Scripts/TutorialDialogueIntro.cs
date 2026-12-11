@@ -66,6 +66,9 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
     private float pulseBaseAlpha;
     private float pulseStartedAt;
     private RectTransform middleTarget;
+    private DialogueAdvancePrompt advancePrompt;
+    private StoryControls storyControls;
+    private float autoAdvanceAt;
 
     public bool CanToggleCamera =>
         !TutorialInputShield.IsActive &&
@@ -141,6 +144,9 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
 
     private void Update()
     {
+        if (storyControls?.Leaving == true)
+            return;
+
         if (pulse != null)
         {
             pulse.alpha = pulseBaseAlpha * TutorialTip.PulseAlpha(pulseStartedAt);
@@ -158,7 +164,19 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
             return;
         }
 
-        if (!Input.GetMouseButtonDown(0))
+        if (storyControls?.IsPointerOverControl(Input.mousePosition) == true &&
+            (Input.GetMouseButton(0) || Input.GetMouseButtonUp(0)))
+            return;
+
+        if ((Input.GetMouseButtonDown(0) && advancePrompt?.IsUnderPointer() != true) ||
+            (StoryControls.AutoEnabled && advancePrompt?.isActiveAndEnabled == true &&
+             Time.unscaledTime >= autoAdvanceAt))
+            AdvanceDialogue();
+    }
+
+    private void AdvanceDialogue()
+    {
+        if (TutorialInputShield.IsActive || storyControls?.Leaving == true)
         {
             return;
         }
@@ -191,6 +209,21 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
 
     private void OnLineFinished()
     {
+        switch (step)
+        {
+            case Step.Welcome:
+            case Step.Confirmation:
+            case Step.AlbumShortcuts:
+            case Step.WrapUp:
+            case Step.WrapUpEnd:
+                if (advancePrompt == null)
+                    advancePrompt = DialogueAdvancePrompt.Create((RectTransform)dialogueBox.transform,
+                        AdvanceDialogue, DialogueAdvancePrompt.BoxCorner);
+                advancePrompt.Show(true);
+                ScheduleAutoAdvance();
+                break;
+        }
+
         if (step == Step.Camera)
         {
             tip.ShowAtUpperRight(cameraIcon);
@@ -333,6 +366,7 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
 
     private void FinishTutorial()
     {
+        storyControls?.StopAuto();
         session = SessionStep.Complete;
         HideDialogue();
     }
@@ -376,17 +410,34 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
 
     private void SetDialogueVisible(bool visible)
     {
+        if (!visible)
+            advancePrompt?.Show(false);
+        if (storyControls != null)
+            storyControls.gameObject.SetActive(visible);
         dialogueBox.SetActive(visible);
         portraitBox.SetActive(visible);
     }
 
     private void PlayLine(string text)
     {
+        if (storyControls == null)
+        {
+            Canvas canvas = dialogueBox.GetComponentInParent<Canvas>();
+            storyControls = StoryControls.Attach((RectTransform)canvas.transform,
+                () => !TutorialInputShield.IsActive, ScheduleAutoAdvance);
+        }
+        storyControls.transform.SetAsLastSibling();
+        advancePrompt?.Show(false);
         line = text ?? string.Empty;
         elapsed = 0f;
         visibleCharacters = 0;
         subtitle.text = string.Empty;
         TutorialInputShield.Show(ref inputShield, transform);
+    }
+
+    private void ScheduleAutoAdvance()
+    {
+        autoAdvanceAt = Time.unscaledTime + Mathf.Clamp(0.55f + line.Length / 32f, 1.25f, 4.5f);
     }
 
     private void UpdateTyping()

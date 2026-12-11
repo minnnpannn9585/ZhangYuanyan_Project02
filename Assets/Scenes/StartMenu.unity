@@ -519,6 +519,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   newGameSceneName: Cutscene
+  titleArt: {fileID: 21300000, guid: 2b19a3ff399812349b0d9a4bbec44e33, type: 3}
+  startArt: {fileID: 21300000, guid: 78cd78759ec04e542927cb0717c69b7a, type: 3}
+  continueArt: {fileID: 21300000, guid: cd7f15908f021bf44bffefdd1ef02a0c, type: 3}
+  exitArt: {fileID: 21300000, guid: 561b973f6240a054880c61f4851887bc, type: 3}
 --- !u!1 &564468408
 GameObject:
   m_ObjectHideFlags: 0

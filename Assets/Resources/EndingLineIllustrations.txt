@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 320" role="img" aria-labelledby="title description">
+  <title id="title">Scenes from the mother's life</title>
+  <desc id="description">A tofu-making lesson, the family tofu stall, and a woman looking out of a train window.</desc>
+  <g id="linework" fill="none" stroke="#fff" stroke-width="2.35" stroke-linecap="butt" stroke-linejoin="round">
+    <g id="lesson" data-left="31 244" data-right="485 270">
+      <g id="instructor">
+        <path id="instructor-hair" d="M 102 90 C 107 66 131 55 150 62 C 169 68 178 85 174 106 C 166 99 160 92 156 81 C 143 94 125 100 106 102 Z"/>
+        <path id="instructor-face" d="M 106 102 C 105 116 114 139 131 144 C 146 149 158 135 163 123 L 172 118 L 174 106"/>
+        <path id="instructor-eye" d="M 143 111 C 147 109 151 109 155 112"/>
+        <path id="instructor-collar" d="M 119 137 L 116 154 L 132 165 L 149 152 L 146 141"/>
+        <path id="instructor-jacket" d="M 116 154 C 82 168 69 192 62 244 M 149 152 C 173 158 185 172 190 187 M 107 181 C 106 193 107 205 110 215 C 132 213 157 201 181 190 C 189 185 197 185 201 190 C 204 195 198 200 190 204 C 164 221 135 233 111 235 C 96 237 89 226 87 213"/>
+        <path id="instructor-palm" d="M 201 190 C 207 186 213 186 215 189 C 218 192 212 196 207 197 L 190 204"/>
+      </g>
+      <g id="mother-at-lesson">
+        <path id="lesson-mother-bun" d="M 394 94 C 404 86 419 92 423 103 C 428 117 418 130 403 128"/>
+        <path id="lesson-mother-hair" d="M 328 100 C 331 74 353 66 372 72 C 397 79 409 103 401 126 C 398 134 392 141 384 146 C 384 134 386 125 387 117 C 369 110 359 101 351 90 C 343 96 336 100 328 100 Z"/>
+        <path id="lesson-mother-face" d="M 328 100 C 328 108 323 118 319 124 L 328 128 C 330 145 342 152 355 151 C 368 150 379 141 384 131"/>
+        <path id="lesson-mother-eye" d="M 333 114 C 337 112 342 112 346 114"/>
+        <path id="lesson-mother-neck" d="M 351 151 L 352 165 C 362 174 375 170 382 160 L 381 136"/>
+        <path id="lesson-mother-apron" d="M 382 160 C 413 172 426 198 431 244 M 352 165 C 332 172 320 183 312 201 M 397 219 L 414 244"/>
+        <path id="lesson-mother-sleeve" d="M 398 194 C 389 216 379 224 360 225 C 331 225 309 220 289 219 C 283 219 279 216 280 212 C 282 208 287 207 292 208 L 350 206 C 357 203 362 195 367 184"/>
+        <path id="lesson-mother-fingers" d="M 280 212 C 272 208 268 208 263 211 C 258 214 259 218 265 220 C 272 223 280 222 289 219"/>
+      </g>
+      <g id="tofu-press">
+        <path id="press-base" d="M 176 244 L 182 228 L 265 228 L 260 244"/>
+        <path id="press-box" d="M 198 228 L 198 210 L 253 210 L 253 228 M 191 210 L 258 210 M 206 235 L 255 235"/>
+        <path id="lesson-table" d="M 31 244 L 485 244 L 485 270 L 31 270 Z"/>
+      </g>
+    </g>
+    <g id="shop" data-left="37 103" data-right="474 276">
+      <g id="stall">
+        <path id="awning" d="M 37 103 L 64 58 Q 67 53 74 53 L 447 53 Q 453 53 456 59 L 482 103 Q 481 117 465 117 Q 450 117 445 107 Q 438 117 422 117 Q 403 117 397 107 Q 390 117 371 117 Q 352 117 345 107 Q 337 117 318 117 Q 299 117 292 107 Q 284 117 266 117 Q 247 117 239 107 Q 232 117 213 117 Q 194 117 187 107 Q 180 117 161 117 Q 142 117 135 107 Q 128 117 109 117 Q 90 117 83 107 Q 78 117 59 117 Q 42 117 37 103 Z"/>
+        <path id="awning-fold" d="M 37 103 L 482 103 M 122 54 L 109 103 M 211 54 L 207 103 M 308 54 L 313 103 M 399 54 L 410 103"/>
+        <path id="stall-posts" d="M 49 116 L 49 254 M 471 117 L 471 254"/>
+      </g>
+      <g id="shop-mother">
+        <path id="shop-mother-bun" d="M 131 151 C 119 145 109 155 109 166 C 109 178 121 184 132 179"/>
+        <path id="shop-mother-hair" d="M 131 151 C 137 138 150 130 165 132 C 181 133 192 144 193 160 C 183 160 173 153 168 145 C 160 155 148 163 136 166 C 134 171 133 175 132 179 C 126 172 125 160 131 151 Z"/>
+        <path id="shop-mother-face" d="M 136 166 C 139 183 151 197 164 197 C 177 197 189 181 190 160 M 161 183 Q 165 186 170 182 M 148 169 Q 152 166 156 170 M 172 168 Q 176 165 180 168"/>
+        <path id="shop-mother-apron" d="M 151 192 L 149 200 C 125 207 109 223 103 254 M 175 193 L 177 200 C 199 207 216 224 221 254 M 149 200 Q 163 215 177 200 M 132 207 L 145 225 L 180 225 L 190 206 M 145 225 L 139 254 M 180 225 L 187 254"/>
+        <path id="shop-mother-hands" d="M 114 228 C 120 234 126 236 143 238 M 205 230 C 199 235 191 238 183 239"/>
+        <path id="shop-tofu-tray" d="M 149 254 L 151 242 L 177 242 L 177 254 M 156 242 L 156 234 L 172 234 L 172 242"/>
+      </g>
+      <g id="shop-father">
+        <path id="shop-father-hair" d="M 297 164 C 295 150 303 138 318 135 C 335 132 351 143 354 162 C 341 157 331 151 324 145 C 315 154 307 160 297 164 Z"/>
+        <path id="shop-father-face" d="M 299 163 C 301 185 314 199 326 199 C 339 199 351 181 352 162 M 312 170 L 317 169 M 333 169 L 338 171 M 323 183 L 330 183"/>
+        <path id="shop-father-shirt" d="M 315 196 C 291 205 273 226 268 254 M 337 195 C 365 201 378 222 384 254 M 307 200 L 315 218 L 326 207 L 338 218 L 347 199 M 326 207 L 326 236"/>
+        <path id="shop-father-sleeves" d="M 286 227 C 294 235 300 238 310 243 M 366 227 C 359 234 350 240 342 243"/>
+        <path id="shop-crate" d="M 305 254 L 305 244 L 347 244 L 347 254 M 310 249 L 342 249"/>
+      </g>
+      <path id="stall-counter" d="M 46 254 L 474 254 L 474 276 L 46 276 Z"/>
+      <g id="shop-customer">
+        <path id="customer-hair" d="M 4 222 C 1 210 7 200 17 198 C 29 196 39 204 40 216 C 33 216 28 213 23 208 C 18 215 11 221 4 222 Z"/>
+        <path id="customer-face" d="M 40 216 C 40 222 41 225 45 229 L 41 231 C 40 241 34 245 26 244 C 17 243 10 235 9 220 M 33 221 Q 36 220 38 222"/>
+        <path id="customer-coat" d="M 19 241 C 6 247 4 260 3 275 L 4 289 C 13 294 27 294 39 287 L 37 261 C 35 252 32 248 30 244 M 15 258 C 11 266 12 274 17 279"/>
+        <path id="customer-reach" d="M 28 251 C 35 248 40 252 47 255 C 54 257 60 254 67 251 C 70 250 74 250 76 253 C 77 256 73 259 69 260 C 61 265 53 269 43 268 C 38 267 33 264 30 262"/>
+        <path id="customer-near-leg" d="M 13 292 L 13 314 Q 15 318 25 317 L 24 292"/>
+        <path id="customer-far-leg" d="M 29 291 L 32 313 Q 37 316 44 313 L 39 286"/>
+        <path id="customer-parcel" d="M 74 239 L 91 237 L 98 249 L 80 253 Z M 91 237 L 102 238 L 108 246 L 98 249"/>
+      </g>
+    </g>
+    <g id="train" data-left="36 91" data-right="486 267">
+      <g id="train-window">
+        <path id="train-frame" d="M 36 91 C 36 77 47 66 61 66 L 276 66 C 290 66 301 77 301 91 L 301 201 L 36 201 Z"/>
+        <path id="train-glass" d="M 51 91 C 51 85 55 81 61 81 L 276 81 C 282 81 286 85 286 91 L 286 184 L 51 184 Z"/>
+        <path id="window-divider" d="M 169 81 L 169 184"/>
+        <path id="passing-hills" d="M 51 144 C 70 144 78 128 98 128 C 121 128 138 148 169 143 M 169 143 C 197 142 198 116 224 117 C 246 118 262 142 286 139"/>
+        <path id="distant-horizon" d="M 51 162 C 88 157 128 157 169 162 M 169 162 C 212 168 247 169 286 162"/>
+      </g>
+      <g id="travelling-mother">
+        <path id="traveller-bun" d="M 441 108 C 456 101 472 108 476 121 C 481 137 467 153 441 153"/>
+        <path id="traveller-hair" d="M 351 128 C 347 106 365 87 390 85 C 419 81 440 97 446 119 C 453 143 442 161 420 171 C 420 159 424 145 426 136 C 411 128 399 115 393 103 C 383 117 369 126 351 128 Z"/>
+        <path id="traveller-profile" d="M 351 128 C 350 140 343 150 338 157 C 336 161 341 164 350 163 C 351 174 357 187 370 190 C 387 195 404 183 416 165"/>
+        <path id="traveller-eyelid" d="M 352 146 C 357 142 363 141 367 145"/>
+        <path id="traveller-mouth" d="M 351 174 C 357 176 361 175 365 173"/>
+        <path id="traveller-neck" d="M 374 191 C 374 202 370 211 366 215 M 418 169 C 418 188 422 196 434 205"/>
+        <path id="traveller-coat" d="M 434 205 C 460 215 476 232 486 267 C 430 262 400 253 369 250 C 345 247 324 246 302 243 C 294 242 289 237 296 234 C 305 230 320 235 328 233 C 350 226 362 219 366 215 L 385 226 L 412 207"/>
+        <path id="traveller-cuff" d="M 328 233 C 330 237 330 242 329 246"/>
+      </g>
+    </g>
+  </g>
+</svg>

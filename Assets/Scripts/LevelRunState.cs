@@ -1,78 +1,135 @@
+using System;
 using System.Collections.Generic;
+using UnityEngine;
 
-/// <summary>
-/// Runtime-only state for the current run: failure counts per level and the
-/// photos captured in the current level (so Wrong2 can remove only those).
-/// Nothing here is shown to the player and nothing writes UI metadata.
-/// </summary>
+/// <summary>Persists each level's clues, attempts and photo tracking for the current run.</summary>
 public static class LevelRunState
 {
-    private static readonly Dictionary<int, int> FailureCounts = new Dictionary<int, int>();
-    private static readonly List<string> CurrentLevelPhotos = new List<string>();
-    private static int trackedLevel = -1;
-    private static readonly HashSet<string> StartedClues = new HashSet<string>();
-
-    public static void BeginLevel(int level)
+    [Serializable]
+    private sealed class Progress
     {
-        if (trackedLevel == level)
-        {
-            return;
-        }
-
-        trackedLevel = level;
-        CurrentLevelPhotos.Clear();
-        ResetClues();
+        public int failures;
+        public List<string> clues = new List<string>();
+        public List<string> photos = new List<string>();
     }
 
-    internal static bool TryStartClue(string clue) => StartedClues.Add(clue);
+    private static readonly Dictionary<int, Progress> Loaded = new Dictionary<int, Progress>();
+    private static int trackedLevel = -1;
+    private static string Key(int level) => $"Progress.Level{level}.Run";
+    internal static string DeskKey(int level) => $"Progress.Level{level}.Desk";
 
-    internal static void ResetClues() => StartedClues.Clear();
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetSession()
+    {
+        Loaded.Clear();
+        trackedLevel = -1;
+    }
+
+    internal static void BeginNewRun()
+    {
+        ResetSession();
+        for (int level = 1; level <= 5; level++)
+        {
+            PlayerPrefs.DeleteKey(Key(level));
+            PlayerPrefs.DeleteKey(DeskKey(level));
+        }
+    }
+
+    public static void BeginLevel(int level) => trackedLevel = level;
+
+    internal static bool TryStartClue(string clue)
+    {
+        int level = LevelProgress.SelectedLevel;
+        Progress state = Get(level);
+        if (state.clues.Contains(clue))
+            return false;
+        state.clues.Add(clue);
+        Save(level, state);
+        return true;
+    }
+
+    internal static bool HasStartedClue(string clue) => Get(LevelProgress.SelectedLevel).clues.Contains(clue);
 
     public static void RegisterPhoto(string path)
     {
         if (string.IsNullOrEmpty(path))
-        {
             return;
-        }
-
-        if (!CurrentLevelPhotos.Contains(path))
+        int level = LevelProgress.SelectedLevel;
+        Progress state = Get(level);
+        if (!state.photos.Contains(path))
         {
-            CurrentLevelPhotos.Add(path);
+            state.photos.Add(path);
+            Save(level, state);
         }
     }
 
     public static void ClearCurrentLevelPhotos()
     {
-        foreach (string path in CurrentLevelPhotos)
-        {
-            PhotoStorage.Delete(path);
-        }
-
-        CurrentLevelPhotos.Clear();
+        if (trackedLevel < 1)
+            return;
+        Progress state = Get(trackedLevel);
+        state.photos.RemoveAll(PhotoStorage.Delete);
+        Save(trackedLevel, state);
     }
 
     public static void ResetPhotoTracking()
     {
-        CurrentLevelPhotos.Clear();
+        if (trackedLevel < 1)
+            return;
+        Progress state = Get(trackedLevel);
+        state.photos.Clear();
+        Save(trackedLevel, state);
         trackedLevel = -1;
-        ResetClues();
     }
 
     public static int IncrementFailure(int level)
     {
-        FailureCounts.TryGetValue(level, out int count);
-        count++;
-        FailureCounts[level] = count;
-        return count;
+        Progress state = Get(level);
+        state.failures++;
+        Save(level, state);
+        return state.failures;
     }
 
     public static void ResetFailure(int level)
     {
-        FailureCounts.Remove(level);
+        Progress state = Get(level);
+        state.failures = 0;
+        Save(level, state);
     }
 
     public static void ResetAllFailures()
     {
-        FailureCounts.Clear();
+        for (int level = 1; level <= 5; level++)
+            ResetFailure(level);
+    }
+
+    private static Progress Get(int level)
+    {
+        if (Loaded.TryGetValue(level, out Progress state))
+            return state;
+
+        string data = PlayerPrefs.GetString(Key(level));
+        if (!string.IsNullOrEmpty(data))
+        {
+            try
+            {
+                state = JsonUtility.FromJson<Progress>(data);
+            }
+            catch (ArgumentException)
+            {
+                Debug.LogWarning($"Could not read saved clues for Level {level}.");
+            }
+        }
+        state ??= new Progress();
+        state.clues ??= new List<string>();
+        state.photos ??= new List<string>();
+        Loaded.Add(level, state);
+        return state;
+    }
+
+    private static void Save(int level, Progress state)
+    {
+        PlayerPrefs.SetString(Key(level), JsonUtility.ToJson(state));
+        PlayerPrefs.Save();
     }
 }

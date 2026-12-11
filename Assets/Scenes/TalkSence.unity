@@ -580,6 +580,43 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 701000201}
   m_CullTransparentMesh: 1
+--- !u!1 &701000301
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 701000302}
+  - component: {fileID: 1155543610}
+  - component: {fileID: 1155543609}
+  m_Layer: 5
+  m_Name: Background
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &701000302
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 701000301}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1155543608}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &905293551
 GameObject:
   m_ObjectHideFlags: 0
@@ -916,43 +953,6 @@ RectTransform:
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0.000061035, y: -0.000030518}
   m_SizeDelta: {x: 1920, y: 1080}
-  m_Pivot: {x: 0.5, y: 0.5}
---- !u!1 &701000301
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 701000302}
-  - component: {fileID: 1155543610}
-  - component: {fileID: 1155543609}
-  m_Layer: 5
-  m_Name: Background
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!224 &701000302
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 701000301}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1155543608}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1155543609
 MonoBehaviour:
@@ -1418,7 +1418,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 686.5, y: 474.76}
+  m_AnchoredPosition: {x: 813.7, y: 474.36}
   m_SizeDelta: {x: 233.4039, y: 131.2897}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1737918870
@@ -1589,26 +1589,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   dialogue: {fileID: 11400000, guid: edb023e254f0b53418bfc3d87ec05df2, type: 2}
+  previewFirstLineInEditor: 0
   nextSceneName: LevelSelectScene
   advanceWithSpace: 1
   advanceWithClick: 1
   autoAdvanceDelay: 1
   typewriter: 1
   charactersPerSecond: 40
-  showCursor: 0
-  cursorSprite: {fileID: 0}
-  cursorSize: {x: 24, y: 24}
-  cursorSymbol: "\u25BC"
-  cursorColor: {r: 1, g: 0.85, b: 0.35, a: 1}
-  cursorBlinkInterval: 0.5
   fadeOnBackgroundChange: 1
   backgroundFadeDuration: 0.6
   fadeOverlayImage: {fileID: 0}
+  stagedDialogueBox: {fileID: 0}
+  stagedSceneFadeDuration: 0.8
+  firstPersonOpeningDialogueBox: {fileID: 0}
   characterFadeDuration: 0.5
   sceneTransitionDuration: 0.35
   backgroundImage: {fileID: 2090231995}
   characterImage: {fileID: 1712370692}
   characterRoot: {fileID: 1712370690}
+  characterVariants: {fileID: 0}
   speakerText: {fileID: 701000103}
   contentText: {fileID: 701000203}
   speakerTmpText: {fileID: 0}
@@ -1665,7 +1664,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 481.4, y: 474.1}
+  m_AnchoredPosition: {x: 627.1, y: 474.1}
   m_SizeDelta: {x: 233.0659, y: 131.6078}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1940520643

@@ -6,6 +6,7 @@ Shader "UI/Start Menu Depth"
         _Blur ("Blur in texels", Float) = 0
         _DeskFocus ("Desktop depth", Float) = 0
         _TearMask ("Tear isolation", Float) = 0
+        _PhotoGustAge ("Portrait gust time", Float) = -1
     }
 
     SubShader
@@ -39,7 +40,7 @@ Shader "UI/Start Menu Depth"
 
             sampler2D _MainTex;
             float4 _MainTex_TexelSize;
-            float _Blur, _DeskFocus, _TearMask;
+            float _Blur, _DeskFocus, _TearMask, _PhotoGustAge;
 
             Fragment Vert(Vertex input)
             {
@@ -52,7 +53,23 @@ Shader "UI/Start Menu Depth"
 
             float4 SampleArtwork(float2 uv)
             {
-                float4 art = tex2D(_MainTex, uv);
+                float2 sampleUV = uv;
+                float lift = 0.0;
+                if (_PhotoGustAge >= 0.0)
+                {
+                    // The free tip moves first. The bend travels a little way toward the thumb.
+                    float fromHand = saturate((0.386 - uv.y + 0.27 * (0.54 - uv.x)) / 0.16);
+                    float phase = _PhotoGustAge - (1.0 - fromHand) * 0.19;
+                    float bend = smoothstep(0.18, 1.0, fromHand) *
+                        lerp(0.65, 1.0, 1.0 - smoothstep(0.0, 0.115, abs(uv.x - 0.532)));
+                    float rise = smoothstep(0.0, 0.31, phase);
+                    float fall = 1.0 - smoothstep(0.34, 1.10, phase);
+                    lift = bend * rise * fall;
+                    float lean = 1.0 - 2.0 * smoothstep(0.25, 0.82, phase);
+                    sampleUV -= float2(0.0023 * lean, 0.0125) * lift;
+                }
+
+                float4 art = tex2D(_MainTex, sampleUV);
                 if (_TearMask > 0.5)
                 {
                     float luminance = max(art.r, max(art.g, art.b));
@@ -73,7 +90,14 @@ Shader "UI/Start Menu Depth"
                             art.a *= 1.0 - water;
                     }
                 }
+                art.rgb = lerp(art.rgb, float3(0.82, 0.88, 1.0), 0.045 * lift);
                 art.rgb *= art.a;
+                if (lift > 0.001)
+                {
+                    // The desk shadow stays near the resting edge as the paper rises.
+                    float shadow = tex2D(_MainTex, uv - float2(0.002, -0.004) * lift).a;
+                    art.a += (1.0 - art.a) * shadow * (0.18 * lift);
+                }
                 return art;
             }
 

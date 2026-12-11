@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Sprites;
@@ -6,13 +7,22 @@ using UnityEngine.UI;
 /// <summary>Navigation and playback controls for the story scene.</summary>
 public sealed class StoryControls : MonoBehaviour
 {
+    private const KeyCode AutoKey = KeyCode.Tab;
+    private const KeyCode LoadKey = KeyCode.S;
+    private const KeyCode BackKey = KeyCode.A;
+
     private readonly List<Image> controls = new List<Image>();
     private Canvas canvas;
     private Image autoOff;
     private Image autoOn;
     private bool leaving;
+    private Func<bool> inputAllowed;
+    private Action autoChanged;
+    private RectTransform viewport;
 
     public static bool AutoEnabled { get; private set; }
+    internal bool Leaving => leaving;
+    private bool CanUse => !leaving && (inputAllowed?.Invoke() ?? true);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetSession()
@@ -20,16 +30,80 @@ public sealed class StoryControls : MonoBehaviour
         AutoEnabled = false;
     }
 
-    private void Start()
+    internal static StoryControls Attach(RectTransform parent, Func<bool> inputAllowed = null, Action autoChanged = null)
     {
-        canvas = GetComponent<Canvas>();
-        if (gameObject.scene.name != TutorialDialogueIntro.IntroTalkSceneName)
-            return;
-        Bind("menu", () => Navigate(StartMenu.MenuSceneName), true);
+        var prefab = Resources.Load<GameObject>("StoryControls");
+        var controls = Instantiate(prefab, parent, false).GetComponent<StoryControls>();
+        controls.viewport = parent;
+        controls.inputAllowed = inputAllowed;
+        controls.autoChanged = autoChanged;
+        controls.Initialize();
+        return controls;
+    }
+
+    private void Initialize()
+    {
+        canvas = GetComponentInParent<Canvas>();
+        FitToViewport();
+        Image back = Bind("menu", () => Navigate(StartMenu.MenuSceneName), true);
+        ReplaceKeyLabel(back, "A", 1341f / 1920f, 23f);
         Bind("load", SaveAndOpen, true);
         autoOff = Bind("auto1", ToggleAuto, false);
         autoOn = Bind("auto2", ToggleAuto, false);
+        ReplaceKeyLabel(autoOff, "TAB", 1290f / 1920f, 12f);
+        ReplaceKeyLabel(autoOn, "TAB", 1290f / 1920f, 12f);
         RefreshAutoArtwork();
+    }
+
+    private void Update()
+    {
+        if (viewport == null)
+            return;
+        FitToViewport();
+        if (!CanUse)
+            return;
+        if (Input.GetKeyDown(BackKey))
+            Navigate(StartMenu.MenuSceneName);
+        else if (Input.GetKeyDown(LoadKey))
+            SaveAndOpen();
+        else if (Input.GetKeyDown(AutoKey))
+            ToggleAuto();
+    }
+
+    private void FitToViewport()
+    {
+        Vector2 size = viewport.rect.size;
+        Vector3 scale = Vector3.one * Mathf.Min(size.x / 1920f, size.y / 1080f);
+        if (transform.localScale != scale)
+            transform.localScale = scale;
+    }
+
+    // The original sprites include keycaps. Replace their lettering in the UI.
+    private static void ReplaceKeyLabel(Image image, string key, float anchorX, float width)
+    {
+        if (image == null)
+            return;
+        var labelObject = new GameObject("Shortcut " + key, typeof(RectTransform), typeof(Image));
+        var plate = labelObject.GetComponent<Image>();
+        plate.raycastTarget = false;
+        plate.rectTransform.SetParent(image.transform, false);
+        plate.rectTransform.anchorMin = plate.rectTransform.anchorMax = new Vector2(anchorX, 375f / 1080f);
+        plate.rectTransform.sizeDelta = new Vector2(width, 10f);
+
+        var glyphObject = new GameObject("Key", typeof(RectTransform), typeof(Text));
+        var label = glyphObject.GetComponent<Text>();
+        label.raycastTarget = false;
+        label.rectTransform.SetParent(plate.transform, false);
+        label.rectTransform.anchorMin = Vector2.zero;
+        label.rectTransform.anchorMax = Vector2.one;
+        label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.fontSize = key == "TAB" ? 6 : 9;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.horizontalOverflow = HorizontalWrapMode.Overflow;
+        label.verticalOverflow = VerticalWrapMode.Overflow;
+        label.color = new Color32(48, 48, 48, 255);
+        label.text = key;
     }
 
     private Image Bind(string controlName, UnityEngine.Events.UnityAction click, bool dimOnPress)
@@ -83,11 +157,12 @@ public sealed class StoryControls : MonoBehaviour
 
     private void ToggleAuto()
     {
-        if (leaving)
+        if (!CanUse)
             return;
 
         AutoEnabled = !AutoEnabled;
         RefreshAutoArtwork();
+        autoChanged?.Invoke();
     }
 
     private void RefreshAutoArtwork()
@@ -107,7 +182,7 @@ public sealed class StoryControls : MonoBehaviour
 
     private bool Navigate(string sceneName)
     {
-        if (leaving || !SceneFade.TryLoadScene(sceneName, 0.25f, 0.25f))
+        if (!CanUse || !SceneFade.TryLoadScene(sceneName, 0.25f, 0.25f))
             return false;
 
         leaving = true;

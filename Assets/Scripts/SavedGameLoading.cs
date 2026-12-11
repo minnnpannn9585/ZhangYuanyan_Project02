@@ -140,6 +140,12 @@ internal sealed class ManualSaveSlot
 {
     private const string SlotKey = "Progress.ManualSave";
     private static int restoredLevel;
+
+    internal static void Clear()
+    {
+        restoredLevel = 0;
+        PlayerPrefs.DeleteKey(SlotKey);
+    }
     public int selectedLevel;
     public int[] completedLevels;
     public long savedAt;
@@ -165,7 +171,8 @@ internal sealed class ManualSaveSlot
         try
         {
             var slot = JsonUtility.FromJson<ManualSaveSlot>(data);
-            return slot != null && slot.completedLevels != null && slot.selectedLevel > 0 ? slot : null;
+            return slot != null && slot.completedLevels != null &&
+                   !string.IsNullOrEmpty(LevelProgress.GetLevelSceneName(slot.selectedLevel)) ? slot : null;
         }
         catch (ArgumentException)
         {

@@ -10,11 +10,20 @@ using UnityEngine;
 public static class PhotoStorage
 {
     private const string FolderName = "Photos";
+    private const string AlbumKey = "Progress.PhotoAlbum";
 
     public static string DirectoryPath
     {
-        get { return Path.Combine(Application.persistentDataPath, FolderName); }
+        get
+        {
+            string root = Path.Combine(Application.persistentDataPath, FolderName);
+            return Guid.TryParseExact(PlayerPrefs.GetString(AlbumKey), "N", out Guid album)
+                ? Path.Combine(root, album.ToString("N"))
+                : root;
+        }
     }
+
+    internal static void BeginNewAlbum() => PlayerPrefs.SetString(AlbumKey, Guid.NewGuid().ToString("N"));
 
     public static string Save(Texture2D photo) => Save(photo, new PhotoEvidence());
 

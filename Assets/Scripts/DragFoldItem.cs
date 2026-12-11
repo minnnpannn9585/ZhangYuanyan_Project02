@@ -11,6 +11,21 @@ using UnityEngine.UI;
 /// </summary>
 public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
+    [Serializable]
+    internal sealed class SavedProp
+    {
+        public string id;
+        public Vector2 position;
+        public int step;
+        public int flags;
+        public Vector2 firstPiece;
+        public Vector2 secondPiece;
+    }
+
+    internal Action<SavedProp> SaveClue;
+    internal Action<SavedProp> RestoreClue;
+    internal bool HasMoved => hasDragged;
+
     public event Action DraggedBelowFold;
     internal Image LowerImage => cloneImage;
     internal bool IsBelowFold => canvasRect.InverseTransformPoint(propRect.position).y < dividerCanvasY;
@@ -110,7 +125,12 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
     public void AddCounterfeitPenLight(Action onLit)
     {
         if (cloneRect != null)
-            cloneRect.gameObject.AddComponent<CounterfeitPenLight>().Initialize(onLit);
+        {
+            var light = cloneRect.gameObject.AddComponent<CounterfeitPenLight>();
+            light.Initialize(onLit);
+            SaveClue = saved => saved.step = light.IsLit ? 1 : 0;
+            RestoreClue = saved => light.IsLit = saved.step == 1 && IsBelowFold;
+        }
     }
 
     public void BeginFromPointer(PointerEventData eventData, bool fromLowerCopy = false)
@@ -244,6 +264,28 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         EndFromPointer();
     }
 
+    internal SavedProp Capture(string id)
+    {
+        var saved = new SavedProp { id = id, position = canvasRect.InverseTransformPoint(propRect.position) };
+        saved.position /= canvasRect.rect.size;
+        SaveClue?.Invoke(saved);
+        return saved;
+    }
+
+    internal void Restore(SavedProp saved)
+    {
+        Vector2 position = Vector2.Scale(saved.position, canvasRect.rect.size);
+        bool below = position.y < dividerCanvasY;
+        hasDragged = true;
+        currentScale = below ? DesiredScale(position.y) : 1f;
+        propRect.position = canvasRect.TransformPoint(ClampCanvasPosition(position, false));
+        Update();
+        RestoreClue?.Invoke(saved);
+    }
+
+    private float DesiredScale(float y) =>
+        Mathf.SmoothStep(1f, largeScale, Mathf.Clamp01((dividerCanvasY - y) / 175f));
+
     private void Update()
     {
         if (propRect == null || cloneRect == null || canvasRect == null)
@@ -262,10 +304,7 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
             return;
         }
 
-        const float foldTransitionHeight = 175f;
-        float depth = Mathf.Clamp01((dividerCanvasY - canvasPoint.y) / foldTransitionHeight);
-        float targetScale = Mathf.SmoothStep(1f, largeScale, depth);
-        currentScale = Mathf.SmoothDamp(currentScale, targetScale, ref scaleVelocity, 0.085f,
+        currentScale = Mathf.SmoothDamp(currentScale, DesiredScale(canvasPoint.y), ref scaleVelocity, 0.085f,
             Mathf.Infinity, Time.unscaledDeltaTime);
 
         propRect.position = canvasRect.TransformPoint(ClampCanvasPosition(canvasPoint, false));
