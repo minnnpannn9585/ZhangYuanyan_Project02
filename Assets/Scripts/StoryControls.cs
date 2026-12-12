@@ -19,6 +19,7 @@ public sealed class StoryControls : MonoBehaviour
     private Func<bool> inputAllowed;
     private Action autoChanged;
     private RectTransform viewport;
+    private AudioSource clickSound;
 
     public static bool AutoEnabled { get; private set; }
     internal bool Leaving => leaving;
@@ -45,6 +46,14 @@ public sealed class StoryControls : MonoBehaviour
     private void Initialize()
     {
         canvas = GetComponentInParent<Canvas>();
+        foreach (GameObject root in gameObject.scene.GetRootGameObjects())
+        {
+            if (root.name != "Scene Audio")
+                continue;
+
+            clickSound = root.transform.Find("SFX - Story Controls Click")?.GetComponent<AudioSource>();
+            break;
+        }
         FitToViewport();
         Image back = Bind("menu", ReturnToLevelSelect, true);
         ReplaceKeyLabel(back, "A", 1341f / 1920f, 23f);
@@ -142,7 +151,15 @@ public sealed class StoryControls : MonoBehaviour
             colors.fadeDuration = 0.04f;
             button.colors = colors;
         }
-        button.onClick.AddListener(click);
+        button.onClick.AddListener(() =>
+        {
+            if (!CanUse)
+                return;
+
+            if (clickSound != null && clickSound.clip != null)
+                clickSound.PlayOneShot(clickSound.clip);
+            click();
+        });
         image.transform.SetAsLastSibling();
         controls.Add(image);
         return image;

@@ -27,12 +27,9 @@ public class StartMenu : MonoBehaviour
     private readonly List<(Image Text, Image Glow)> buttonGlows = new List<(Image, Image)>();
     private Material glowMaterial;
     private bool leaving;
-    private float menuClickVolume;
 
     private void Awake()
     {
-        if (menuClick != null)
-            menuClickVolume = menuClick.volume;
         foreach (Graphic graphic in GetComponentsInChildren<Graphic>(true))
             graphic.raycastTarget = false;
         foreach (Button legacyButton in GetComponentsInChildren<Button>(true))
@@ -212,7 +209,7 @@ public class StartMenu : MonoBehaviour
 
         float startTime = menuClickStartTime < menuClick.clip.length ? menuClickStartTime : 0f;
         menuClick.Stop();
-        menuClick.volume = menuClickVolume * volumeScale;
+        SceneAudioLevels.SetEnvelope(menuClick, volumeScale);
         menuClick.time = startTime;
         menuClick.Play();
         return menuClick.clip.length - startTime;

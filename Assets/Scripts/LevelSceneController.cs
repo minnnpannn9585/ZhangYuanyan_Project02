@@ -16,6 +16,10 @@ public class LevelSceneController : MonoBehaviour
     private TutorialDialogueIntro tutorial;
     [SerializeField] private AudioSource cameraShutterSound;
     [SerializeField] private AudioSource folderPageSound;
+    [SerializeField] private AudioSource deskBackSound;
+    [SerializeField] private AudioSource toolOpenSound;
+    [SerializeField] private AudioSource toolCloseSound;
+    [SerializeField] private AudioSource winSound;
     private CameraPhotoController photoCamera;
     private bool isLeaving;
 
@@ -77,6 +81,7 @@ public class LevelSceneController : MonoBehaviour
         }
 
         flow.Initialize(folderPageController);
+        flow.WinSound = winSound;
     }
 
     private void SetupOwnerListHover()
@@ -204,7 +209,10 @@ public class LevelSceneController : MonoBehaviour
     public void ReturnToLevelSelectWithoutCompleting()
     {
         if (CanLeaveDesk)
+        {
+            deskBackSound?.Play();
             ReturnToLevelSelect(false);
+        }
     }
 
     public void OpenAlbum()
@@ -226,6 +234,7 @@ public class LevelSceneController : MonoBehaviour
         isLeaving = true;
         GetComponent<DragFoldScene>()?.SaveDesk();
         tutorial?.OnAlbumOpened();
+        toolOpenSound?.Play();
 
         // Short local fade-out, then load the album. The overlay belongs to
         // this scene and is destroyed with it, so it cannot block the album.
@@ -235,6 +244,7 @@ public class LevelSceneController : MonoBehaviour
     internal void SetCameraMode(bool active)
     {
         cameraInUse = active;
+        (active ? toolOpenSound : toolCloseSound)?.Play();
         deskNavigation?.SetActive(!active);
         RefreshToolIcons();
     }
@@ -611,6 +621,7 @@ public class LevelSceneController : MonoBehaviour
 
         isFolderSliding = true;
         folderClickCatcher?.SetActive(true);
+        toolOpenSound?.Play();
         RefreshToolIcons();
         if (tutorial?.BeginFolderTutorial() == true)
         {
@@ -683,6 +694,7 @@ public class LevelSceneController : MonoBehaviour
         isFolderShown = false;
         isFolderSliding = true;
 
+        toolCloseSound?.Play();
         StartCoroutine(SlideFolderOutRoutine());
     }
 
@@ -781,6 +793,7 @@ public class LevelSceneController : MonoBehaviour
             return;
 
         isLeaving = true;
+        deskBackSound?.Play();
         GetComponent<DragFoldScene>()?.SaveDesk();
         SceneFadeOverlay.FadeOutAndLoad(StartMenu.MenuSceneName, 0.2f);
     }

@@ -542,6 +542,10 @@ public sealed partial class AlbumBoardController : MonoBehaviour
     }
 
     [SerializeField] private AudioSource boardClick;
+    [SerializeField] private AudioSource binSound;
+    [SerializeField] private AudioSource albumCloseSound;
+
+    internal void PlayAlbumClose() => albumCloseSound?.Play();
 
     private void OpenBoard()
     {
@@ -758,6 +762,7 @@ public sealed partial class AlbumBoardController : MonoBehaviour
 
         if (!connecting && IsOverTrash(data))
         {
+            binSound?.Play();
             PopTrashLid();
             if (FinalInvestigation.Active)
             {

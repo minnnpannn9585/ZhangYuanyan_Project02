@@ -605,8 +605,11 @@ public class LevelResultFlow : MonoBehaviour
         if (selectionDotThink != null) selectionDotThink.gameObject.SetActive(false);
     }
 
+    internal AudioSource WinSound { get; set; }
+
     private void ShowWin()
     {
+        WinSound?.Play();
         if (winRoot == null)
         {
             Debug.LogWarning("LevelResultFlow: win feedback UI was not found.");

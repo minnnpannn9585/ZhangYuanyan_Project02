@@ -27,6 +27,7 @@ internal sealed class EndingTimeline : MonoBehaviour
     [SerializeField] private Sprite locketBack;
     [SerializeField] private Sprite[] numberedBackgrounds;
     [SerializeField] private Sprite station;
+    [SerializeField] private AudioSource clueConnectionSound;
     [SerializeField] private string closingTalkScene = "EndingTalkSence";
 
     private const int StationBackground = -1;
@@ -148,7 +149,6 @@ internal sealed class EndingTimeline : MonoBehaviour
         public CanvasGroup Opened;
         public CanvasGroup Details;
         public Image Portrait;
-        public EndingLineDrawing Hands;
     }
 
     private RectTransform stage;
@@ -168,7 +168,7 @@ internal sealed class EndingTimeline : MonoBehaviour
             CreateDebtBeat(),
             CreateCertificateBeat(),
             CreateLedgerBeat(),
-            CreateBeat(new Vector2(2540, -1300), false, newspaper, pictureSize: new Vector2(1336f, 822f)),
+            CreateBeat(new Vector2(2540, -1300), false, newspaper, pictureSize: new Vector2(2137.6f, 1315.2f)),
             CreateBeat(new Vector2(1330, -1480), false, null, drawing: EndingLineDrawing.Subject.Lesson),
             CreateBeat(new Vector2(145, -1320), false, null, drawing: EndingLineDrawing.Subject.Shop),
             CreateBeat(new Vector2(-1060, -1560), false, coinPurse, trainTicket, EndingLineDrawing.Subject.Train),
@@ -197,11 +197,6 @@ internal sealed class EndingTimeline : MonoBehaviour
             {
                 yield return new WaitForSecondsRealtime(0.35f);
                 yield return DeskPropArt.Flip(beat.Portrait, CropClue(locketBack, LocketPortraitCrop));
-                if (beat.Hands != null)
-                {
-                    yield return Animate(1.25f, t => beat.Hands.DrawTo(Mathf.SmoothStep(0f, 1f, t)));
-                    yield return Animate(0.95f, t => beat.Hands.SetMotion(t * beat.Hands.MotionDuration));
-                }
             }
             Coroutine illustrationMotion = null;
             for (int j = 0; j < captions.Length; j++)
@@ -394,17 +389,8 @@ internal sealed class EndingTimeline : MonoBehaviour
 
         CreateFoldingEvidence(beat, closedLocket, openLocket, Vector2.one * 510f, 0.48f);
         if (locketFront != null)
-        {
             beat.Portrait = AddClue(CropClue(locketFront, LocketPortraitCrop), (RectTransform)beat.Details.transform,
                 new Vector2(116f, -36f), new Vector2(210f, 240f));
-            RectTransform hands = AddRect("Hands around the locket", beat.Evidence.transform,
-                Vector2.zero, new Vector2(640f, 680f));
-            hands.gameObject.AddComponent<CanvasRenderer>();
-            beat.Hands = hands.gameObject.AddComponent<EndingLineDrawing>();
-            beat.Hands.Configure(EndingLineDrawing.Subject.LocketHands);
-            beat.Hands.color = Color.white;
-            beat.Hands.raycastTarget = false;
-        }
         return beat;
     }
 
@@ -548,14 +534,19 @@ internal sealed class EndingTimeline : MonoBehaviour
 
         destination.Marker.anchoredPosition = incomingOffset;
         yield return Animate(0.25f, t => SetMarker(destination, 0.53f, Mathf.SmoothStep(0f, 1f, t)));
+        SceneAudioLevels.SetEnvelope(clueConnectionSound, 1f);
+        clueConnectionSound?.Play();
         yield return Animate(1.70f, t =>
         {
             float fade = Mathf.SmoothStep(0f, 1f, t);
+            if (t >= 0.86f)
+                SceneAudioLevels.SetEnvelope(clueConnectionSound, Mathf.SmoothStep(1f, 0f, (t - 0.86f) / 0.14f));
             world.anchoredPosition = Vector2.Lerp(startCamera, endCamera, fade);
             source.Visibility.alpha = Mathf.Lerp(1f, 0.65f, fade);
             line.Trace(route, fade);
             SetMarker(destination, Mathf.Lerp(0.48f, 0.75f, fade));
         });
+        clueConnectionSound?.Stop();
         line.Commit(route);
     }
 

@@ -4436,6 +4436,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 819500001}
+  - component: {fileID: 819500002}
   m_Layer: 0
   m_Name: Scene Audio
   m_TagString: Untagged
@@ -4471,7 +4472,7 @@ GameObject:
   - component: {fileID: 819500012}
   - component: {fileID: 819500013}
   m_Layer: 0
-  m_Name: BGM - Case Desk
+  m_Name: BGM - Level Select
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -4502,7 +4503,7 @@ AudioSource:
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 8300000, guid: a0d3047f044f3fa69bc0bba4efccfc99, type: 3}
+  m_audioClip: {fileID: 8300000, guid: 88bcf950dff6f6945b4fc4a6f7f89ca7, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 0.22
   m_Pitch: 1
@@ -4592,6 +4593,21 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   fadeInSeconds: 0.85
+--- !u!114 &819500002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 819500000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5b8af8ccfc84fea9e66f973b38b568b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  channels:
+  - source: {fileID: 819500012}
+    volume: 0.22
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

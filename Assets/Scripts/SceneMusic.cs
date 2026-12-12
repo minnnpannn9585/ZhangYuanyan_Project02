@@ -11,7 +11,6 @@ public sealed class SceneMusic : MonoBehaviour
     private static float previousSceneClosedAt = float.NegativeInfinity;
 
     private AudioSource source;
-    private float targetVolume;
     private float fade;
     private bool fadingOut;
 
@@ -26,7 +25,6 @@ public sealed class SceneMusic : MonoBehaviour
     private void Awake()
     {
         source = GetComponent<AudioSource>();
-        targetVolume = source.volume;
     }
 
     private void Start()
@@ -36,7 +34,7 @@ public sealed class SceneMusic : MonoBehaviour
 
         bool resume = source.clip == previousClip &&
             Time.realtimeSinceStartup - previousSceneClosedAt < 2f;
-        source.volume = 0f;
+        SceneAudioLevels.SetEnvelope(source, 0f);
         if (resume)
             source.time = Mathf.Repeat(previousTime, source.clip.length);
         source.Play();
@@ -48,7 +46,7 @@ public sealed class SceneMusic : MonoBehaviour
             return;
 
         fade = Mathf.MoveTowards(fade, 1f, Time.unscaledDeltaTime / fadeInSeconds);
-        source.volume = targetVolume * Mathf.SmoothStep(0f, 1f, fade);
+        SceneAudioLevels.SetEnvelope(source, Mathf.SmoothStep(0f, 1f, fade));
     }
 
     internal static float FadeOutForExit(float suggestedDuration)
@@ -66,15 +64,15 @@ public sealed class SceneMusic : MonoBehaviour
     private IEnumerator FadeOut(float duration)
     {
         fadingOut = true;
-        float initialVolume = source.volume;
+        float initialEnvelope = Mathf.SmoothStep(0f, 1f, fade);
         float startedAt = Time.unscaledTime;
         while (Time.unscaledTime - startedAt < duration)
         {
             float progress = (Time.unscaledTime - startedAt) / duration;
-            source.volume = Mathf.SmoothStep(initialVolume, 0f, progress);
+            SceneAudioLevels.SetEnvelope(source, Mathf.SmoothStep(initialEnvelope, 0f, progress));
             yield return null;
         }
-        source.volume = 0f;
+        SceneAudioLevels.SetEnvelope(source, 0f);
     }
 
     private void OnDisable()

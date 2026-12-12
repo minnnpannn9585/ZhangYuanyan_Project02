@@ -42,6 +42,7 @@ public sealed class FinalEndingProjector : MonoBehaviour
     [SerializeField] private Text projectedCaption;
     [SerializeField] private Shader filmEffect;
     [SerializeField] private AudioSource filmAudio;
+    [SerializeField] private AudioSource screeningMusic;
     [SerializeField] private Screening[] films = Array.Empty<Screening>();
 
     [Header("Closing cards")]
@@ -68,9 +69,8 @@ public sealed class FinalEndingProjector : MonoBehaviour
         InitializeScreen(firstFilm);
         if (firstFilm != null)
             PrepareFilm(firstFilm);
-        float closingWordsVolume = BeginMusic(closingWordsMusic);
-        StartCoroutine(Fade(1.2f, value =>
-            SetMusicLevel(closingWordsMusic, closingWordsVolume * value)));
+        BeginMusic(closingWordsMusic);
+        StartCoroutine(Fade(1.2f, value => SceneAudioLevels.SetEnvelope(closingWordsMusic, value)));
         yield return new WaitForSecondsRealtime(0.55f);
         yield return ShowCard(intertitle, firstLine, 4.6f);
         yield return new WaitForSecondsRealtime(0.35f);
@@ -80,7 +80,7 @@ public sealed class FinalEndingProjector : MonoBehaviour
         yield return Fade(1.5f, value =>
         {
             room.alpha = value;
-            SetMusicLevel(closingWordsMusic, closingWordsVolume * (1f - value));
+            SceneAudioLevels.SetEnvelope(closingWordsMusic, 1f - value);
         });
         if (closingWordsMusic != null)
             closingWordsMusic.Stop();
@@ -90,6 +90,8 @@ public sealed class FinalEndingProjector : MonoBehaviour
         yield return new WaitForSecondsRealtime(startupSeconds);
         yield return Fade(1.65f, UpdateLight);
         projectionOn = true;
+        BeginMusic(screeningMusic);
+        StartCoroutine(Fade(0.8f, value => SceneAudioLevels.SetEnvelope(screeningMusic, value)));
         bool shownFirstFilm = false;
         foreach (Screening film in films)
         {
@@ -99,21 +101,23 @@ public sealed class FinalEndingProjector : MonoBehaviour
             shownFirstFilm |= !filmFailed;
         }
 
-        float transitionVolume = BeginMusic(postScreeningMusic);
+        BeginMusic(postScreeningMusic);
         if (shutdownSound != null)
             shutdownSound.Play();
         projectionOn = false;
         yield return Fade(1.45f, value =>
         {
             UpdateLight(1f - value);
-            SetMusicLevel(postScreeningMusic, transitionVolume * value);
+            SceneAudioLevels.SetEnvelope(screeningMusic, 1f - value);
+            SceneAudioLevels.SetEnvelope(postScreeningMusic, value);
         });
+        screeningMusic?.Stop();
         yield return new WaitForSecondsRealtime(0.40f);
         yield return Fade(1.5f, value => room.alpha = 1f - value);
         yield return new WaitForSecondsRealtime(0.75f);
         finalWish.gameObject.SetActive(true);
-        float wishVolume = BeginMusic(finalWishMusic);
-        StartCoroutine(CrossfadeEndingMusic(transitionVolume, wishVolume));
+        BeginMusic(finalWishMusic);
+        StartCoroutine(CrossfadeEndingMusic());
         yield return ShowCard(finalWish, finalWish.text, 6.0f);
         finalWish.gameObject.SetActive(false);
         yield return new WaitForSecondsRealtime(0.80f);
@@ -121,35 +125,27 @@ public sealed class FinalEndingProjector : MonoBehaviour
         yield return Fade(1.25f, value => SetTextOpacity(endTitle, value));
     }
 
-    private IEnumerator CrossfadeEndingMusic(float fromVolume, float toVolume)
+    private IEnumerator CrossfadeEndingMusic()
     {
         if (finalWishMusic == null || finalWishMusic.clip == null)
             yield break;
 
         yield return Fade(1.6f, value =>
         {
-            SetMusicLevel(postScreeningMusic, fromVolume * Mathf.Sqrt(1f - value));
-            SetMusicLevel(finalWishMusic, toVolume * Mathf.Sqrt(value));
+            SceneAudioLevels.SetEnvelope(postScreeningMusic, Mathf.Sqrt(1f - value));
+            SceneAudioLevels.SetEnvelope(finalWishMusic, Mathf.Sqrt(value));
         });
         if (postScreeningMusic != null)
             postScreeningMusic.Stop();
     }
 
-    private static float BeginMusic(AudioSource source)
+    private static void BeginMusic(AudioSource source)
     {
         if (source == null || source.clip == null)
-            return 0f;
+            return;
 
-        float volume = source.volume;
-        source.volume = 0f;
+        SceneAudioLevels.SetEnvelope(source, 0f);
         source.Play();
-        return volume;
-    }
-
-    private static void SetMusicLevel(AudioSource source, float volume)
-    {
-        if (source != null)
-            source.volume = volume;
     }
 
     private void Update()
@@ -377,7 +373,7 @@ public sealed class FinalEndingProjector : MonoBehaviour
     {
         if (filmAudio != null)
         {
-            filmAudio.volume = value;
+            SceneAudioLevels.SetEnvelope(filmAudio, value);
             return;
         }
         for (ushort track = 0; track < player.audioTrackCount; track++)

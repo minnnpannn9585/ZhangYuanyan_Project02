@@ -350,6 +350,7 @@ public class AlbumSceneController : MonoBehaviour
         }
 
         isReturningToGame = true;
+        albumBoard?.PlayAlbumClose();
         if (albumBoard != null && !albumBoard.BlocksAlbumInput)
         {
             TutorialDialogueIntro.OnBoardTutorialFinished();
