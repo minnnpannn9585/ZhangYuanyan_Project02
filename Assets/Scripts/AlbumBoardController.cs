@@ -541,6 +541,8 @@ public sealed partial class AlbumBoardController : MonoBehaviour
         tip.ShowAtUpperRight(boardIcon.rectTransform);
     }
 
+    [SerializeField] private AudioSource boardClick;
+
     private void OpenBoard()
     {
         if (TutorialInputShield.IsActive || transitioning || IsOpen || album?.IsViewingPhoto == true)
@@ -548,6 +550,7 @@ public sealed partial class AlbumBoardController : MonoBehaviour
             return;
         }
 
+        boardClick?.Play();
         guide.SetActive(false);
         tip.Hide();
         PlaceIconAboveAlbumPhotos();
@@ -561,6 +564,7 @@ public sealed partial class AlbumBoardController : MonoBehaviour
         if (IsOpen && !transitioning && !confirming && draggedCard == null && candidateDrag == null &&
             album?.IsViewingPhoto != true)
         {
+            boardClick?.Play();
             StartCoroutine(SlideBoard(false));
         }
     }

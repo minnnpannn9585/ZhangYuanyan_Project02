@@ -1,0 +1,44 @@
+WHAT THE SILENCE KEPT — AUDIO SETUP
+
+Project > Assets > Audio
+StartMenu    Main menu and opening music
+Game         Case-desk music, camera shutter and the File Folder page turn
+UI           Button confirmation and Display Board open/close
+Ending       Projector effects, post-screening music and final wish music
+Alternates   Named copies of the supplied audio options; the music box is used in NightInterlude
+
+How the audio is connected
+1. Open a scene and expand Scene Audio in the Hierarchy.
+2. Select a BGM or SFX object. Its Audio Source shows the AudioClip, volume and loop setting.
+3. Click the AudioClip reference to locate the source in Project, then use the Inspector preview to listen.
+4. Scene Music fades in normal BGM. A quick move between scenes sharing the same cue can resume its playhead.
+5. In FinalEndingSence, the Final Ending Canvas controller cues the audio sources.
+   Mother's words use quiet piano. It fades out before the projector starts.
+   The three videos send their original audio to Film Audio - Original Video Sound.
+   Its clip comes from the current video; the separate BGM sources are stopped during screening.
+   The shutdown starts the warm piano transition, which crossfades to Girl May You at the wish card.
+
+Download sources and edits
+Melancholic Piano Loop — Jadis0x, CC0. Public HQ preview; gain adjusted.
+https://freesound.org/people/Jadis0x/sounds/761294/
+Slow Ethereal Piano loop 80bpm — Boatlanman-, CC0. Public HQ preview.
+https://freesound.org/people/Boatlanman-/sounds/818034/
+Light Piano Retro Loop 110bpm — RokZRooM, CC0. Public HQ preview.
+https://freesound.org/people/RokZRooM/sounds/345310/
+16mm projector — Oldome, CC0. Public HQ preview; startup and shutdown excerpts trimmed and levelled.
+https://freesound.org/people/Oldome/sounds/864881/
+Page Turn (1) — OwlStorm, CC0. Public HQ preview; gain adjusted.
+https://freesound.org/people/OwlStorm/sounds/151220/
+Camera shutter click — JoMungus, CC0. Public HQ preview.
+https://freesound.org/people/JoMungus/sounds/718021/
+UI Button Click — el_boss, CC0. Public HQ preview; gain adjusted.
+https://freesound.org/people/el_boss/sounds/677861/
+Ghost Music Box BGM (Rev. 1) — ChristmasKrumble666, CC0. Supplied by the project owner; converted to Ogg.
+https://freesound.org/people/ChristmasKrumble666/sounds/753583/
+Girl May You — supplied as “Girl may u...mp3”; source and licence details were not included with the file.
+
+Supplied alternates
+Button 9 — Coral Island Studios — https://freesound.org/s/277670/
+Pickup Notification — NoMagician — https://freesound.org/s/833635/
+sb_up_4 — Sunnyside Sound — https://freesound.org/s/66734/
+All of You — ShadyDave — https://freesound.org/s/702518/

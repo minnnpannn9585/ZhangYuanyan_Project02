@@ -769,6 +769,8 @@ public class FolderPageController : MonoBehaviour
         return null;
     }
 
+    internal AudioSource PageTurnSound { get; set; }
+
     private void NextPage()
     {
         int pageCount = Mathf.Min(statements.Count, photos.Count);
@@ -778,6 +780,7 @@ public class FolderPageController : MonoBehaviour
         }
 
         ShowPage(currentPage + 1);
+        PageTurnSound?.Play();
         tutorial?.OnFolderPageTurned(true, null, middle != null ? middle.transform as RectTransform : null);
     }
 
@@ -789,6 +792,7 @@ public class FolderPageController : MonoBehaviour
         }
 
         ShowPage(currentPage - 1);
+        PageTurnSound?.Play();
         tutorial?.OnFolderPageTurned(false, nextButton != null ? nextButton.transform as RectTransform : null, null);
     }
 

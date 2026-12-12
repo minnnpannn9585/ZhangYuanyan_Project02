@@ -29,9 +29,7 @@ public class CutsceneController : MonoBehaviour
     private int currentStepIndex = -1;
     private bool isTransitioning;
     private bool hasFinished;
-    private DialogueAdvancePrompt advancePrompt;
-    private StoryControls storyControls;
-    private float nextAutoAt;
+    private RectTransform backButtonRect;
 
     private void Awake()
     {
@@ -41,8 +39,43 @@ public class CutsceneController : MonoBehaviour
         Transform oldHint = transform.Find("ContinueHint");
         if (oldHint != null)
             oldHint.gameObject.SetActive(false);
-        storyControls = StoryControls.Attach((RectTransform)transform, () => !hasFinished, ScheduleAutoAdvance);
-        advancePrompt = DialogueAdvancePrompt.Create((RectTransform)transform, Advance, new Vector2(0.95f, 0.05f));
+        CreateBackButton();
+    }
+
+    private void CreateBackButton()
+    {
+        var buttonObject = new GameObject("Back", typeof(RectTransform), typeof(Image), typeof(Button));
+        backButtonRect = (RectTransform)buttonObject.transform;
+        backButtonRect.SetParent(transform, false);
+        backButtonRect.anchorMin = backButtonRect.anchorMax = backButtonRect.pivot = new Vector2(0f, 1f);
+        backButtonRect.anchoredPosition = new Vector2(18f, -5f);
+        backButtonRect.sizeDelta = new Vector2(116f, 48f);
+        buttonObject.GetComponent<Image>().color = Color.clear;
+
+        var label = new GameObject("Label", typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+        label.rectTransform.SetParent(backButtonRect, false);
+        label.rectTransform.anchorMin = Vector2.zero;
+        label.rectTransform.anchorMax = Vector2.one;
+        label.rectTransform.offsetMin = new Vector2(8f, 0f);
+        label.rectTransform.offsetMax = Vector2.zero;
+        if (dialogueText != null && dialogueText.font != null)
+            label.font = dialogueText.font;
+        label.text = "Back";
+        label.fontSize = 26f;
+        label.color = new Color32(255, 246, 220, 255);
+        label.alignment = TextAlignmentOptions.MidlineLeft;
+        label.raycastTarget = false;
+
+        Button button = buttonObject.GetComponent<Button>();
+        button.targetGraphic = label;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        button.onClick.AddListener(ReturnToMainMenu);
+    }
+
+    private void ReturnToMainMenu()
+    {
+        if (!hasFinished)
+            hasFinished = SceneFade.TryLoadScene(StartMenu.MenuSceneName, 0.25f, 0.25f);
     }
 
     private void Start()
@@ -58,29 +91,24 @@ public class CutsceneController : MonoBehaviour
 
     private void Update()
     {
-        if (hasFinished || storyControls.Leaving || isTransitioning || currentStepIndex < 0)
-            return;
-
-        bool overControl = storyControls.IsPointerOverControl(Input.mousePosition) || advancePrompt.IsUnderPointer();
-        if (overControl && (Input.GetMouseButton(0) || Input.GetMouseButtonUp(0)))
+        if (hasFinished || isTransitioning || currentStepIndex < 0)
             return;
 
         bool keyboardAdvance = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return);
-        if (Input.GetMouseButtonDown(0) || keyboardAdvance || (StoryControls.AutoEnabled && Time.unscaledTime >= nextAutoAt))
+        bool clickedScene = Input.GetMouseButtonDown(0) &&
+            !RectTransformUtility.RectangleContainsScreenPoint(backButtonRect, Input.mousePosition);
+        if (clickedScene || keyboardAdvance)
             Advance();
     }
 
     private void Advance()
     {
-        if (hasFinished || storyControls.Leaving || isTransitioning || currentStepIndex < 0)
+        if (hasFinished || isTransitioning || currentStepIndex < 0)
             return;
 
-        advancePrompt.Show(false);
         if (currentStepIndex >= steps.Length - 1)
         {
             FinishCutscene();
-            if (!hasFinished)
-                advancePrompt.Show(!string.IsNullOrWhiteSpace(steps[currentStepIndex].dialogue));
             return;
         }
 
@@ -119,8 +147,6 @@ public class CutsceneController : MonoBehaviour
 
         yield return RunParallel(visualFades);
         isTransitioning = false;
-        advancePrompt.Show(!hasFinished && !string.IsNullOrWhiteSpace(step.dialogue));
-        ScheduleAutoAdvance();
     }
 
     private void FinishCutscene()
@@ -133,9 +159,6 @@ public class CutsceneController : MonoBehaviour
         string targetScene = string.IsNullOrWhiteSpace(nextSceneName)
             ? LevelProgress.LevelSelectSceneName
             : nextSceneName;
-        if (targetScene == TutorialDialogueIntro.IntroTalkSceneName && !TutorialDialogueIntro.ShouldPlayIntroTalk)
-            targetScene = LevelProgress.LevelSelectSceneName;
-
         if (string.IsNullOrWhiteSpace(targetScene))
         {
             return;
@@ -148,15 +171,6 @@ public class CutsceneController : MonoBehaviour
         }
 
         hasFinished = SceneFade.TryLoadScene(targetScene, 0.8f, 1.2f);
-        if (hasFinished)
-            storyControls.StopAuto();
-    }
-
-    private void ScheduleAutoAdvance()
-    {
-        string line = currentStepIndex >= 0 ? steps[currentStepIndex].dialogue : null;
-        int characters = line?.Trim().Length ?? 0;
-        nextAutoAt = Time.unscaledTime + Mathf.Clamp(0.65f + characters / 18f, 2.2f, 11f);
     }
 
     private void AutoAssignReferences()

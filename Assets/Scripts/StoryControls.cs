@@ -33,8 +33,9 @@ public sealed class StoryControls : MonoBehaviour
     internal static StoryControls Attach(RectTransform parent, Func<bool> inputAllowed = null, Action autoChanged = null)
     {
         var prefab = Resources.Load<GameObject>("StoryControls");
-        var controls = Instantiate(prefab, parent, false).GetComponent<StoryControls>();
-        controls.viewport = parent;
+        var viewport = parent.GetComponentInParent<Canvas>()?.rootCanvas.transform as RectTransform ?? parent;
+        var controls = Instantiate(prefab, viewport, false).GetComponent<StoryControls>();
+        controls.viewport = viewport;
         controls.inputAllowed = inputAllowed;
         controls.autoChanged = autoChanged;
         controls.Initialize();
@@ -45,7 +46,7 @@ public sealed class StoryControls : MonoBehaviour
     {
         canvas = GetComponentInParent<Canvas>();
         FitToViewport();
-        Image back = Bind("menu", () => Navigate(StartMenu.MenuSceneName), true);
+        Image back = Bind("menu", ReturnToLevelSelect, true);
         ReplaceKeyLabel(back, "A", 1341f / 1920f, 23f);
         Bind("load", SaveAndOpen, true);
         autoOff = Bind("auto1", ToggleAuto, false);
@@ -63,7 +64,7 @@ public sealed class StoryControls : MonoBehaviour
         if (!CanUse)
             return;
         if (Input.GetKeyDown(BackKey))
-            Navigate(StartMenu.MenuSceneName);
+            ReturnToLevelSelect();
         else if (Input.GetKeyDown(LoadKey))
             SaveAndOpen();
         else if (Input.GetKeyDown(AutoKey))
@@ -76,6 +77,11 @@ public sealed class StoryControls : MonoBehaviour
         Vector3 scale = Vector3.one * Mathf.Min(size.x / 1920f, size.y / 1080f);
         if (transform.localScale != scale)
             transform.localScale = scale;
+    }
+
+    private void ReturnToLevelSelect()
+    {
+        Navigate(LevelProgress.LevelSelectSceneName);
     }
 
     // The original sprites include keycaps. Replace their lettering in the UI.

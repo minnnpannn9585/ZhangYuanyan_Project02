@@ -71,7 +71,7 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        SceneManager.LoadScene(sceneName);
+        SceneFade.LoadScene(sceneName, 0f, 0f);
     }
 
     private string GetSceneName(int levelNumber)

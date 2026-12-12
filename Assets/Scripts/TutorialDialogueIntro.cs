@@ -25,9 +25,6 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
 
     private enum SessionStep { Intro, Board, Folder, Complete }
 
-    private const string FirstPlayStartedKey = "Tutorial.FirstPlayStarted";
-    public const string IntroTalkSceneName = "TalkSence";
-
     private const string CameraLine =
         "The camera is on your left. Remember to photograph any evidence you think is important. This is an essential skill for a rookie officer.";
     private const string AlbumLine =
@@ -67,8 +64,7 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
     private float pulseStartedAt;
     private RectTransform middleTarget;
     private DialogueAdvancePrompt advancePrompt;
-    private StoryControls storyControls;
-    private float autoAdvanceAt;
+    internal bool IsDialogueVisible => dialogueBox.activeInHierarchy;
 
     public bool CanToggleCamera =>
         !TutorialInputShield.IsActive &&
@@ -78,14 +74,14 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         !TutorialInputShield.IsActive && (step == Step.Album || step == Step.Complete);
     private bool FolderTutorialInactive => step < Step.FolderEntry || step == Step.Complete;
     public bool CanOpenFolder =>
-        !TutorialInputShield.IsActive && (FolderTutorialInactive || step == Step.FolderEntry);
+        !TutorialInputShield.IsActive && !IsDialogueVisible &&
+        (step == Step.FolderEntry || step == Step.Complete);
     public bool CanCloseFolder =>
         FolderTutorialInactive || step == Step.AlbumShortcuts || step == Step.WrapUp || step == Step.WrapUpEnd;
     public bool CanOpenMiddle =>
         !TutorialInputShield.IsActive && (FolderTutorialInactive || step == Step.Middle);
     public bool IsInspectingMiddle => step == Step.MiddleDetail;
     public static bool WaitingForBoardReturn => session == SessionStep.Board;
-    public static bool ShouldPlayIntroTalk => session == SessionStep.Intro;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetSession()
@@ -93,24 +89,14 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         session = SessionStep.Complete;
     }
 
-    public static void BeginNewGame(bool hasExistingProgress)
+    public static void BeginNewGame()
     {
-        session = !hasExistingProgress && PlayerPrefs.GetInt(FirstPlayStartedKey, 0) == 0
-            ? SessionStep.Intro
-            : SessionStep.Complete;
-        RecordFirstPlay();
+        session = SessionStep.Intro;
     }
 
     public static void ResumeSavedGame()
     {
         session = SessionStep.Complete;
-        RecordFirstPlay();
-    }
-
-    private static void RecordFirstPlay()
-    {
-        PlayerPrefs.SetInt(FirstPlayStartedKey, 1);
-        PlayerPrefs.Save();
     }
 
     private void Awake()
@@ -144,9 +130,6 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
 
     private void Update()
     {
-        if (storyControls?.Leaving == true)
-            return;
-
         if (pulse != null)
         {
             pulse.alpha = pulseBaseAlpha * TutorialTip.PulseAlpha(pulseStartedAt);
@@ -164,19 +147,13 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
             return;
         }
 
-        if (storyControls?.IsPointerOverControl(Input.mousePosition) == true &&
-            (Input.GetMouseButton(0) || Input.GetMouseButtonUp(0)))
-            return;
-
-        if ((Input.GetMouseButtonDown(0) && advancePrompt?.IsUnderPointer() != true) ||
-            (StoryControls.AutoEnabled && advancePrompt?.isActiveAndEnabled == true &&
-             Time.unscaledTime >= autoAdvanceAt))
+        if (Input.GetMouseButtonDown(0) && advancePrompt?.IsUnderPointer() != true)
             AdvanceDialogue();
     }
 
     private void AdvanceDialogue()
     {
-        if (TutorialInputShield.IsActive || storyControls?.Leaving == true)
+        if (TutorialInputShield.IsActive)
         {
             return;
         }
@@ -220,7 +197,6 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
                     advancePrompt = DialogueAdvancePrompt.Create((RectTransform)dialogueBox.transform,
                         AdvanceDialogue, DialogueAdvancePrompt.BoxCorner);
                 advancePrompt.Show(true);
-                ScheduleAutoAdvance();
                 break;
         }
 
@@ -238,10 +214,12 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
             SetPulse(middleTarget);
         }
 
-        else if (step == Step.FolderEntry && folderTipTarget != null)
+        else if (step == Step.FolderEntry)
         {
+            SetDialogueVisible(false);
             SetPulse(null);
-            tip.ShowAtUpperRight(folderTipTarget);
+            if (folderTipTarget != null)
+                tip.ShowAtUpperRight(folderTipTarget);
             folderTipTarget = null;
         }
     }
@@ -366,7 +344,6 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
 
     private void FinishTutorial()
     {
-        storyControls?.StopAuto();
         session = SessionStep.Complete;
         HideDialogue();
     }
@@ -385,6 +362,10 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         if (cycle1 != null) cycle1.SetActive(!alternate || cycle2 == null);
         if (cycle2 != null) cycle2.SetActive(alternate);
         SetDialogueVisible(true);
+    }
+
+    internal void BringDialogueToFront()
+    {
         dialogueBox.transform.SetAsLastSibling();
         portraitBox.transform.SetAsLastSibling();
     }
@@ -412,32 +393,21 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
     {
         if (!visible)
             advancePrompt?.Show(false);
-        if (storyControls != null)
-            storyControls.gameObject.SetActive(visible);
         dialogueBox.SetActive(visible);
         portraitBox.SetActive(visible);
+        if (visible)
+            BringDialogueToFront();
     }
 
     private void PlayLine(string text)
     {
-        if (storyControls == null)
-        {
-            Canvas canvas = dialogueBox.GetComponentInParent<Canvas>();
-            storyControls = StoryControls.Attach((RectTransform)canvas.transform,
-                () => !TutorialInputShield.IsActive, ScheduleAutoAdvance);
-        }
-        storyControls.transform.SetAsLastSibling();
+        BringDialogueToFront();
         advancePrompt?.Show(false);
         line = text ?? string.Empty;
         elapsed = 0f;
         visibleCharacters = 0;
         subtitle.text = string.Empty;
         TutorialInputShield.Show(ref inputShield, transform);
-    }
-
-    private void ScheduleAutoAdvance()
-    {
-        autoAdvanceAt = Time.unscaledTime + Mathf.Clamp(0.55f + line.Length / 32f, 1.25f, 4.5f);
     }
 
     private void UpdateTyping()

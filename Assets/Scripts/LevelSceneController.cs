@@ -1,6 +1,5 @@
 using System.Collections;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
@@ -15,6 +14,8 @@ public class LevelSceneController : MonoBehaviour
 
     private GameObject deskNavigation;
     private TutorialDialogueIntro tutorial;
+    [SerializeField] private AudioSource cameraShutterSound;
+    [SerializeField] private AudioSource folderPageSound;
     private CameraPhotoController photoCamera;
     private bool isLeaving;
 
@@ -34,7 +35,8 @@ public class LevelSceneController : MonoBehaviour
     private Color folderColor;
 
     internal bool IsFolderInUse => isFolderShown || isFolderSliding;
-    private bool CanLeaveDesk => !isLeaving && !cameraInUse && !IsFolderInUse && !TutorialInputShield.IsActive;
+    private bool CanLeaveDesk => !isLeaving && !cameraInUse && !IsFolderInUse &&
+        tutorial?.IsDialogueVisible != true && !TutorialInputShield.IsActive;
 
     private void Start()
     {
@@ -57,6 +59,7 @@ public class LevelSceneController : MonoBehaviour
         InitializeResultFlow();
         InitializePropDrag();
         InitializeCamera();
+        tutorial?.BringDialogueToFront();
         StartCoroutine(AlbumSceneController.PreloadPhotoTextures());
     }
 
@@ -177,20 +180,20 @@ public class LevelSceneController : MonoBehaviour
             photoCamera = gameObject.AddComponent<CameraPhotoController>();
         }
 
+        photoCamera.ShutterSound = cameraShutterSound;
         photoCamera.Initialize();
     }
 
     private void Update()
     {
-        if (deskNavigation != null)
-        {
-            bool visible = !cameraInUse && !IsFolderInUse;
-            if (deskNavigation.activeSelf != visible)
-                deskNavigation.SetActive(visible);
-        }
-
         if (Input.GetKeyDown(KeyCode.Escape))
             ReturnToLevelSelectWithoutCompleting();
+    }
+
+    private void LateUpdate()
+    {
+        if (folderTool != null)
+            folderTool.enabled = tutorial?.IsDialogueVisible != true;
     }
 
     public void CompleteLevelAndReturn()
@@ -232,6 +235,7 @@ public class LevelSceneController : MonoBehaviour
     internal void SetCameraMode(bool active)
     {
         cameraInUse = active;
+        deskNavigation?.SetActive(!active);
         RefreshToolIcons();
     }
 
@@ -404,6 +408,7 @@ public class LevelSceneController : MonoBehaviour
             pageController = folder.gameObject.AddComponent<FolderPageController>();
         }
 
+        pageController.PageTurnSound = folderPageSound;
         pageController.Initialize(folderPanel, tutorial);
         pageController.MiddleDetailDismissed += OnMiddleDetailDismissed;
         folderPageController = pageController;
@@ -741,7 +746,6 @@ public class LevelSceneController : MonoBehaviour
         image.sprite = artwork;
         image.raycastTarget = false;
         deskNavigation = bar;
-
         CreateDeskNavigationButton(rect, "Back to Level Select", 0f, ReturnToLevelSelectWithoutCompleting);
         CreateDeskNavigationButton(rect, "Back to Main Menu", 0.5f, ReturnToMainMenu);
     }
@@ -806,6 +810,6 @@ public class LevelSceneController : MonoBehaviour
             return;
         }
 
-        SceneManager.LoadScene(levelSelectSceneName);
+        SceneFade.LoadScene(levelSelectSceneName, 0f, 0f);
     }
 }

@@ -37,26 +37,27 @@ public class TransitionImage : MonoBehaviour
 
     private IEnumerator PlayTransitionCoroutine(Action onMiddleAction)
     {
-        yield return Fade(0f, 1f);
+        float fadeOut = Mathf.Max(fadeDuration, SceneMusic.FadeOutForExit(fadeDuration));
+        yield return Fade(0f, 1f, fadeOut);
 
         if (onMiddleAction != null)
         {
             onMiddleAction.Invoke();
         }
 
-        yield return Fade(1f, 0f);
+        yield return Fade(1f, 0f, fadeDuration);
         transitionCoroutine = null;
     }
 
-    private IEnumerator Fade(float startAlpha, float endAlpha)
+    private IEnumerator Fade(float startAlpha, float endAlpha, float duration)
     {
         float timer = 0f;
         SetAlpha(startAlpha);
 
-        while (timer < fadeDuration)
+        while (timer < duration)
         {
             timer += Time.unscaledDeltaTime;
-            float progress = fadeDuration <= 0f ? 1f : timer / fadeDuration;
+            float progress = timer / duration;
             float alpha = Mathf.Lerp(startAlpha, endAlpha, progress);
             SetAlpha(alpha);
             yield return null;

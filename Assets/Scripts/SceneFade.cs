@@ -100,7 +100,10 @@ public class SceneFadeRunner : MonoBehaviour
     private IEnumerator FadeAndLoadRoutine(string sceneName, float fadeOutDuration, float fadeInDuration)
     {
         overlay.raycastTarget = false;
-        yield return Fade(0f, 1f, fadeOutDuration);
+        float musicFade = SceneMusic.FadeOutForExit(fadeOutDuration);
+        if (fadeOutDuration <= 0f && musicFade > 0f)
+            yield return new WaitForSecondsRealtime(musicFade);
+        yield return Fade(0f, 1f, fadeOutDuration > 0f ? Mathf.Max(fadeOutDuration, musicFade) : 0f);
 
         SceneManager.LoadScene(sceneName);
 

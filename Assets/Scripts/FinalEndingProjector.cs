@@ -33,23 +33,27 @@ public sealed class FinalEndingProjector : MonoBehaviour
     [SerializeField] private Shader projectorLight;
     [SerializeField] private Rect wall = new Rect(0.17f, 0.425f, 0.66f, 0.535f);
     [SerializeField, Min(0f)] private float startupSeconds = 2.4f;
-    [SerializeField] private AudioClip startupSound;
+    [SerializeField] private AudioSource startupSound;
+    [SerializeField] private AudioSource shutdownSound;
 
     [Header("Film")]
     [SerializeField] private RectTransform projection;
     [SerializeField] private RawImage screening;
     [SerializeField] private Text projectedCaption;
     [SerializeField] private Shader filmEffect;
+    [SerializeField] private AudioSource filmAudio;
     [SerializeField] private Screening[] films = Array.Empty<Screening>();
 
     [Header("Closing cards")]
     [SerializeField] private Text finalWish;
     [SerializeField] private Text endTitle;
+    [SerializeField] private AudioSource closingWordsMusic;
+    [SerializeField] private AudioSource postScreeningMusic;
+    [SerializeField] private AudioSource finalWishMusic;
 
     private Material lightMaterial;
     private Material filmMaterial;
     private VideoPlayer player;
-    private RenderTexture filmFrame;
     private bool projectionOn;
     private bool filmEnded;
     private bool filmFailed;
@@ -64,19 +68,25 @@ public sealed class FinalEndingProjector : MonoBehaviour
         InitializeScreen(firstFilm);
         if (firstFilm != null)
             PrepareFilm(firstFilm);
+        float closingWordsVolume = BeginMusic(closingWordsMusic);
+        StartCoroutine(Fade(1.2f, value =>
+            SetMusicLevel(closingWordsMusic, closingWordsVolume * value)));
         yield return new WaitForSecondsRealtime(0.55f);
         yield return ShowCard(intertitle, firstLine, 4.6f);
         yield return new WaitForSecondsRealtime(0.35f);
         yield return ShowCard(intertitle, secondLine, 5.4f);
         intertitle.gameObject.SetActive(false);
         yield return new WaitForSecondsRealtime(0.40f);
-        yield return Fade(1.5f, value => room.alpha = value);
+        yield return Fade(1.5f, value =>
+        {
+            room.alpha = value;
+            SetMusicLevel(closingWordsMusic, closingWordsVolume * (1f - value));
+        });
+        if (closingWordsMusic != null)
+            closingWordsMusic.Stop();
 
         if (startupSound != null)
-        {
-            AudioSource audio = gameObject.AddComponent<AudioSource>();
-            audio.PlayOneShot(startupSound);
-        }
+            startupSound.Play();
         yield return new WaitForSecondsRealtime(startupSeconds);
         yield return Fade(1.65f, UpdateLight);
         projectionOn = true;
@@ -89,18 +99,57 @@ public sealed class FinalEndingProjector : MonoBehaviour
             shownFirstFilm |= !filmFailed;
         }
 
-        yield return new WaitForSecondsRealtime(0.35f);
+        float transitionVolume = BeginMusic(postScreeningMusic);
+        if (shutdownSound != null)
+            shutdownSound.Play();
         projectionOn = false;
-        yield return Fade(1.45f, value => UpdateLight(1f - value));
+        yield return Fade(1.45f, value =>
+        {
+            UpdateLight(1f - value);
+            SetMusicLevel(postScreeningMusic, transitionVolume * value);
+        });
         yield return new WaitForSecondsRealtime(0.40f);
         yield return Fade(1.5f, value => room.alpha = 1f - value);
         yield return new WaitForSecondsRealtime(0.75f);
         finalWish.gameObject.SetActive(true);
+        float wishVolume = BeginMusic(finalWishMusic);
+        StartCoroutine(CrossfadeEndingMusic(transitionVolume, wishVolume));
         yield return ShowCard(finalWish, finalWish.text, 6.0f);
         finalWish.gameObject.SetActive(false);
         yield return new WaitForSecondsRealtime(0.80f);
         endTitle.gameObject.SetActive(true);
         yield return Fade(1.25f, value => SetTextOpacity(endTitle, value));
+    }
+
+    private IEnumerator CrossfadeEndingMusic(float fromVolume, float toVolume)
+    {
+        if (finalWishMusic == null || finalWishMusic.clip == null)
+            yield break;
+
+        yield return Fade(1.6f, value =>
+        {
+            SetMusicLevel(postScreeningMusic, fromVolume * Mathf.Sqrt(1f - value));
+            SetMusicLevel(finalWishMusic, toVolume * Mathf.Sqrt(value));
+        });
+        if (postScreeningMusic != null)
+            postScreeningMusic.Stop();
+    }
+
+    private static float BeginMusic(AudioSource source)
+    {
+        if (source == null || source.clip == null)
+            return 0f;
+
+        float volume = source.volume;
+        source.volume = 0f;
+        source.Play();
+        return volume;
+    }
+
+    private static void SetMusicLevel(AudioSource source, float volume)
+    {
+        if (source != null)
+            source.volume = volume;
     }
 
     private void Update()
@@ -122,7 +171,7 @@ public sealed class FinalEndingProjector : MonoBehaviour
 
     private IEnumerator PlayFilm(Screening film, bool revealFromTop)
     {
-        if (player != film.video || filmFrame == null)
+        if (player != film.video)
             PrepareFilm(film);
 
         float timeout = Time.realtimeSinceStartup + 12f;
@@ -149,16 +198,15 @@ public sealed class FinalEndingProjector : MonoBehaviour
         SetVideoVolume(0f);
         player.Play();
         timeout = Time.realtimeSinceStartup + 7f;
-        while (player.frame < 0 && !filmFailed && Time.realtimeSinceStartup < timeout)
+        while ((player.frame < 0 || player.texture == null) && !filmFailed && Time.realtimeSinceStartup < timeout)
             yield return null;
-        if (player.frame < 0 || filmFailed)
+        if (player.frame < 0 || player.texture == null || filmFailed)
         {
             SkipFilm(film.Clip);
             yield break;
         }
 
-        player.Pause();
-        screening.texture = filmFrame;
+        screening.texture = player.texture;
         string[] captions = film.captions;
         float[] captionEnds = GetCaptionEnds(captions, film.Clip.length);
         int captionIndex = 0;
@@ -170,7 +218,6 @@ public sealed class FinalEndingProjector : MonoBehaviour
                 revealFromTop ? value : 1f));
 
         reelsRunning = true;
-        player.Play();
         yield return Fade(0.28f, value =>
         {
             SetVideoVolume(value);
@@ -205,7 +252,6 @@ public sealed class FinalEndingProjector : MonoBehaviour
         });
         screening.texture = null;
         player.Stop();
-        ReleaseFilmFrame();
     }
 
     private static float[] GetCaptionEnds(string[] captions, double duration)
@@ -232,7 +278,6 @@ public sealed class FinalEndingProjector : MonoBehaviour
             Debug.LogWarning($"Ending film '{clip.name}' did not provide a frame.", this);
         filmFailed = true;
         player.Stop();
-        ReleaseFilmFrame();
     }
 
     private static IEnumerator ShowCard(Text card, string line, float holdSeconds)
@@ -302,34 +347,22 @@ public sealed class FinalEndingProjector : MonoBehaviour
     {
         ReleasePlayer();
         player = film.video;
-        VideoClip clip = film.Clip;
         player.playOnAwake = false;
         player.waitForFirstFrame = true;
-        player.renderMode = VideoRenderMode.RenderTexture;
-        player.audioOutputMode = VideoAudioOutputMode.Direct;
+        player.renderMode = VideoRenderMode.APIOnly;
+        player.timeUpdateMode = VideoTimeUpdateMode.UnscaledGameTime;
+        player.audioOutputMode = filmAudio != null ? VideoAudioOutputMode.AudioSource : VideoAudioOutputMode.Direct;
+        if (filmAudio != null && film.Clip.audioTrackCount > 0)
+        {
+            player.controlledAudioTrackCount = 1;
+            player.EnableAudioTrack(0, true);
+            player.SetTargetAudioSource(0, filmAudio);
+        }
         player.loopPointReached += OnFilmEnded;
         player.errorReceived += OnFilmError;
         filmEnded = false;
         filmFailed = false;
-        filmFrame = new RenderTexture(Mathf.Max(16, (int)clip.width), Mathf.Max(16, (int)clip.height), 0)
-        {
-            name = "Ending Film Frame",
-            wrapMode = TextureWrapMode.Clamp
-        };
-        filmFrame.Create();
-        player.targetTexture = filmFrame;
         player.Prepare();
-    }
-
-    private void ReleaseFilmFrame()
-    {
-        if (filmFrame == null)
-            return;
-        if (player != null)
-            player.targetTexture = null;
-        filmFrame.Release();
-        Destroy(filmFrame);
-        filmFrame = null;
     }
 
     private void OnFilmEnded(VideoPlayer sender) => filmEnded = true;
@@ -342,6 +375,11 @@ public sealed class FinalEndingProjector : MonoBehaviour
 
     private void SetVideoVolume(float value)
     {
+        if (filmAudio != null)
+        {
+            filmAudio.volume = value;
+            return;
+        }
         for (ushort track = 0; track < player.audioTrackCount; track++)
             player.SetDirectAudioVolume(track, value);
     }
@@ -394,7 +432,6 @@ public sealed class FinalEndingProjector : MonoBehaviour
             player.errorReceived -= OnFilmError;
             player.Stop();
         }
-        ReleaseFilmFrame();
         player = null;
     }
 

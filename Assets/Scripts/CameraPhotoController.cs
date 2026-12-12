@@ -328,6 +328,8 @@ public class CameraPhotoController : MonoBehaviour
             StartCoroutine(CaptureRoutine());
     }
 
+    internal AudioSource ShutterSound { get; set; }
+
     private IEnumerator CaptureRoutine()
     {
         isCapturing = true;
@@ -362,6 +364,7 @@ public class CameraPhotoController : MonoBehaviour
             }
             LevelRunState.RegisterPhoto(PhotoStorage.Save(photo, PhotoEvidence.Identify(
                 LevelProgress.SelectedLevel, capture, visibleProps)));
+            ShutterSound?.Play();
         }
         finally
         {

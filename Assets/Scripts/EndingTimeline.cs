@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 internal sealed class EndingTimeline : MonoBehaviour
@@ -830,7 +829,7 @@ internal sealed class EndingBlink : MaskableGraphic
     internal static void LoadAfterOpening(string scene)
     {
         openedForScene = scene;
-        SceneManager.LoadScene(scene);
+        SceneFade.LoadScene(scene, 0f, 0f);
     }
 
     internal static bool ConsumeOpening(string scene)

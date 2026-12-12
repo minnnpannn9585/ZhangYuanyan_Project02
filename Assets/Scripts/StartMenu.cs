@@ -1,5 +1,7 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -17,14 +19,20 @@ public class StartMenu : MonoBehaviour
     [SerializeField] private Sprite startArt;
     [SerializeField] private Sprite continueArt;
     [SerializeField] private Sprite exitArt;
+    [SerializeField] private AudioSource menuClick;
+    [SerializeField, Min(0f)] private float menuClickStartTime;
+    [SerializeField, Range(0f, 1f)] private float hoverVolume = 0.65f;
 
     private RectTransform menuLayer;
     private readonly List<(Image Text, Image Glow)> buttonGlows = new List<(Image, Image)>();
     private Material glowMaterial;
     private bool leaving;
+    private float menuClickVolume;
 
     private void Awake()
     {
+        if (menuClick != null)
+            menuClickVolume = menuClick.volume;
         foreach (Graphic graphic in GetComponentsInChildren<Graphic>(true))
             graphic.raycastTarget = false;
         foreach (Button legacyButton in GetComponentsInChildren<Button>(true))
@@ -110,6 +118,13 @@ public class StartMenu : MonoBehaviour
         colors.fadeDuration = 0.14f;
         button.colors = colors;
         button.onClick.AddListener(action);
+        var hover = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+        hover.callback.AddListener(_ =>
+        {
+            if (!leaving)
+                PlayMenuSound(hoverVolume);
+        });
+        image.gameObject.AddComponent<EventTrigger>().triggers.Add(hover);
         if (glow != null)
             buttonGlows.Add((image, glow));
         return button;
@@ -122,9 +137,7 @@ public class StartMenu : MonoBehaviour
             return;
 
         leaving = true;
-        bool hasExistingProgress = GetSavedScene() != null || ManualSaveSlot.Read() != null ||
-                                   LevelProgress.IsLevel1Completed || LevelProgress.IsBag1IntroPlayed;
-        TutorialDialogueIntro.BeginNewGame(hasExistingProgress);
+        TutorialDialogueIntro.BeginNewGame();
         LevelProgress.ResetBag1Intro();
         LevelProgress.ResetAll();
         LevelProgress.SetSelectedLevel(1);
@@ -134,7 +147,7 @@ public class StartMenu : MonoBehaviour
         PhotoStorage.BeginNewAlbum();
         ManualSaveSlot.Clear();
         SaveCheckpoint(sceneName);
-        SceneManager.LoadScene(sceneName);
+        StartCoroutine(AfterMenuClick(() => SceneFade.LoadScene(sceneName, 0f, 0f)));
     }
 
     private void ContinueGame()
@@ -161,7 +174,7 @@ public class StartMenu : MonoBehaviour
         }
 
         TutorialDialogueIntro.ResumeSavedGame();
-        SceneManager.LoadScene(sceneName);
+        StartCoroutine(AfterMenuClick(() => SceneFade.LoadScene(sceneName, 0f, 0f)));
     }
 
     private static int LegacyLevel(ManualSaveSlot olderSave)
@@ -179,7 +192,34 @@ public class StartMenu : MonoBehaviour
     {
         if (leaving)
             return;
+        leaving = true;
         PlayerPrefs.Save();
+        StartCoroutine(AfterMenuClick(Quit));
+    }
+
+    private IEnumerator AfterMenuClick(System.Action action)
+    {
+        float remaining = PlayMenuSound(1f);
+        if (remaining > 0f)
+            yield return new WaitForSecondsRealtime(Mathf.Min(0.15f, remaining));
+        action();
+    }
+
+    private float PlayMenuSound(float volumeScale)
+    {
+        if (menuClick == null || menuClick.clip == null)
+            return 0f;
+
+        float startTime = menuClickStartTime < menuClick.clip.length ? menuClickStartTime : 0f;
+        menuClick.Stop();
+        menuClick.volume = menuClickVolume * volumeScale;
+        menuClick.time = startTime;
+        menuClick.Play();
+        return menuClick.clip.length - startTime;
+    }
+
+    private static void Quit()
+    {
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
 #else

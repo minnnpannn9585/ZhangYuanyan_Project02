@@ -113,6 +113,8 @@ public class TalkSceneController : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (storyControls != null)
+            Destroy(storyControls.gameObject);
         if (runtimeDialogue != null)
             Destroy(runtimeDialogue);
     }
@@ -518,6 +520,7 @@ public class TalkSceneController : MonoBehaviour
 
     private void ApplyLineContent(TalkDialogueLine line, bool easeInTyping = false)
     {
+        storyControls.transform.SetAsLastSibling();
         storyControls.gameObject.SetActive(true);
         SetCharacter(line.character, FindCharacterImage(line.character), 1f);
         SetSpeaker(line.speakerName);

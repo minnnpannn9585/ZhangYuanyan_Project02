@@ -29,7 +29,7 @@ public class SceneFadeOverlay : MonoBehaviour
 
     public static void FadeOutAndLoad(string sceneName, float duration = 0.35f, Action beforeLoad = null)
     {
-        if (string.IsNullOrEmpty(sceneName))
+        if (string.IsNullOrEmpty(sceneName) || !Application.CanStreamedLevelBeLoaded(sceneName))
         {
             return;
         }
@@ -38,12 +38,13 @@ public class SceneFadeOverlay : MonoBehaviour
         if (overlay == null)
         {
             beforeLoad?.Invoke();
-            SceneManager.LoadScene(sceneName);
+            SceneFade.LoadScene(sceneName, 0f, 0f);
             return;
         }
 
         overlay.overlayImage.color = new Color(0f, 0f, 0f, 0f);
-        overlay.StartCoroutine(overlay.FadeRoutine(0f, FadeOpacity, duration, false, sceneName, beforeLoad));
+        float fadeOut = Mathf.Max(duration, SceneMusic.FadeOutForExit(duration));
+        overlay.StartCoroutine(overlay.FadeRoutine(0f, FadeOpacity, fadeOut, false, sceneName, beforeLoad));
     }
 
     private static SceneFadeOverlay Create()
