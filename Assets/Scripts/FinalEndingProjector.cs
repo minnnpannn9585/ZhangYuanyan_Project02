@@ -13,44 +13,41 @@ public sealed class FinalEndingProjector : MonoBehaviour
     [Serializable]
     private sealed class Screening
     {
-        public VideoClip clip;
+        public VideoPlayer video;
+        public VideoClip Clip => video != null ? video.clip : null;
         public Rect crop = new Rect(0f, 0f, 1f, 1f);
         public bool fadeAudioAtEnd;
         [TextArea(2, 3)] public string[] captions = Array.Empty<string>();
     }
 
     [Header("Mother's last words")]
-    [SerializeField] private Font dialogueFont;
+    [SerializeField] private Text intertitle;
     [SerializeField, TextArea] private string firstLine =
         "It was all our fault. I couldn't bring myself to come see you. You were happy.";
     [SerializeField, TextArea] private string secondLine =
         "Parents who love you. A steady job. A bright future... As long as you're happy, I'm willing to let it all go.";
 
     [Header("Screening room")]
-    [SerializeField] private Texture2D roomArt;
+    [SerializeField] private CanvasGroup room;
+    [SerializeField] private RawImage roomArtwork;
     [SerializeField] private Shader projectorLight;
     [SerializeField] private Rect wall = new Rect(0.17f, 0.425f, 0.66f, 0.535f);
     [SerializeField, Min(0f)] private float startupSeconds = 2.4f;
     [SerializeField] private AudioClip startupSound;
 
     [Header("Film")]
+    [SerializeField] private RectTransform projection;
+    [SerializeField] private RawImage screening;
+    [SerializeField] private Text projectedCaption;
     [SerializeField] private Shader filmEffect;
     [SerializeField] private Screening[] films = Array.Empty<Screening>();
 
     [Header("Closing cards")]
-    [SerializeField] private Font endFont;
-    [SerializeField, Min(1)] private int endFontSize = 200;
-    [SerializeField, TextArea] private string finalWish =
-        "Girl, may you have courage to face all things, and a calm, resilient heart that dares to march forward.";
+    [SerializeField] private Text finalWish;
+    [SerializeField] private Text endTitle;
 
-    private Text intertitle;
-    private Text closingCard;
-    private CanvasGroup room;
     private Material lightMaterial;
     private Material filmMaterial;
-    private RawImage screening;
-    private RectTransform projection;
-    private Text projectedCaption;
     private VideoPlayer player;
     private RenderTexture filmFrame;
     private bool projectionOn;
@@ -63,10 +60,10 @@ public sealed class FinalEndingProjector : MonoBehaviour
 
     private IEnumerator Start()
     {
-        BuildScreen();
-        ConfigurePlayer();
-        if (films.Length > 0 && films[0]?.clip != null)
-            PrepareFilm(films[0].clip);
+        Screening firstFilm = Array.Find(films, film => film?.Clip != null);
+        InitializeScreen(firstFilm);
+        if (firstFilm != null)
+            PrepareFilm(firstFilm);
         yield return new WaitForSecondsRealtime(0.55f);
         yield return ShowCard(intertitle, firstLine, 4.6f);
         yield return new WaitForSecondsRealtime(0.35f);
@@ -81,12 +78,12 @@ public sealed class FinalEndingProjector : MonoBehaviour
             audio.PlayOneShot(startupSound);
         }
         yield return new WaitForSecondsRealtime(startupSeconds);
-        yield return Fade(1.12f, UpdateLight);
+        yield return Fade(1.65f, UpdateLight);
         projectionOn = true;
         bool shownFirstFilm = false;
         foreach (Screening film in films)
         {
-            if (film?.clip == null)
+            if (film?.Clip == null)
                 continue;
             yield return PlayFilm(film, !shownFirstFilm);
             shownFirstFilm |= !filmFailed;
@@ -94,17 +91,16 @@ public sealed class FinalEndingProjector : MonoBehaviour
 
         yield return new WaitForSecondsRealtime(0.35f);
         projectionOn = false;
-        yield return Fade(0.48f, value => UpdateLight(Mathf.Pow(1f - value, 2.5f)));
+        yield return Fade(1.45f, value => UpdateLight(1f - value));
         yield return new WaitForSecondsRealtime(0.40f);
         yield return Fade(1.5f, value => room.alpha = 1f - value);
         yield return new WaitForSecondsRealtime(0.75f);
-        yield return ShowCard(closingCard, finalWish, 6.0f);
+        finalWish.gameObject.SetActive(true);
+        yield return ShowCard(finalWish, finalWish.text, 6.0f);
+        finalWish.gameObject.SetActive(false);
         yield return new WaitForSecondsRealtime(0.80f);
-        closingCard.text = "The End";
-        if (endFont != null)
-            closingCard.font = endFont;
-        closingCard.fontSize = endFontSize;
-        yield return Fade(1.25f, value => SetTextOpacity(closingCard, value));
+        endTitle.gameObject.SetActive(true);
+        yield return Fade(1.25f, value => SetTextOpacity(endTitle, value));
     }
 
     private void Update()
@@ -126,15 +122,15 @@ public sealed class FinalEndingProjector : MonoBehaviour
 
     private IEnumerator PlayFilm(Screening film, bool revealFromTop)
     {
-        if (player.clip != film.clip || filmFrame == null)
-            PrepareFilm(film.clip);
+        if (player != film.video || filmFrame == null)
+            PrepareFilm(film);
 
         float timeout = Time.realtimeSinceStartup + 12f;
         while (!player.isPrepared && !filmFailed && Time.realtimeSinceStartup < timeout)
             yield return null;
         if (!player.isPrepared || filmFailed)
         {
-            SkipFilm(film.clip);
+            SkipFilm(film.Clip);
             yield break;
         }
 
@@ -157,14 +153,14 @@ public sealed class FinalEndingProjector : MonoBehaviour
             yield return null;
         if (player.frame < 0 || filmFailed)
         {
-            SkipFilm(film.clip);
+            SkipFilm(film.Clip);
             yield break;
         }
 
         player.Pause();
         screening.texture = filmFrame;
         string[] captions = film.captions;
-        float[] captionEnds = GetCaptionEnds(captions, film.clip.length);
+        float[] captionEnds = GetCaptionEnds(captions, film.Clip.length);
         int captionIndex = 0;
         projectedCaption.text = captionEnds.Length > 0 ? captions[0] : string.Empty;
         SetTextOpacity(projectedCaption, 0f);
@@ -181,7 +177,7 @@ public sealed class FinalEndingProjector : MonoBehaviour
             SetTextOpacity(projectedCaption, value);
         });
 
-        timeout = Time.realtimeSinceStartup + (float)film.clip.length + 20f;
+        timeout = Time.realtimeSinceStartup + (float)film.Clip.length + 20f;
         while (!filmEnded && !filmFailed && Time.realtimeSinceStartup < timeout)
         {
             double time = player.time;
@@ -193,13 +189,13 @@ public sealed class FinalEndingProjector : MonoBehaviour
             }
             if (film.fadeAudioAtEnd)
             {
-                float remaining = (float)(film.clip.length - time);
+                float remaining = (float)(film.Clip.length - time);
                 SetVideoVolume(Mathf.SmoothStep(0f, 1f, remaining / AudioFadeSeconds));
             }
             yield return null;
         }
         if (!filmEnded && !filmFailed)
-            Debug.LogWarning($"Ending film '{film.clip.name}' did not finish within its playback window.", this);
+            Debug.LogWarning($"Ending film '{film.Clip.name}' did not finish within its playback window.", this);
 
         reelsRunning = false;
         yield return Fade(0.58f, value =>
@@ -247,77 +243,41 @@ public sealed class FinalEndingProjector : MonoBehaviour
         yield return Fade(1.05f, value => SetTextOpacity(card, 1f - value));
     }
 
-    private void BuildScreen()
+    private void InitializeScreen(Screening firstFilm)
     {
-        var canvasObject = new GameObject("Final Ending Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
-        canvasObject.transform.SetParent(transform, false);
-        canvasObject.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-        CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
-
-        RectTransform root = (RectTransform)canvasObject.transform;
-        RawImage black = AddLayer<RawImage>("Black", root, Vector2.zero, Vector2.one);
-        black.color = Color.black;
-        RectTransform stage = AddRect("16:9 composition", root, Vector2.zero, Vector2.one);
-        var stageFitter = stage.gameObject.AddComponent<AspectRatioFitter>();
-        stageFitter.aspectRatio = StageAspect;
-        stageFitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-
-        RectTransform roomRect = AddRect("Screening Room", stage, Vector2.zero, Vector2.one);
-        room = roomRect.gameObject.AddComponent<CanvasGroup>();
         room.alpha = 0f;
-        RawImage background = AddLayer<RawImage>("Room Artwork", roomRect, Vector2.zero, Vector2.one);
-        background.texture = roomArt;
-        background.color = roomArt != null ? new Color(0.54f, 0.54f, 0.54f) : Color.black;
+        intertitle.gameObject.SetActive(true);
+        screening.gameObject.SetActive(true);
+        projectedCaption.gameObject.SetActive(true);
+        finalWish.gameObject.SetActive(false);
+        endTitle.gameObject.SetActive(false);
+        SetTextOpacity(intertitle, 0f);
+        SetTextOpacity(finalWish, 0f);
+        SetTextOpacity(endTitle, 0f);
+        SetTextOpacity(projectedCaption, 0f);
 
         if (projectorLight != null)
         {
             lightMaterial = new Material(projectorLight);
-            background.material = lightMaterial;
+            roomArtwork.material = lightMaterial;
             UpdateLight(0f);
         }
 
-        projection = AddRect("Projected Content", roomRect, wall.min, wall.max);
-        projection.gameObject.AddComponent<RectMask2D>();
-        screening = AddLayer<RawImage>("Film", projection, Vector2.zero, Vector2.one);
         if (filmEffect != null)
         {
             filmMaterial = new Material(filmEffect);
             screening.material = filmMaterial;
         }
         SetFilmAppearance(0f, 0f);
-
-        projectedCaption = AddText("Film Captions", projection, Vector2.zero, Vector2.one);
-        projectedCaption.color = new Color32(48, 31, 22, 0);
-        projectedCaption.resizeTextForBestFit = true;
-        projectedCaption.resizeTextMinSize = 23;
-        projectedCaption.resizeTextMaxSize = 29;
-        SetProjectionBounds(films.Length > 0 && films[0]?.clip != null
-            ? FitProjectedBounds(films[0], films[0].crop)
-            : wall);
-
-        intertitle = AddText("Mother's Final Words", stage, new Vector2(0.065f, 0.37f), new Vector2(0.935f, 0.63f));
-        SetTextOpacity(intertitle, 0f);
-        Outline glow = intertitle.gameObject.AddComponent<Outline>();
-        glow.effectColor = new Color(0.95f, 0.87f, 0.78f, 0.12f);
-        glow.effectDistance = new Vector2(1.2f, -1.2f);
-
-        closingCard = AddText("Closing Cards", stage, new Vector2(0.09f, 0.21f), new Vector2(0.91f, 0.79f));
-        closingCard.fontSize = 72;
-        SetTextOpacity(closingCard, 0f);
-        Outline soft = closingCard.gameObject.AddComponent<Outline>();
-        soft.effectColor = new Color(1f, 1f, 1f, 0.065f);
-        soft.effectDistance = new Vector2(1.4f, -1.4f);
+        SetProjectionBounds(firstFilm != null ? FitProjectedBounds(firstFilm, firstFilm.crop) : wall);
     }
 
     private Rect FitProjectedBounds(Screening film, Rect crop)
     {
         float widthFraction = crop.width > 0f ? crop.width : 1f;
         float heightFraction = crop.height > 0f ? crop.height : 1f;
-        float imageAspect = film.clip.width * widthFraction /
-            Mathf.Max(1f, film.clip.height * heightFraction);
+        float imageAspect = film.Clip.width * widthFraction /
+            Mathf.Max(1f, film.Clip.height * heightFraction);
         float videoHeight = Mathf.Min(wall.height - CaptionStripHeight, wall.width * StageAspect / imageAspect);
         float width = videoHeight * imageAspect / StageAspect;
         float height = videoHeight + CaptionStripHeight;
@@ -331,29 +291,24 @@ public sealed class FinalEndingProjector : MonoBehaviour
         projection.anchorMax = bounds.max;
         float strip = CaptionStripHeight / bounds.height;
         screening.rectTransform.anchorMin = new Vector2(0f, strip);
-        projectedCaption.rectTransform.anchorMin = new Vector2(0.04f, 0f);
-        projectedCaption.rectTransform.anchorMax = new Vector2(0.96f, strip);
-        projectedCaption.rectTransform.offsetMin = new Vector2(0f, 3f);
-        projectedCaption.rectTransform.offsetMax = new Vector2(0f, -3f);
+        RectTransform captionRect = projectedCaption.rectTransform;
+        captionRect.anchorMin = new Vector2(captionRect.anchorMin.x, 0f);
+        captionRect.anchorMax = new Vector2(captionRect.anchorMax.x, strip);
         if (lightMaterial != null)
             lightMaterial.SetVector("_Wall", new Vector4(bounds.xMin, bounds.yMin, bounds.xMax, bounds.yMax));
     }
 
-    private void ConfigurePlayer()
+    private void PrepareFilm(Screening film)
     {
-        player = gameObject.AddComponent<VideoPlayer>();
+        ReleasePlayer();
+        player = film.video;
+        VideoClip clip = film.Clip;
         player.playOnAwake = false;
         player.waitForFirstFrame = true;
         player.renderMode = VideoRenderMode.RenderTexture;
         player.audioOutputMode = VideoAudioOutputMode.Direct;
         player.loopPointReached += OnFilmEnded;
         player.errorReceived += OnFilmError;
-    }
-
-    private void PrepareFilm(VideoClip clip)
-    {
-        player.Stop();
-        ReleaseFilmFrame();
         filmEnded = false;
         filmFailed = false;
         filmFrame = new RenderTexture(Mathf.Max(16, (int)clip.width), Mathf.Max(16, (int)clip.height), 0)
@@ -363,7 +318,6 @@ public sealed class FinalEndingProjector : MonoBehaviour
         };
         filmFrame.Create();
         player.targetTexture = filmFrame;
-        player.clip = clip;
         player.Prepare();
     }
 
@@ -410,39 +364,16 @@ public sealed class FinalEndingProjector : MonoBehaviour
         text.color = tone;
     }
 
-    private void UpdateLight(float power)
+    private void UpdateLight(float progress)
     {
         if (lightMaterial == null)
             return;
         float now = Time.unscaledTime;
         float flutter = Mathf.Sin(now * 35f) * 0.017f + Mathf.Sin(now * 56f) * 0.009f;
+        float power = Mathf.SmoothStep(0f, 1f, progress / 0.22f);
         lightMaterial.SetFloat("_Power", power * (1f + flutter));
-    }
-
-    private Text AddText(string label, RectTransform parent, Vector2 min, Vector2 max)
-    {
-        Text text = AddLayer<Text>(label, parent, min, max);
-        text.font = dialogueFont != null ? dialogueFont : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        text.fontSize = 32;
-        text.alignment = TextAnchor.MiddleCenter;
-        return text;
-    }
-
-    private static T AddLayer<T>(string label, RectTransform parent, Vector2 min, Vector2 max) where T : Graphic
-    {
-        T graphic = AddRect(label, parent, min, max).gameObject.AddComponent<T>();
-        graphic.raycastTarget = false;
-        return graphic;
-    }
-
-    private static RectTransform AddRect(string label, RectTransform parent, Vector2 min, Vector2 max)
-    {
-        var rect = (RectTransform)new GameObject(label, typeof(RectTransform)).transform;
-        rect.SetParent(parent, false);
-        rect.anchorMin = min;
-        rect.anchorMax = max;
-        rect.offsetMin = rect.offsetMax = Vector2.zero;
-        return rect;
+        lightMaterial.SetFloat("_BeamReach", Mathf.Clamp01(progress / 0.65f));
+        lightMaterial.SetFloat("_WallReach", Mathf.InverseLerp(0.53f, 1f, progress));
     }
 
     private static IEnumerator Fade(float seconds, Action<float> apply)
@@ -455,7 +386,7 @@ public sealed class FinalEndingProjector : MonoBehaviour
         apply(1f);
     }
 
-    private void OnDestroy()
+    private void ReleasePlayer()
     {
         if (player != null)
         {
@@ -464,6 +395,12 @@ public sealed class FinalEndingProjector : MonoBehaviour
             player.Stop();
         }
         ReleaseFilmFrame();
+        player = null;
+    }
+
+    private void OnDestroy()
+    {
+        ReleasePlayer();
         if (filmMaterial != null)
             Destroy(filmMaterial);
         if (lightMaterial != null)

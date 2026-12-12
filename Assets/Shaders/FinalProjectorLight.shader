@@ -4,6 +4,8 @@ Shader "UI/Final Projector Light"
     {
         [PerRendererData] _MainTex ("Room Artwork", 2D) = "white" {}
         _Power ("Lamp Power", Range(0, 1)) = 0
+        _BeamReach ("Beam Reach", Range(0, 1)) = 0
+        _WallReach ("Wall Reveal", Range(0, 1)) = 0
         _Wall ("Projection bounds", Vector) = (0.17, 0.425, 0.83, 0.96)
         _ReelAngles ("Reel Angles", Vector) = (0, 0, 0, 0)
     }
@@ -25,6 +27,8 @@ Shader "UI/Final Projector Light"
 
             sampler2D _MainTex;
             float _Power;
+            float _BeamReach;
+            float _WallReach;
             float4 _Wall;
             float4 _ReelAngles;
 
@@ -66,6 +70,8 @@ Shader "UI/Final Projector Light"
                 float spill = 1.0 - smoothstep(-0.003, 0.030, distance);
                 float2 fromCenter = (uv - center) / ((_Wall.zw - _Wall.xy) * 0.5);
                 float brightness = 1.0 - 0.14 * saturate(dot(fromCenter, fromCenter) * 0.6);
+                float wallFront = lerp(_Wall.y - 0.065, _Wall.w + 0.065, _WallReach);
+                float wallReveal = 1.0 - smoothstep(wallFront - 0.035, wallFront + 0.03, uv.y);
 
                 const float2 leftReel = float2(0.451, 0.264);
                 const float2 rightReel = float2(0.547, 0.279);
@@ -75,7 +81,10 @@ Shader "UI/Final Projector Light"
 
                 // The lamp is behind the visible reels. Its cone meets the bottom corners of the image.
                 const float sourceY = 0.246;
-                float cone = saturate((uv.y - sourceY) / max(0.01, _Wall.y - sourceY));
+                float travel = max(0.01, _Wall.y - sourceY);
+                float cone = saturate((uv.y - sourceY) / travel);
+                float beamFront = sourceY + (travel + 0.043) * _BeamReach;
+                float beamReveal = 1.0 - smoothstep(beamFront - 0.030, beamFront + 0.012, uv.y);
                 float left = lerp(0.443, _Wall.x, cone);
                 float right = lerp(0.561, _Wall.z, cone);
                 float beamEdge = min(uv.x - left, right - uv.x);
@@ -90,7 +99,8 @@ Shader "UI/Final Projector Light"
                 float wallBehindReels = smoothstep(0.084, 0.168, originalRed);
                 float rim = lerp(0.985, 1.055, 1.0 - wallBehindReels);
                 beam *= smoothstep(rim - 0.018, rim + 0.014, silhouette);
-                float light = picture * brightness * 0.48 + spill * 0.035 + beam * (0.12 + cone * 0.08);
+                float light = (picture * brightness * 0.48 + spill * 0.035) * wallReveal +
+                    beam * beamReveal * (0.12 + cone * 0.08);
                 return fixed4(saturate(room + float3(1.0, 0.84, 0.64) * light * _Power), input.color.a);
             }
             ENDCG
