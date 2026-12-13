@@ -156,10 +156,10 @@ public sealed partial class AlbumBoardController
         return true;
     }
 
-    internal void FinishPhotoTransfer(bool openingBoard)
+    internal void FinishPhotoTransfer()
     {
         SaveBoardLayout();
-        if (!openingBoard && PlayerPrefs.GetInt(PhotoTransferNoticeSeenKey) == 0)
+        if (PlayerPrefs.GetInt(PhotoTransferNoticeSeenKey) == 0)
         {
             ShowAlbumNotice("Open the Display Board to see your photos on the cord.");
             PlayerPrefs.SetInt(PhotoTransferNoticeSeenKey, 1);

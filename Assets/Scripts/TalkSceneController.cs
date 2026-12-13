@@ -29,6 +29,8 @@ public class TalkSceneController : MonoBehaviour
     [SerializeField] private bool advanceWithSpace = true;
     [SerializeField] private bool advanceWithClick = true;
     [SerializeField, Min(0.1f)] private float autoAdvanceDelay = 1f;
+    [Tooltip("Opening sounds played in order. The second line starts after the first line and all sounds finish.")]
+    [SerializeField] private AudioSource[] openingLineSounds = System.Array.Empty<AudioSource>();
 
     [Header("Typewriter")]
     [Tooltip("Reveal the dialogue text character by character instead of all at once.")]
@@ -83,6 +85,8 @@ public class TalkSceneController : MonoBehaviour
     private static Font fallbackCjkFont;
 
     private Coroutine typeCoroutine;
+    private Coroutine openingSoundRoutine;
+    private AudioSource playingOpeningSound;
     private DialogueTypingAudio typingAudio;
     private bool typing;
     private string fullLineText;
@@ -285,7 +289,7 @@ public class TalkSceneController : MonoBehaviour
             return;
         }
 
-        if (!StoryControls.AutoEnabled || typing || !lineComplete)
+        if (!StoryControls.AutoEnabled || typing || !lineComplete || openingSoundRoutine != null)
         {
             autoWait = 0f;
             return;
@@ -300,7 +304,8 @@ public class TalkSceneController : MonoBehaviour
 
     private void LateUpdate()
     {
-        bool ready = lineComplete && !fading && !finished && storyControls?.Leaving != true;
+        bool ready = lineComplete && openingSoundRoutine == null && !fading && !finished &&
+            storyControls?.Leaving != true;
         if (ready && advancePrompt == null)
         {
             Graphic text = contentTmpText != null ? contentTmpText : (Graphic)contentText;
@@ -324,6 +329,9 @@ public class TalkSceneController : MonoBehaviour
             CompleteLine();
             return;
         }
+
+        if (openingSoundRoutine != null)
+            return;
 
         lineComplete = false;
         advancePrompt?.Show(false);
@@ -529,6 +537,8 @@ public class TalkSceneController : MonoBehaviour
         WarnMissingGlyphs(line.speakerName);
         WarnMissingGlyphs(line.dialogueText);
         StartTyping(line.dialogueText, easeInTyping);
+        if (index == 0 && dialogue.lines.Count > 1 && openingLineSounds.Length > 0)
+            openingSoundRoutine = StartCoroutine(PlayOpeningLineSounds());
 
         if (nextHint != null)
         {
@@ -539,6 +549,47 @@ public class TalkSceneController : MonoBehaviour
         {
             nextButton.interactable = true;
         }
+    }
+
+    private IEnumerator PlayOpeningLineSounds()
+    {
+        foreach (AudioSource sound in openingLineSounds)
+        {
+            if (sound == null || sound.clip == null || !sound.isActiveAndEnabled)
+                continue;
+
+            playingOpeningSound = sound;
+            sound.Play();
+            do
+            {
+                yield return null;
+            }
+            while (sound != null && sound.isPlaying && storyControls?.Leaving != true);
+
+            if (storyControls?.Leaving == true)
+            {
+                StopOpeningSound();
+                openingSoundRoutine = null;
+                yield break;
+            }
+        }
+
+        playingOpeningSound = null;
+        do
+        {
+            yield return null;
+        }
+        while (!lineComplete && storyControls?.Leaving != true);
+
+        openingSoundRoutine = null;
+        Next();
+    }
+
+    private void StopOpeningSound()
+    {
+        if (playingOpeningSound != null)
+            playingOpeningSound.Stop();
+        playingOpeningSound = null;
     }
 
     private bool CanFade()
@@ -747,6 +798,12 @@ public class TalkSceneController : MonoBehaviour
     private void OnDisable()
     {
         StopTyping();
+        if (openingSoundRoutine != null)
+        {
+            StopCoroutine(openingSoundRoutine);
+            openingSoundRoutine = null;
+            StopOpeningSound();
+        }
         advancePrompt?.Show(false);
         if (storyControls != null)
             storyControls.gameObject.SetActive(false);

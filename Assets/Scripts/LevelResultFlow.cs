@@ -920,17 +920,11 @@ public class LevelResultFlow : MonoBehaviour
         LevelRunState.ClearCurrentLevelPhotos();
         LevelRunState.ResetFailure(level);
         LevelRunState.ResetPhotoTracking();
-        SceneFadeOverlay.FadeOutAndLoad("StartMenu", 0.2f);
+        SceneFadeOverlay.FadeOutAndLoad(StartMenu.MenuSceneName, 0.2f,
+            () => StartMenu.SaveCheckpoint(LevelProgress.LevelSelectSceneName));
     }
 
-    private void OnWrong2Acknowledge()
-    {
-        GetComponent<DragFoldScene>()?.DiscardDesk();
-        LevelRunState.ClearCurrentLevelPhotos();
-        LevelRunState.ResetFailure(level);
-        LevelRunState.ResetPhotoTracking();
-        SceneFadeOverlay.FadeOutAndLoad("StartMenu", 0.2f);
-    }
+    private void OnWrong2Acknowledge() => OnEndGame();
 
     private void HideAllResults()
     {

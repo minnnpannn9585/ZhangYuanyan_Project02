@@ -57,6 +57,10 @@ public sealed partial class AlbumBoardController : MonoBehaviour
     [SerializeField] private GameObject guide;
     [SerializeField] private Text guideSubtitle;
     private DialogueTypingAudio guideTypingAudio;
+    private DialogueAdvancePrompt guideAdvancePrompt;
+    private bool guideReadyForBoard;
+    private const string SelectionGuideLine =
+        "Hold Shift and click to select one or more photos. Press E to send them to the Display Board. Click a selected photo again to deselect it.";
     [SerializeField] private TutorialTip tip;
 
     private readonly Dictionary<string, RectTransform> cards = new Dictionary<string, RectTransform>();
@@ -472,12 +476,41 @@ public sealed partial class AlbumBoardController : MonoBehaviour
         backdrop.transform.SetAsLastSibling();
         PlaceIconAboveAlbumPhotos();
 
-        string line = guideSubtitle.text;
-        guideSubtitle.text = string.Empty;
+        string boardLine = guideSubtitle.text;
         guide.SetActive(true);
         guide.transform.SetAsLastSibling();
-        TutorialInputShield.Show(ref guideInputShield, boardIcon.transform.parent);
         guideTypingAudio = DialogueTypingAudio.Find(this);
+
+        yield return TypeGuideLine(SelectionGuideLine);
+        if (!isActiveAndEnabled || !guide.activeInHierarchy)
+            yield break;
+
+        bool advance = false;
+        guideAdvancePrompt = DialogueAdvancePrompt.Create((RectTransform)guideSubtitle.transform.parent,
+            () => advance = true, DialogueAdvancePrompt.BoxCorner);
+        guideAdvancePrompt.Show(true);
+        while (!advance && isActiveAndEnabled && guide.activeInHierarchy)
+        {
+            yield return null;
+            advance |= Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Space) ||
+                Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+        }
+        guideAdvancePrompt.Show(false);
+        if (!isActiveAndEnabled || !guide.activeInHierarchy)
+            yield break;
+
+        yield return TypeGuideLine(boardLine);
+        if (isActiveAndEnabled && guide.activeInHierarchy)
+        {
+            guideReadyForBoard = true;
+            tip.ShowAtUpperRight(boardIcon.rectTransform);
+        }
+    }
+
+    private IEnumerator TypeGuideLine(string line)
+    {
+        guideSubtitle.text = string.Empty;
+        TutorialInputShield.Show(ref guideInputShield, boardIcon.transform.parent);
         guideTypingAudio?.Begin(this, line);
 
         float elapsed = 0f;
@@ -499,11 +532,14 @@ public sealed partial class AlbumBoardController : MonoBehaviour
 
         guideTypingAudio?.End(this);
         TutorialInputShield.Hide(guideInputShield);
-        if (isActiveAndEnabled && guide.activeInHierarchy && !IsOpen)
-            tip.ShowAtUpperRight(boardIcon.rectTransform);
     }
 
-    private void OnDisable() => guideTypingAudio?.End(this);
+    private void OnDisable()
+    {
+        guideTypingAudio?.End(this);
+        guideAdvancePrompt?.Show(false);
+        TutorialInputShield.Hide(guideInputShield);
+    }
 
     [SerializeField] private AudioSource boardClick;
     [SerializeField] private AudioSource binSound;
@@ -513,7 +549,8 @@ public sealed partial class AlbumBoardController : MonoBehaviour
 
     private void OpenBoard()
     {
-        if (TutorialInputShield.IsActive || transitioning || IsOpen || album?.IsViewingPhoto == true)
+        if (TutorialInputShield.IsActive || (ShouldPlayGuide && !guideReadyForBoard) ||
+            transitioning || IsOpen || album?.IsViewingPhoto == true)
         {
             return;
         }
@@ -524,7 +561,6 @@ public sealed partial class AlbumBoardController : MonoBehaviour
         PlaceIconAboveAlbumPhotos();
         backdrop.transform.SetAsLastSibling();
         boardOverlay.SetAsLastSibling();
-        album?.TransferSelectedPhotosToBoard(openingBoard: true);
         RefreshPhotoRail();
         StartCoroutine(SlideBoard(true));
     }

@@ -1110,7 +1110,7 @@ public class AlbumSceneController : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.E) && albumBoard != null && selectedEntries.Count > 0)
         {
-            TransferSelectedPhotosToBoard(openingBoard: false);
+            TransferSelectedPhotosToBoard();
             return;
         }
 
@@ -1120,7 +1120,7 @@ public class AlbumSceneController : MonoBehaviour
         }
     }
 
-    internal void TransferSelectedPhotosToBoard(bool openingBoard)
+    private void TransferSelectedPhotosToBoard()
     {
         if (albumBoard == null || selectedEntries.Count == 0)
             return;
@@ -1135,7 +1135,7 @@ public class AlbumSceneController : MonoBehaviour
         }
         if (moved)
         {
-            albumBoard.FinishPhotoTransfer(openingBoard);
+            albumBoard.FinishPhotoTransfer();
             ReflowAlbumPhotos();
         }
     }

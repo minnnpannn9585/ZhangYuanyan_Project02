@@ -591,7 +591,7 @@ GameObject:
   - component: {fileID: 819500012}
   - component: {fileID: 819500013}
   m_Layer: 0
-  m_Name: BGM - Piecing Together the Clues
+  m_Name: BGM - MiddleTalkSence
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -622,7 +622,7 @@ AudioSource:
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 8300000, guid: a0d3047f044f3fa69bc0bba4efccfc99, type: 3}
+  m_audioClip: {fileID: 8300000, guid: 696300564f77dff43a21633bc0cdae35, type: 3}
   m_PlayOnAwake: 0
   m_Volume: 0.24
   m_Pitch: 1
@@ -712,6 +712,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   fadeInSeconds: 0.85
+  startAtSeconds: 1.05
 --- !u!1 &819500080
 GameObject:
   m_ObjectHideFlags: 0

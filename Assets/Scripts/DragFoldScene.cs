@@ -73,6 +73,8 @@ public class DragFoldScene : MonoBehaviour
         public AudioSource snackDrag;
         public AudioSource bankCardDrag;
         public AudioSource locketPhotoFlip;
+        public AudioSource levelOneKeysDrag;
+        public AudioSource levelFiveKeysDrag;
     }
 
     internal void Initialize(GameObject clueNoticePrefab, Sounds sounds)
@@ -286,6 +288,12 @@ public class DragFoldScene : MonoBehaviour
 
             switch (prop.name)
             {
+                case "关卡一 钥匙" when levelOne:
+                    item.SetDragSound(sounds.levelOneKeysDrag);
+                    break;
+                case "关卡五钥匙扣 5" when levelFive:
+                    item.SetDragSound(sounds.levelFiveKeysDrag);
+                    break;
                 case "关卡一 医院牛皮工作册" when levelOne:
                 case "关卡一 医院牛皮工作册1" when levelOne:
                     item.SetDragSound(sounds.hospitalWorkbookDrag);

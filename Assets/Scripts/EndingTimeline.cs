@@ -168,7 +168,7 @@ internal sealed class EndingTimeline : MonoBehaviour
             CreateDebtBeat(),
             CreateCertificateBeat(),
             CreateLedgerBeat(),
-            CreateBeat(new Vector2(2540, -1300), false, newspaper, pictureSize: new Vector2(2137.6f, 1315.2f)),
+            CreateBeat(new Vector2(2540, -1300), false, newspaper, pictureSize: new Vector2(2137.6f, 1315.2f) * 0.85f),
             CreateBeat(new Vector2(1330, -1480), false, null, drawing: EndingLineDrawing.Subject.Lesson),
             CreateBeat(new Vector2(145, -1320), false, null, drawing: EndingLineDrawing.Subject.Shop),
             CreateBeat(new Vector2(-1060, -1560), false, coinPurse, trainTicket, EndingLineDrawing.Subject.Train),

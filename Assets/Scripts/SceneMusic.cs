@@ -14,6 +14,7 @@ public sealed class SceneMusic : MonoBehaviour
 
     private AudioSource source;
     private float fade;
+    private float fadeInStartedAt;
     private float resultGain = 1f;
     private float targetResultGain = 1f;
     private bool fadingOut;
@@ -45,6 +46,7 @@ public sealed class SceneMusic : MonoBehaviour
         else if (startAtSeconds > 0f && startAtSeconds < source.clip.length)
             source.time = startAtSeconds;
         source.Play();
+        fadeInStartedAt = Time.unscaledTime;
     }
 
     private void Update()
@@ -52,7 +54,7 @@ public sealed class SceneMusic : MonoBehaviour
         if (fadingOut || !source.isPlaying || (fade >= 1f && resultGain == targetResultGain))
             return;
 
-        fade = Mathf.MoveTowards(fade, 1f, Time.unscaledDeltaTime / fadeInSeconds);
+        fade = Mathf.Clamp01((Time.unscaledTime - fadeInStartedAt) / fadeInSeconds);
         resultGain = Mathf.MoveTowards(resultGain, targetResultGain, Time.unscaledDeltaTime / 0.16f);
         SceneAudioLevels.SetEnvelope(source, Mathf.SmoothStep(0f, 1f, fade) * resultGain);
     }

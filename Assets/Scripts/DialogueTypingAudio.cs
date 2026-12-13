@@ -41,7 +41,8 @@ public sealed class DialogueTypingAudio : MonoBehaviour
         if (owner != dialogue)
             return;
 
-        source.Stop();
+        if (source != null)
+            source.Stop();
         owner = null;
     }
 }
