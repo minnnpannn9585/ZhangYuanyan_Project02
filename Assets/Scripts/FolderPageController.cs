@@ -772,7 +772,6 @@ public class FolderPageController : MonoBehaviour
 
     internal AudioSource PageTurnSound { get; set; }
     internal AudioSource OwnerListSound { get; set; }
-    internal AudioSource BackSound { get; set; }
 
     private void NextPage()
     {
@@ -795,7 +794,7 @@ public class FolderPageController : MonoBehaviour
         }
 
         ShowPage(currentPage - 1);
-        BackSound?.Play();
+        PageTurnSound?.Play();
         tutorial?.OnFolderPageTurned(false, nextButton != null ? nextButton.transform as RectTransform : null, null);
     }
 

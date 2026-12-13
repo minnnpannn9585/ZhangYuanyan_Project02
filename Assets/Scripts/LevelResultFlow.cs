@@ -38,6 +38,9 @@ public class LevelResultFlow : MonoBehaviour
     private Transform wrong2Root;
     private Transform wrong2Text;
     private GameObject wrong2ClickCatcher;
+    private Material wrongChoiceGlow;
+    private Image glowingWrongChoice;
+    private Material originalWrongChoiceMaterial;
 
     private bool isResolving;
     private bool isWrongChoiceResolving;
@@ -71,6 +74,10 @@ public class LevelResultFlow : MonoBehaviour
 
     private void OnDestroy()
     {
+        ClearWrongChoiceGlow();
+        if (wrongChoiceGlow != null)
+            Destroy(wrongChoiceGlow);
+
         if (folderPages != null)
         {
             folderPages.MiddleOptionChosen -= OnMiddleOptionChosen;
@@ -429,14 +436,47 @@ public class LevelResultFlow : MonoBehaviour
         if (option == null)
             return;
 
-        EventTrigger trigger = option.GetComponent<EventTrigger>() ?? option.gameObject.AddComponent<EventTrigger>();
-        var hover = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-        hover.callback.AddListener(_ =>
+        Image artwork = option.GetComponent<Image>();
+        if (wrongChoiceGlow == null && artwork != null)
         {
-            if (!isWrongChoiceResolving && !isLeavingLevel)
-                WrongChoiceHover?.Play();
+            Shader shader = Resources.Load<Shader>("ResultChoiceGlow");
+            if (shader != null)
+                wrongChoiceGlow = new Material(shader);
+        }
+
+        EventTrigger trigger = option.GetComponent<EventTrigger>() ?? option.gameObject.AddComponent<EventTrigger>();
+        var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+        enter.callback.AddListener(_ =>
+        {
+            if (isWrongChoiceResolving || isLeavingLevel)
+                return;
+
+            WrongChoiceHover?.Play();
+            ClearWrongChoiceGlow();
+            if (artwork != null && wrongChoiceGlow != null)
+            {
+                glowingWrongChoice = artwork;
+                originalWrongChoiceMaterial = artwork.material;
+                artwork.material = wrongChoiceGlow;
+            }
         });
-        trigger.triggers.Add(hover);
+        trigger.triggers.Add(enter);
+
+        var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+        exit.callback.AddListener(_ =>
+        {
+            if (glowingWrongChoice == artwork)
+                ClearWrongChoiceGlow();
+        });
+        trigger.triggers.Add(exit);
+    }
+
+    private void ClearWrongChoiceGlow()
+    {
+        if (glowingWrongChoice != null)
+            glowingWrongChoice.material = originalWrongChoiceMaterial;
+        glowingWrongChoice = null;
+        originalWrongChoiceMaterial = null;
     }
 
     private void CreateWrong2Catcher()
@@ -804,6 +844,7 @@ public class LevelResultFlow : MonoBehaviour
         }
 
         isWrongChoiceResolving = true;
+        ClearWrongChoiceGlow();
         WrongChoiceClick?.Play();
         if (wrongChooseEnd != null) wrongChooseEnd.gameObject.SetActive(false);
 
@@ -824,6 +865,7 @@ public class LevelResultFlow : MonoBehaviour
         }
 
         isWrongChoiceResolving = true;
+        ClearWrongChoiceGlow();
         WrongChoiceClick?.Play();
         if (wrongChooseRetry != null) wrongChooseRetry.gameObject.SetActive(false);
 
@@ -892,6 +934,7 @@ public class LevelResultFlow : MonoBehaviour
 
     private void HideAllResults()
     {
+        ClearWrongChoiceGlow();
         HideEllipsisDots();
         if (winRoot != null && !IsProtectedRoot(winRoot)) winRoot.gameObject.SetActive(false);
         if (win1TextTransform != null) win1TextTransform.gameObject.SetActive(false);

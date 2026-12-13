@@ -11,6 +11,11 @@ using UnityEngine.UI;
 /// </summary>
 public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
+    private const float ShakeStep = 20f;
+    private const float ShakeReversalTime = 0.32f;
+    private const float ShakeStopTime = 0.19f;
+    private const float MinimumShakeHold = 0.20f;
+
     [Serializable]
     internal sealed class SavedProp
     {
@@ -50,6 +55,18 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
     private bool lowerPointerDragging;
     private bool hasDragged;
     private bool initialized;
+    private AudioSource dragSound;
+    private AudioSource shakeSound;
+    private bool trackingDragSound;
+    private bool movedForSound;
+    private bool shookDuringDrag;
+    private bool playingShake;
+    private Vector2 lastSoundPosition;
+    private Vector2 lastShakeStep;
+    private float lastShakeAt;
+    private float lastReversalAt;
+    private float dragSoundStartedAt;
+    private int shakeReversals;
 
     public void Initialize(
         RectTransform canvas,
@@ -134,6 +151,72 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         }
     }
 
+    internal void SetDragSound(AudioSource source, AudioSource rattle = null)
+    {
+        dragSound = source;
+        shakeSound = rattle;
+        if (shakeSound == null)
+            return;
+
+        DeskPropArt.On(upperImage, EventTriggerType.PointerClick, PlayShakeClick);
+        DeskPropArt.On(cloneImage, EventTriggerType.PointerClick, PlayShakeClick);
+    }
+
+    private void PlayShakeClick(PointerEventData pointer)
+    {
+        if (DeskPropArt.Left(pointer) && !pointer.dragging && !playingShake)
+            shakeSound.Play();
+    }
+
+    private void UpdateDragSound(Vector2 position)
+    {
+        if (!trackingDragSound)
+            return;
+
+        Vector2 movement = position - lastSoundPosition;
+        if (movement.sqrMagnitude >= 4f)
+            movedForSound = true;
+
+        float step = shakeSound != null ? ShakeStep : 2f;
+        if (movement.sqrMagnitude < step * step)
+            return;
+
+        lastSoundPosition = position;
+        if (shakeSound == null)
+        {
+            trackingDragSound = false;
+            dragSound.Play();
+            return;
+        }
+
+        float now = Time.unscaledTime;
+        bool reversed = Vector2.Dot(lastShakeStep, movement) < -0.35f * lastShakeStep.magnitude * movement.magnitude;
+        if (reversed && now - lastShakeAt <= ShakeReversalTime)
+        {
+            shakeReversals = now - lastReversalAt <= ShakeReversalTime ? shakeReversals + 1 : 1;
+            lastReversalAt = now;
+            if (!playingShake && shakeReversals >= 2 && now - dragSoundStartedAt >= MinimumShakeHold)
+            {
+                playingShake = true;
+                shookDuringDrag = true;
+                shakeSound.loop = true;
+                shakeSound.Play();
+            }
+        }
+        lastShakeStep = movement;
+        lastShakeAt = now;
+    }
+
+    private void StopShakeSound()
+    {
+        if (!playingShake)
+            return;
+
+        playingShake = false;
+        shakeSound.Stop();
+        shakeSound.loop = false;
+    }
+
     public void BeginFromPointer(PointerEventData eventData, bool fromLowerCopy = false)
     {
         // The large copy below the fold may only appear after the player
@@ -146,6 +229,15 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         {
             return;
         }
+
+        trackingDragSound = (dragSound != null || shakeSound != null) && DeskPropArt.Left(eventData);
+        movedForSound = false;
+        shookDuringDrag = false;
+        dragSoundStartedAt = Time.unscaledTime;
+        lastSoundPosition = canvasRect.InverseTransformPoint(propRect.position);
+        lastShakeStep = Vector2.zero;
+        lastShakeAt = lastReversalAt = float.NegativeInfinity;
+        shakeReversals = 0;
 
         Vector2 localPoint;
         if (RectTransformUtility.ScreenPointToLocalPointInRectangle(
@@ -181,6 +273,7 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
             Vector3 wanted = canvasRect.InverseTransformPoint(topMaskRect.TransformPoint(newLocal));
             Vector3 position = ClampCanvasPosition(wanted, true);
             propRect.position = canvasRect.TransformPoint(position);
+            UpdateDragSound(position);
             if (previousY >= dividerCanvasY && position.y < dividerCanvasY)
                 DraggedBelowFold?.Invoke();
             else if (previousY < dividerCanvasY && position.y >= dividerCanvasY)
@@ -250,7 +343,28 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         return new Rect(((Vector2)center - half) * scale, half * (2f * scale));
     }
 
-    internal void EndFromPointer() => lowerPointerDragging = false;
+    internal void EndFromPointer()
+    {
+        if (trackingDragSound && shakeSound != null && movedForSound && !shookDuringDrag)
+            dragSound?.Play();
+
+        CancelDragSound();
+    }
+
+    private void CancelDragSound()
+    {
+        lowerPointerDragging = false;
+        trackingDragSound = false;
+        StopShakeSound();
+    }
+
+    private void OnDisable() => CancelDragSound();
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!focused)
+            CancelDragSound();
+    }
 
     public void OnBeginDrag(PointerEventData eventData)
     {
@@ -291,6 +405,10 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
 
     private void Update()
     {
+        if (playingShake && (Time.unscaledTime - lastShakeAt >= ShakeStopTime ||
+            Time.unscaledTime - lastReversalAt >= ShakeReversalTime))
+            StopShakeSound();
+
         if (propRect == null || cloneRect == null || canvasRect == null)
         {
             return;

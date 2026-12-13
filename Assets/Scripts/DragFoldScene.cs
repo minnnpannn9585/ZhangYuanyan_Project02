@@ -63,6 +63,16 @@ public class DragFoldScene : MonoBehaviour
         public AudioSource knifeToggle;
         public AudioSource laserToggle;
         public AudioSource caseToggle;
+        public AudioSource hospitalWorkbookDrag;
+        public AudioSource newspaperDrag;
+        public AudioSource waterBottleDrag;
+        public AudioSource locketDrag;
+        public AudioSource sugarFreeDrinkDrag;
+        public AudioSource betelNutShake;
+        public AudioSource dailyNutsShake;
+        public AudioSource snackDrag;
+        public AudioSource bankCardDrag;
+        public AudioSource locketPhotoFlip;
     }
 
     internal void Initialize(GameObject clueNoticePrefab, Sounds sounds)
@@ -274,6 +284,35 @@ public class DragFoldScene : MonoBehaviour
                 largeScale,
                 largeSpriteOverride);
 
+            switch (prop.name)
+            {
+                case "关卡一 医院牛皮工作册" when levelOne:
+                case "关卡一 医院牛皮工作册1" when levelOne:
+                    item.SetDragSound(sounds.hospitalWorkbookDrag);
+                    break;
+                case "关卡二 水壶" when levelTwo:
+                    item.SetDragSound(sounds.waterBottleDrag);
+                    break;
+                case "关卡三 报纸" when levelThree:
+                    item.SetDragSound(sounds.newspaperDrag);
+                    break;
+                case "关卡四 无糖饮料" when levelFour:
+                    item.SetDragSound(sounds.sugarFreeDrinkDrag);
+                    break;
+                case "关卡四 槟榔" when levelFour:
+                    item.SetDragSound(sounds.snackDrag, sounds.betelNutShake);
+                    break;
+                case "关卡五 坚果零食" when levelFive:
+                    item.SetDragSound(sounds.snackDrag, sounds.dailyNutsShake);
+                    break;
+                case "关卡五 银行卡" when levelFive:
+                    item.SetDragSound(sounds.bankCardDrag);
+                    break;
+                case "关卡五 项链1" when levelFive:
+                    item.SetDragSound(sounds.locketDrag);
+                    break;
+            }
+
             string id = prop.name;
             for (int copy = 2; savedItems.ContainsKey(id); copy++)
                 id = prop.name + "#" + copy;
@@ -308,7 +347,7 @@ public class DragFoldScene : MonoBehaviour
                 item.LowerImage.gameObject.AddComponent<FoldingKnifeClue>()
                     .Initialize(item, openKnife.sprite, ShowFoldingKnife, sounds.knifeToggle);
             if (levelFive)
-                InitializeLevelFiveArtwork(item, image, imagesByName);
+                InitializeLevelFiveArtwork(item, image, imagesByName, sounds.locketPhotoFlip);
 
             if (levelOne && clueSubtitle != null)
             {
@@ -487,7 +526,8 @@ public class DragFoldScene : MonoBehaviour
             Destroy(sprite);
     }
 
-    private void InitializeLevelFiveArtwork(DragFoldItem item, Image image, Dictionary<string, Image> props)
+    private void InitializeLevelFiveArtwork(DragFoldItem item, Image image, Dictionary<string, Image> props,
+        AudioSource locketPhotoFlipSound)
     {
         Image lower = item.LowerImage;
         switch (image.name)
@@ -511,7 +551,7 @@ public class DragFoldScene : MonoBehaviour
                 props.TryGetValue("关卡五 项链照片反面", out Image reverse):
                 lower.sprite = locket.sprite;
                 lower.gameObject.AddComponent<DeskInsertClue>().InitializeLocket(item, LowerDesk, locket,
-                    portrait, reverse.sprite, ShowLocket, ShowLocketPhotoBack);
+                    portrait, reverse.sprite, ShowLocket, ShowLocketPhotoBack, locketPhotoFlipSound);
                 break;
         }
     }

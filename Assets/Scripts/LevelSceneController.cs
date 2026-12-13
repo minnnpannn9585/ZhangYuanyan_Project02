@@ -430,7 +430,6 @@ public class LevelSceneController : MonoBehaviour
 
         pageController.PageTurnSound = folderPageSound;
         pageController.OwnerListSound = ownerListSound;
-        pageController.BackSound = deskBackSound;
         pageController.Initialize(folderPanel, tutorial);
         pageController.MiddleDetailDismissed += OnMiddleDetailDismissed;
         folderPageController = pageController;

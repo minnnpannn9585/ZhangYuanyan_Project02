@@ -67,7 +67,7 @@ internal sealed class DeskInsertClue : MonoBehaviour
     }
 
     internal void InitializeLocket(DragFoldItem item, RectTransform lowerDesk, Image opened,
-        Image portrait, Sprite reverse, Action showLocket, Action showName)
+        Image portrait, Sprite reverse, Action showLocket, Action showName, AudioSource flipSound)
     {
         locket = true;
         onLocketReady = showLocket;
@@ -95,7 +95,7 @@ internal sealed class DeskInsertClue : MonoBehaviour
         DeskPropArt.On(piece, EventTriggerType.PointerClick, pointer =>
         {
             if (DeskPropArt.Left(pointer) && !pointer.dragging && !animating && readyAt >= 0f && Time.unscaledTime >= readyAt)
-                StartCoroutine(FlipPortrait());
+                StartCoroutine(FlipPortrait(flipSound));
         });
     }
 
@@ -203,9 +203,10 @@ internal sealed class DeskInsertClue : MonoBehaviour
         animating = false;
     }
 
-    private IEnumerator FlipPortrait()
+    private IEnumerator FlipPortrait(AudioSource flipSound)
     {
         animating = true;
+        flipSound?.Play();
         yield return DeskPropArt.Flip(pieceArtwork, portraitBack ? front : back);
         portraitBack = !portraitBack;
         animating = false;
