@@ -71,4 +71,16 @@ public sealed class SceneAudioLevels : MonoBehaviour
             source.volume = amount;
         }
     }
+
+    internal static void ReplaceSource(AudioSource placeholder, AudioSource playingSource, float envelope)
+    {
+        if (!ChannelsBySource.TryGetValue(placeholder, out Channel channel))
+            return;
+
+        ChannelsBySource.Remove(placeholder);
+        channel.source = playingSource;
+        channel.envelope = envelope;
+        ChannelsBySource[playingSource] = channel;
+        channel.Apply();
+    }
 }

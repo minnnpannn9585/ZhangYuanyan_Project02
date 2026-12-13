@@ -43,7 +43,7 @@ public class SceneFadeOverlay : MonoBehaviour
         }
 
         overlay.overlayImage.color = new Color(0f, 0f, 0f, 0f);
-        float fadeOut = Mathf.Max(duration, SceneMusic.FadeOutForExit(duration));
+        float fadeOut = Mathf.Max(duration, SceneMusic.FadeOutForExit(duration, sceneName));
         overlay.StartCoroutine(overlay.FadeRoutine(0f, FadeOpacity, fadeOut, false, sceneName, beforeLoad));
     }
 

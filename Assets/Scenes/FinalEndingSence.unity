@@ -122,177 +122,6 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &846288401
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 846288404}
-  - component: {fileID: 846288403}
-  - component: {fileID: 846288402}
-  m_Layer: 0
-  m_Name: Main Camera
-  m_TagString: MainCamera
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!81 &846288402
-AudioListener:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 846288401}
-  m_Enabled: 1
---- !u!20 &846288403
-Camera:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 846288401}
-  m_Enabled: 1
-  serializedVersion: 2
-  m_ClearFlags: 1
-  m_BackGroundColor: {r: 0, g: 0, b: 0, a: 1}
-  m_projectionMatrixMode: 1
-  m_GateFitMode: 2
-  m_FOVAxisMode: 0
-  m_Iso: 200
-  m_ShutterSpeed: 0.005
-  m_Aperture: 16
-  m_FocusDistance: 10
-  m_FocalLength: 50
-  m_BladeCount: 5
-  m_Curvature: {x: 2, y: 11}
-  m_BarrelClipping: 0.25
-  m_Anamorphism: 0
-  m_SensorSize: {x: 36, y: 24}
-  m_LensShift: {x: 0, y: 0}
-  m_NormalizedViewPortRect:
-    serializedVersion: 2
-    x: 0
-    y: 0
-    width: 1
-    height: 1
-  near clip plane: 0.3
-  far clip plane: 1000
-  field of view: 60
-  orthographic: 1
-  orthographic size: 5
-  m_Depth: -1
-  m_CullingMask:
-    serializedVersion: 2
-    m_Bits: 4294967295
-  m_RenderingPath: -1
-  m_TargetTexture: {fileID: 0}
-  m_TargetDisplay: 0
-  m_TargetEye: 3
-  m_HDR: 1
-  m_AllowMSAA: 1
-  m_AllowDynamicResolution: 0
-  m_ForceIntoRT: 0
-  m_OcclusionCulling: 1
-  m_StereoConvergence: 10
-  m_StereoSeparation: 0.022
---- !u!4 &846288404
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 846288401}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: -10}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &846288405
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 810400000}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3d54ec58ab6b41d8ad5867badfaf18b3, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
-  intertitle: {fileID: 810400083}
-  firstLine: "It was all our fault. I couldn't bring myself to come see you. You were happy."
-  secondLine: "Parents who love you. A steady job. A bright future... As long as you're happy, I'm willing to let it all go."
-  room: {fileID: 810400032}
-  roomArtwork: {fileID: 810400043}
-  projectorLight: {fileID: 4800000, guid: 03ef2e883f64491686196ff99853e1ad, type: 3}
-  wall:
-    serializedVersion: 2
-    x: 0.17
-    y: 0.425
-    width: 0.66
-    height: 0.535
-  startupSeconds: 2.4
-  projection: {fileID: 810400051}
-  screening: {fileID: 810400063}
-  projectedCaption: {fileID: 810400073}
-  filmAudio: {fileID: 819500062}
-  screeningMusic: {fileID: 819500072}
-  filmEffect: {fileID: 4800000, guid: 6e4d10512ea84eb881cc9653a9bdd093, type: 3}
-  films:
-  - video: {fileID: 810400122}
-    crop: {serializedVersion: 2, x: 0.0890625, y: 0, width: 0.821875, height: 1}
-    fadeAudioAtEnd: 0
-    captions:
-    - "At the Tokyo Olympics, in the women’s 100-metre butterfly,"
-    - "Maggie Mac Neil touched the wall to claim Canada’s first gold medal of the Games."
-    - "She was born in China and adopted by a Canadian family as an infant."
-    - "After her victory, people grew curious about how a girl of Chinese heritage"
-    - "had grown up in Canada and won an Olympic gold for her adoptive country."
-    - "Once again, conversations turned to the girls from that same era"
-    - "who were given away amid a culture that favoured sons and strict family-planning rules."
-    - "The circumstances of one’s birth do not define a life."
-    - "Even abandoned at birth because of a preference for boys,"
-    - "a person can break free from fate’s restraints and shine on their own terms,"
-    - "unchained by blood ties and the weight of the past."
-  - video: {fileID: 810400132}
-    crop: {serializedVersion: 2, x: 0, y: 0.08333333, width: 1, height: 0.83333333}
-    fadeAudioAtEnd: 1
-    captions:
-    - "When she was small, her older brother took Fangfang to Kunming and told her to wait for him by the roadside."
-    - "He never returned."
-    - "Jenny remembers her home in Yunnan, and that her father had wanted a son."
-    - "She was later adopted by an American family."
-    - "At fourteen, she travelled back to China alone for the first time and volunteered over her summer holiday."
-    - "In later years, she shared her childhood memories in documentaries and public talks, speaking in her own voice."
-    - "The young girl sitting on that street in Kunming had no understanding of what was unfolding."
-    - "Today, she can tell the story of that day and her long, fractured coming-of-age,"
-    - "sharing the narrative she long held hidden inside her with the world."
-  - video: {fileID: 810400142}
-    crop: {serializedVersion: 2, x: 0.0890625, y: 0, width: 0.821875, height: 1}
-    fadeAudioAtEnd: 1
-    captions:
-    - "In 1995, five-year-old Yang Niuhua was abducted in Guizhou by Yu Huaying and trafficked to Handan in Hebei Province."
-    - "Twenty-six years later, she recorded what she could recall of her early life in a video to search for her birth family."
-    - "She found her elder sister, only to learn that her parents had passed away."
-    - "After locating her relatives, she filed police reports and appeared in court many times,"
-    - "recounting every detail she remembered."
-    - "The court ultimately found that Yu Huaying had worked with accomplices to traffic multiple children."
-    - "Yang Niuhua was searching for her own home."
-    - "The clues she provided also helped bring the suffering of many other families to light."
-  finalWish: {fileID: 810400093}
-  endTitle: {fileID: 810400103}
-  closingWordsMusic: {fileID: 819500012}
-  startupSound: {fileID: 819500022}
-  shutdownSound: {fileID: 819500032}
-  postScreeningMusic: {fileID: 819500042}
-  finalWishMusic: {fileID: 819500052}
 --- !u!1 &810400000
 GameObject:
   m_ObjectHideFlags: 0
@@ -321,7 +150,7 @@ RectTransform:
   m_GameObject: {fileID: 810400000}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0, y: 0, z: 0}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 810400011}
@@ -329,10 +158,10 @@ RectTransform:
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
+  m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
-  m_Pivot: {x: 0.5, y: 0.5}
+  m_Pivot: {x: 0, y: 0}
 --- !u!223 &810400002
 Canvas:
   m_ObjectHideFlags: 0
@@ -366,8 +195,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 0cd44c1031e13a943bb63640046fad76, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_UiScaleMode: 1
   m_ReferencePixelsPerUnit: 100
   m_ScaleFactor: 1
@@ -378,6 +207,7 @@ MonoBehaviour:
   m_FallbackScreenDPI: 96
   m_DefaultSpriteDPI: 96
   m_DynamicPixelsPerUnit: 1
+  m_PresetInfoIsWorld: 0
 --- !u!1 &810400010
 GameObject:
   m_ObjectHideFlags: 0
@@ -433,8 +263,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1344c3c82d62a2a41a3576d8abb8e3ea, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 0, g: 0, b: 0, a: 1}
   m_RaycastTarget: 0
@@ -444,7 +274,12 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Texture: {fileID: 0}
-  m_UVRect: {serializedVersion: 2, x: 0, y: 0, width: 1, height: 1}
+  m_UVRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
 --- !u!1 &810400020
 GameObject:
   m_ObjectHideFlags: 0
@@ -481,7 +316,7 @@ RectTransform:
   m_Father: {fileID: 810400001}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
+  m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -495,8 +330,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 86710e43de46f6f4bac7c8e50813a599, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_AspectMode: 3
   m_AspectRatio: 1.7777778
 --- !u!1 &810400030
@@ -605,8 +440,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1344c3c82d62a2a41a3576d8abb8e3ea, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 0.54, g: 0.54, b: 0.54, a: 1}
   m_RaycastTarget: 0
@@ -616,7 +451,12 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Texture: {fileID: 2800000, guid: 5366f048b8d44c6cacb1aa61d11e64b8, type: 3}
-  m_UVRect: {serializedVersion: 2, x: 0, y: 0, width: 1, height: 1}
+  m_UVRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
 --- !u!1 &810400050
 GameObject:
   m_ObjectHideFlags: 0
@@ -709,8 +549,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1344c3c82d62a2a41a3576d8abb8e3ea, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
@@ -720,7 +560,12 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Texture: {fileID: 0}
-  m_UVRect: {serializedVersion: 2, x: 0, y: 0, width: 1, height: 1}
+  m_UVRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
 --- !u!1 &810400070
 GameObject:
   m_ObjectHideFlags: 0
@@ -776,8 +621,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 0.1882353, g: 0.1215686, b: 0.08627451, a: 1}
   m_RaycastTarget: 0
@@ -799,7 +644,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "At the Tokyo Olympics, in the women’s 100-metre butterfly,"
+  m_Text: "At the Tokyo Olympics, in the women\u2019s 100-metre butterfly,"
 --- !u!1 &810400080
 GameObject:
   m_ObjectHideFlags: 0
@@ -856,8 +701,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
@@ -872,14 +717,15 @@ MonoBehaviour:
     m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 23
-    m_MaxSize: 29
+    m_MaxSize: 32
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "It was all our fault. I couldn't bring myself to come see you. You were happy."
+  m_Text: It was all our fault. I couldn't bring myself to come see you. You were
+    happy.
 --- !u!114 &810400084
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -890,8 +736,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_EffectColor: {r: 0.95, g: 0.87, b: 0.78, a: 0.12}
   m_EffectDistance: {x: 1.2, y: -1.2}
   m_UseGraphicAlpha: 1
@@ -951,8 +797,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
@@ -967,14 +813,15 @@ MonoBehaviour:
     m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 23
-    m_MaxSize: 29
+    m_MaxSize: 48
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "Girl, may you have courage to face all things, and a calm, resilient heart that dares to march forward."
+  m_Text: Girl, may you have courage to face all things, and a calm, resilient heart
+    that dares to march forward.
 --- !u!114 &810400094
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -985,8 +832,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_EffectColor: {r: 1, g: 1, b: 1, a: 0.065}
   m_EffectDistance: {x: 1.4, y: -1.4}
   m_UseGraphicAlpha: 1
@@ -1046,8 +893,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
@@ -1062,14 +909,14 @@ MonoBehaviour:
     m_FontStyle: 0
     m_BestFit: 0
     m_MinSize: 23
-    m_MaxSize: 29
+    m_MaxSize: 200
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "The End"
+  m_Text: The End
 --- !u!114 &810400104
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1080,8 +927,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   m_EffectColor: {r: 1, g: 1, b: 1, a: 0.065}
   m_EffectDistance: {x: 1.4, y: -1.4}
   m_UseGraphicAlpha: 1
@@ -1168,19 +1015,24 @@ VideoPlayer:
   m_GameObject: {fileID: 810400120}
   m_Enabled: 1
   m_VideoClip: {fileID: 32900000, guid: 45e988f2ffda4448bb02c73dabc69b07, type: 3}
+  m_TargetCameraAlpha: 1
+  m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
   m_TargetTexture: {fileID: 0}
   m_TimeReference: 0
-  m_TargetCameraAlpha: 1
+  m_TargetMaterialRenderer: {fileID: 0}
+  m_TargetMaterialProperty: <noninit>
   m_RenderMode: 4
   m_AspectRatio: 0
   m_DataSource: 0
   m_TimeUpdateMode: 0
   m_PlaybackSpeed: 1
   m_AudioOutputMode: 2
-  m_TargetAudioSources: []
-  m_DirectAudioVolumes: [1]
-  m_Url:
+  m_TargetAudioSources:
+  - {fileID: 0}
+  m_DirectAudioVolumes:
+  - 1
+  m_Url: 
   m_EnabledAudioTracks: 01
   m_DirectAudioMutes: 00
   m_ControlledAudioTrackCount: 1
@@ -1189,6 +1041,7 @@ VideoPlayer:
   m_Looping: 0
   m_WaitForFirstFrame: 1
   m_FrameReadyEventEnabled: 0
+  m_VideoShaders: []
 --- !u!1 &810400130
 GameObject:
   m_ObjectHideFlags: 0
@@ -1234,19 +1087,24 @@ VideoPlayer:
   m_GameObject: {fileID: 810400130}
   m_Enabled: 1
   m_VideoClip: {fileID: 32900000, guid: 93c3663a541443208508cf9b5a371243, type: 3}
+  m_TargetCameraAlpha: 1
+  m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
   m_TargetTexture: {fileID: 0}
   m_TimeReference: 0
-  m_TargetCameraAlpha: 1
+  m_TargetMaterialRenderer: {fileID: 0}
+  m_TargetMaterialProperty: <noninit>
   m_RenderMode: 4
   m_AspectRatio: 0
   m_DataSource: 0
   m_TimeUpdateMode: 0
   m_PlaybackSpeed: 1
   m_AudioOutputMode: 2
-  m_TargetAudioSources: []
-  m_DirectAudioVolumes: [1]
-  m_Url:
+  m_TargetAudioSources:
+  - {fileID: 0}
+  m_DirectAudioVolumes:
+  - 1
+  m_Url: 
   m_EnabledAudioTracks: 01
   m_DirectAudioMutes: 00
   m_ControlledAudioTrackCount: 1
@@ -1255,6 +1113,7 @@ VideoPlayer:
   m_Looping: 0
   m_WaitForFirstFrame: 1
   m_FrameReadyEventEnabled: 0
+  m_VideoShaders: []
 --- !u!1 &810400140
 GameObject:
   m_ObjectHideFlags: 0
@@ -1300,19 +1159,24 @@ VideoPlayer:
   m_GameObject: {fileID: 810400140}
   m_Enabled: 1
   m_VideoClip: {fileID: 32900000, guid: 228c063a681842a8a416e797eb6bf04f, type: 3}
+  m_TargetCameraAlpha: 1
+  m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
   m_TargetTexture: {fileID: 0}
   m_TimeReference: 0
-  m_TargetCameraAlpha: 1
+  m_TargetMaterialRenderer: {fileID: 0}
+  m_TargetMaterialProperty: <noninit>
   m_RenderMode: 4
   m_AspectRatio: 0
   m_DataSource: 0
   m_TimeUpdateMode: 0
   m_PlaybackSpeed: 1
   m_AudioOutputMode: 2
-  m_TargetAudioSources: []
-  m_DirectAudioVolumes: [1]
-  m_Url:
+  m_TargetAudioSources:
+  - {fileID: 0}
+  m_DirectAudioVolumes:
+  - 1
+  m_Url: 
   m_EnabledAudioTracks: 01
   m_DirectAudioMutes: 00
   m_ControlledAudioTrackCount: 1
@@ -1321,6 +1185,7 @@ VideoPlayer:
   m_Looping: 0
   m_WaitForFirstFrame: 1
   m_FrameReadyEventEnabled: 0
+  m_VideoShaders: []
 --- !u!1 &819500000
 GameObject:
   m_ObjectHideFlags: 0
@@ -1360,6 +1225,33 @@ Transform:
   - {fileID: 819500071}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &819500002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 819500000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5b8af8ccfc84fea9e66f973b38b568b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  channels:
+  - source: {fileID: 819500012}
+    volume: 0.3
+  - source: {fileID: 819500022}
+    volume: 0.34
+  - source: {fileID: 819500032}
+    volume: 0.26
+  - source: {fileID: 819500042}
+    volume: 0.48
+  - source: {fileID: 819500052}
+    volume: 0.7
+  - source: {fileID: 819500062}
+    volume: 0.4
+  - source: {fileID: 819500072}
+    volume: 0.88
 --- !u!1 &819500010
 GameObject:
   m_ObjectHideFlags: 0
@@ -1880,7 +1772,7 @@ AudioSource:
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 8300000, guid: 9432853fdbfa16c40a4bb2e93903c8ce, type: 3}
   m_PlayOnAwake: 0
-  m_Volume: 0.36
+  m_Volume: 0.7
   m_Pitch: 1
   Loop: 1
   Mute: 0
@@ -1999,7 +1891,7 @@ AudioSource:
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
   m_PlayOnAwake: 0
-  m_Volume: 0.55
+  m_Volume: 0.38
   m_Pitch: 1
   Loop: 0
   Mute: 0
@@ -2085,7 +1977,7 @@ GameObject:
   - component: {fileID: 819500071}
   - component: {fileID: 819500072}
   m_Layer: 0
-  m_Name: BGM - Projected Films, Movie
+  m_Name: BGM - Projected Films, Movie 2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -2116,9 +2008,9 @@ AudioSource:
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 8300000, guid: e470c028a6631d247beb771c377f1e0f, type: 3}
+  m_audioClip: {fileID: 8300000, guid: 6e11ea7d4f8b47368ac5a566c229e267, type: 3}
   m_PlayOnAwake: 0
-  m_Volume: 0.4
+  m_Volume: 0.88
   m_Pitch: 1
   Loop: 1
   Mute: 0
@@ -2193,33 +2085,205 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
---- !u!114 &819500002
+--- !u!1 &846288401
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 846288404}
+  - component: {fileID: 846288403}
+  - component: {fileID: 846288402}
+  m_Layer: 0
+  m_Name: Main Camera
+  m_TagString: MainCamera
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!81 &846288402
+AudioListener:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 846288401}
+  m_Enabled: 1
+--- !u!20 &846288403
+Camera:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 846288401}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_ClearFlags: 1
+  m_BackGroundColor: {r: 0, g: 0, b: 0, a: 1}
+  m_projectionMatrixMode: 1
+  m_GateFitMode: 2
+  m_FOVAxisMode: 0
+  m_Iso: 200
+  m_ShutterSpeed: 0.005
+  m_Aperture: 16
+  m_FocusDistance: 10
+  m_FocalLength: 50
+  m_BladeCount: 5
+  m_Curvature: {x: 2, y: 11}
+  m_BarrelClipping: 0.25
+  m_Anamorphism: 0
+  m_SensorSize: {x: 36, y: 24}
+  m_LensShift: {x: 0, y: 0}
+  m_NormalizedViewPortRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+  near clip plane: 0.3
+  far clip plane: 1000
+  field of view: 60
+  orthographic: 1
+  orthographic size: 5
+  m_Depth: -1
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 3
+  m_HDR: 1
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRT: 0
+  m_OcclusionCulling: 1
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
+--- !u!4 &846288404
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 846288401}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: -10}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &846288405
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 819500000}
+  m_GameObject: {fileID: 810400000}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a5b8af8ccfc84fea9e66f973b38b568b, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
-  channels:
-  - source: {fileID: 819500012}
-    volume: 0.3
-  - source: {fileID: 819500022}
-    volume: 0.34
-  - source: {fileID: 819500032}
-    volume: 0.26
-  - source: {fileID: 819500042}
-    volume: 0.48
-  - source: {fileID: 819500052}
-    volume: 0.36
-  - source: {fileID: 819500062}
-    volume: 0.55
-  - source: {fileID: 819500072}
-    volume: 0.4
+  m_Script: {fileID: 11500000, guid: 3d54ec58ab6b41d8ad5867badfaf18b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  intertitle: {fileID: 810400083}
+  firstLine: It was all our fault. I couldn't bring myself to come see you.
+  happyLine: You were happy.
+  secondLine: Parents who love you. A steady job. A bright future...
+  lastLine: As long as you are happy, I'm willing to let it all go.
+  room: {fileID: 810400032}
+  roomArtwork: {fileID: 810400043}
+  projectorLight: {fileID: 4800000, guid: 03ef2e883f64491686196ff99853e1ad, type: 3}
+  wall:
+    serializedVersion: 2
+    x: 0.17
+    y: 0.425
+    width: 0.66
+    height: 0.535
+  startupSeconds: 2.4
+  startupSound: {fileID: 819500022}
+  shutdownSound: {fileID: 819500032}
+  projection: {fileID: 810400051}
+  screening: {fileID: 810400063}
+  projectedCaption: {fileID: 810400073}
+  filmEffect: {fileID: 4800000, guid: 6e4d10512ea84eb881cc9653a9bdd093, type: 3}
+  filmAudio: {fileID: 819500062}
+  screeningMusic: {fileID: 819500072}
+  films:
+  - video: {fileID: 810400122}
+    crop:
+      serializedVersion: 2
+      x: 0.0890625
+      y: 0
+      width: 0.821875
+      height: 1
+    fadeAudioAtEnd: 0
+    captions:
+    - "At the Tokyo Olympics, in the women\u2019s 100-metre butterfly,"
+    - "Maggie Mac Neil touched the wall to claim Canada\u2019s first gold medal of
+      the Games."
+    - She was born in China and adopted by a Canadian family as an infant.
+    - After her victory, people grew curious about how a girl of Chinese heritage
+    - had grown up in Canada and won an Olympic gold for her adoptive country.
+    - Once again, conversations turned to the girls from that same era
+    - who were given away amid a culture that favoured sons and strict family-planning
+      rules.
+    - "The circumstances of one\u2019s birth do not define a life."
+    - Even abandoned at birth because of a preference for boys,
+    - "a person can break free from fate\u2019s restraints and shine on their own
+      terms,"
+    - unchained by blood ties and the weight of the past.
+  - video: {fileID: 810400132}
+    crop:
+      serializedVersion: 2
+      x: 0
+      y: 0.08333333
+      width: 1
+      height: 0.8333333
+    fadeAudioAtEnd: 1
+    captions:
+    - When she was small, her older brother took Fangfang to Kunming and told her
+      to wait for him by the roadside.
+    - He never returned.
+    - Jenny remembers her home in Yunnan, and that her father had wanted a son.
+    - She was later adopted by an American family.
+    - At fourteen, she travelled back to China alone for the first time and volunteered
+      over her summer holiday.
+    - In later years, she shared her childhood memories in documentaries and public
+      talks, speaking in her own voice.
+    - The young girl sitting on that street in Kunming had no understanding of what
+      was unfolding.
+    - Today, she can tell the story of that day and her long, fractured coming-of-age,
+    - sharing the narrative she long held hidden inside her with the world.
+  - video: {fileID: 810400142}
+    crop:
+      serializedVersion: 2
+      x: 0.0890625
+      y: 0
+      width: 0.821875
+      height: 1
+    fadeAudioAtEnd: 1
+    captions:
+    - In 1995, five-year-old Yang Niuhua was abducted in Guizhou by Yu Huaying and
+      trafficked to Handan in Hebei Province.
+    - Twenty-six years later, she recorded what she could recall of her early life
+      in a video to search for her birth family.
+    - She found her elder sister, only to learn that her parents had passed away.
+    - After locating her relatives, she filed police reports and appeared in court
+      many times,
+    - recounting every detail she remembered.
+    - The court ultimately found that Yu Huaying had worked with accomplices to traffic
+      multiple children.
+    - Yang Niuhua was searching for her own home.
+    - The clues she provided also helped bring the suffering of many other families
+      to light.
+  finalWish: {fileID: 810400093}
+  endTitle: {fileID: 810400103}
+  postScreeningMusic: {fileID: 819500042}
+  finalWishMusic: {fileID: 819500052}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

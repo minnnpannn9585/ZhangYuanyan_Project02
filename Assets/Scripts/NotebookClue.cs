@@ -19,6 +19,7 @@ public sealed class NotebookClue : MonoBehaviour
     private NotebookPullHint hint;
     private Material coverMaterial;
     private Action<Func<IEnumerator>> playDialogue;
+    private AudioSource paperSound;
     private Vector2 cornerRest;
     private Vector2 pullStart;
     private Vector2 certificateDragOffset;
@@ -27,7 +28,7 @@ public sealed class NotebookClue : MonoBehaviour
     private bool movingCertificate;
 
     internal void Initialize(DragFoldItem item, Image authoredCorner, Image deathCertificate,
-        RectTransform lowerDesk, Action<Func<IEnumerator>> showDialogue)
+        RectTransform lowerDesk, Action<Func<IEnumerator>> showDialogue, AudioSource documentSound)
     {
         desk = lowerDesk;
         Image lowerNotebook = item.LowerImage;
@@ -35,6 +36,7 @@ public sealed class NotebookClue : MonoBehaviour
         originalCorner = authoredCorner;
         certificate = deathCertificate;
         playDialogue = showDialogue;
+        paperSound = documentSound;
         item.MovementLocked = () => state == PageState.Extracted;
         item.KeepLowerImageBelowDividerWhileLocked = true;
         item.DraggedBelowFold += () =>
@@ -188,6 +190,7 @@ public sealed class NotebookClue : MonoBehaviour
         fragment.localPosition = ClampToDesk(DeskPoint(pointer), new Vector2(85f, 35f));
         fragment.localRotation *= Quaternion.Euler(0f, 0f, -11f);
         fragment.SetAsLastSibling();
+        paperSound?.Play();
         playDialogue(RevealCertificate);
     }
 
@@ -258,6 +261,7 @@ public sealed class NotebookClue : MonoBehaviour
 
     private void PackNotebook()
     {
+        paperSound?.Play();
         certificate.gameObject.SetActive(false);
         certificateOpacity.alpha = 0f;
         RectTransform tab = corner.rectTransform;

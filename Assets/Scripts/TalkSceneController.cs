@@ -25,6 +25,7 @@ public class TalkSceneController : MonoBehaviour
     [SerializeField] private TalkDialogue dialogue;
     [SerializeField] private bool previewFirstLineInEditor;
     [SerializeField] private string nextSceneName = LevelProgress.LevelSelectSceneName;
+    [SerializeField, Min(0f)] private float nextSceneMusicLeadIn;
     [SerializeField] private bool advanceWithSpace = true;
     [SerializeField] private bool advanceWithClick = true;
     [SerializeField, Min(0.1f)] private float autoAdvanceDelay = 1f;
@@ -82,6 +83,7 @@ public class TalkSceneController : MonoBehaviour
     private static Font fallbackCjkFont;
 
     private Coroutine typeCoroutine;
+    private DialogueTypingAudio typingAudio;
     private bool typing;
     private string fullLineText;
 
@@ -684,7 +686,8 @@ public class TalkSceneController : MonoBehaviour
         lineComplete = false;
         SetContent(string.Empty);
 
-        if (!typewriter || charactersPerSecond <= 0f)
+        if (!typewriter || charactersPerSecond <= 0f || fullLineText.Length == 0 ||
+            (contentText == null && contentTmpText == null))
         {
             CompleteLine();
             return;
@@ -700,6 +703,8 @@ public class TalkSceneController : MonoBehaviour
     private IEnumerator TypeLine(bool easeIn)
     {
         typing = true;
+        typingAudio ??= DialogueTypingAudio.Find(this);
+        typingAudio?.Begin(this, fullLineText);
         int visible = 0;
         float delay = 1f / charactersPerSecond;
 
@@ -711,6 +716,7 @@ public class TalkSceneController : MonoBehaviour
             SetContent(fullLineText.Substring(0, visible));
         }
 
+        typingAudio?.End(this);
         typing = false;
         typeCoroutine = null;
         lineComplete = true;
@@ -728,6 +734,7 @@ public class TalkSceneController : MonoBehaviour
 
     private void StopTyping()
     {
+        typingAudio?.End(this);
         if (typeCoroutine != null)
         {
             StopCoroutine(typeCoroutine);
@@ -901,7 +908,9 @@ public class TalkSceneController : MonoBehaviour
             yield return FadeOpacity(portrait, portrait.color.a, 0f, characterFadeDuration);
             SetCharacter(null, null, 0f);
         }
-        yield return FadeOpacity(fadeOverlayImage, 0f, 1f, stagedSceneFadeDuration);
+        float musicFade = string.IsNullOrEmpty(nextSceneName)
+            ? 0f : SceneMusic.FadeOutForExit(stagedSceneFadeDuration, nextSceneName);
+        yield return FadeOpacity(fadeOverlayImage, 0f, 1f, Mathf.Max(stagedSceneFadeDuration, musicFade));
         CompleteFinish();
     }
 
@@ -916,7 +925,7 @@ public class TalkSceneController : MonoBehaviour
         if (!string.IsNullOrEmpty(nextSceneName))
         {
             SceneFade.LoadScene(nextSceneName, stagedDialogueBox != null ? 0f : sceneTransitionDuration,
-                sceneTransitionDuration);
+                sceneTransitionDuration, nextSceneMusicLeadIn);
         }
     }
 

@@ -325,7 +325,11 @@ public class CameraPhotoController : MonoBehaviour
     private void TakePhoto()
     {
         if (IsOpen && !isCapturing && !TutorialInputShield.IsActive)
+        {
+            if (ShutterSound != null && ShutterSound.clip != null)
+                ShutterSound.PlayOneShot(ShutterSound.clip);
             StartCoroutine(CaptureRoutine());
+        }
     }
 
     internal AudioSource ShutterSound { get; set; }
@@ -364,7 +368,6 @@ public class CameraPhotoController : MonoBehaviour
             }
             LevelRunState.RegisterPhoto(PhotoStorage.Save(photo, PhotoEvidence.Identify(
                 LevelProgress.SelectedLevel, capture, visibleProps)));
-            ShutterSound?.Play();
         }
         finally
         {

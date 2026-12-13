@@ -12,6 +12,7 @@ public sealed class SavedGameLoading : MonoBehaviour
     private static readonly Color32 ButtonColor = new Color32(111, 77, 45, 255);
 
     internal static string ReturnScene { get; set; } = LevelProgress.LevelSelectSceneName;
+    [SerializeField] private AudioSource backSound;
     private Font font;
     private bool leaving;
 
@@ -28,6 +29,8 @@ public sealed class SavedGameLoading : MonoBehaviour
             var cameraObject = new GameObject("Save Screen Camera", typeof(Camera));
             cameraObject.transform.SetParent(transform, false);
             Camera camera = cameraObject.GetComponent<Camera>();
+            if (FindFirstObjectByType<AudioListener>() == null)
+                cameraObject.AddComponent<AudioListener>();
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = BackgroundColor;
             camera.cullingMask = 0;
@@ -86,8 +89,11 @@ public sealed class SavedGameLoading : MonoBehaviour
 
     private void GoBack()
     {
-        if (!leaving)
-            leaving = SceneFade.TryLoadScene(ReturnScene, 0.25f, 0.25f);
+        if (leaving || !SceneFade.TryLoadScene(ReturnScene, 0.25f, 0.25f))
+            return;
+
+        leaving = true;
+        backSound?.Play();
     }
 
     private void CreateButton(Transform parent, string title, Vector2 position, UnityEngine.Events.UnityAction action)

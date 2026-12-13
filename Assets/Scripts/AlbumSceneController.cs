@@ -108,30 +108,19 @@ public class AlbumSceneController : MonoBehaviour
         RectTransform templateRect = (RectTransform)wrapperTemplate.transform;
         Transform parent = templateRect.parent;
         RectTransform parentRect = parent as RectTransform;
-        float parentWidth = parentRect != null ? parentRect.rect.width : 1920f;
         Vector2 slotSize = templateRect.sizeDelta;
         wrapperTemplate.SetActive(false);
 
         ConfigureBackButton(parent);
         List<string> photoPaths = PhotoStorage.GetPhotoPaths();
-        if (photoPaths.Count == 0)
-        {
-            return;
-        }
+        if (albumBoard != null)
+            photoPaths.RemoveAll(albumBoard.OwnsPhoto);
 
-        float stepX = slotSize.x + HorizontalSpacing;
         float stepY = slotSize.y + VerticalSpacing;
-        float firstCenterX = -parentWidth * 0.5f + LeftMargin + slotSize.x * 0.5f;
         int rows = Mathf.CeilToInt(photoPaths.Count / (float)Columns);
         RectTransform photoContent = CreateAlbumScrollView(parent, parentRect, slotSize, rows, stepY);
 
-        StartCoroutine(CreatePhotoSlotsRoutine(
-            photoPaths,
-            photoContent,
-            slotSize,
-            firstCenterX,
-            stepX,
-            stepY));
+        StartCoroutine(CreatePhotoSlotsRoutine(photoPaths, photoContent, slotSize));
 
         CreateDetailView(parent, slotSize);
         albumBoard?.PlaceIconAboveAlbumPhotos();
@@ -179,23 +168,17 @@ public class AlbumSceneController : MonoBehaviour
     private IEnumerator CreatePhotoSlotsRoutine(
         List<string> photoPaths,
         RectTransform photoContent,
-        Vector2 slotSize,
-        float firstCenterX,
-        float stepX,
-        float stepY)
+        Vector2 slotSize)
     {
         // Let the album background and fade-in render first; load the photo
         // slots one per frame so the transition does not freeze on decode.
         yield return null;
 
-        for (int i = 0; i < photoPaths.Count; i++)
+        foreach (string photoPath in photoPaths)
         {
-            string photoPath = photoPaths[i];
-            int row = i / Columns;
-            int column = i % Columns;
-            Vector2 position = new Vector2(
-                firstCenterX + column * stepX,
-                TopRowY - row * stepY);
+            if (albumBoard?.OwnsPhoto(photoPath) == true)
+                continue;
+            Vector2 position = PhotoGridPosition(albumPhotoEntries.Count, photoContent.rect.width, slotSize);
 
             GameObject createdSlot = CreatePhotoSlot(
                 photoContent,
@@ -219,6 +202,42 @@ public class AlbumSceneController : MonoBehaviour
 
             yield return null;
         }
+        ReflowAlbumPhotos();
+    }
+
+    private static Vector2 PhotoGridPosition(int index, float width, Vector2 slotSize)
+    {
+        float firstCenterX = -width * 0.5f + LeftMargin + slotSize.x * 0.5f;
+        return new Vector2(firstCenterX + index % Columns * (slotSize.x + HorizontalSpacing),
+            TopRowY - index / Columns * (slotSize.y + VerticalSpacing));
+    }
+
+    private static float PhotoContentHeight(float viewportHeight, float slotHeight, int rows, float stepY)
+    {
+        float rowsHeight = rows > 0 ? (rows - 1) * stepY + slotHeight + 40f : 0f;
+        return Mathf.Max(viewportHeight, rowsHeight);
+    }
+
+    private void ReflowAlbumPhotos()
+    {
+        Vector2 slotSize = ((RectTransform)wrapperTemplate.transform).sizeDelta;
+        float width = albumScrollContent.rect.width;
+        for (int i = 0; i < albumPhotoEntries.Count; i++)
+        {
+            AlbumPhotoEntry entry = albumPhotoEntries[i];
+            entry.RestPosition = PhotoGridPosition(i, width, slotSize);
+            UpdateSelectionVisual(entry);
+        }
+
+        int rows = Mathf.CeilToInt(albumPhotoEntries.Count / (float)Columns);
+        float viewportHeight = albumScrollViewport.rect.height;
+        float height = PhotoContentHeight(viewportHeight, slotSize.y, rows, slotSize.y + VerticalSpacing);
+        albumScrollContent.sizeDelta = new Vector2(width, height);
+        albumScrollMax = Mathf.Max(0f, height - viewportHeight);
+        albumScrollOffset = Mathf.Clamp(albumScrollOffset, 0f, albumScrollMax);
+        albumScrollContent.anchoredPosition = new Vector2(0f, albumScrollOffset);
+        albumScrollTrack.gameObject.SetActive(albumScrollMax > 0f);
+        UpdateAlbumScrollbar();
     }
 
     private void ConfigureBackButton(Transform parent)
@@ -469,9 +488,7 @@ public class AlbumSceneController : MonoBehaviour
             parentRect.rect.height * 0.5f + ScrollViewportBottomCanvasY);
         float viewportHeight =
             parentRect.rect.height - viewportBottomInset - ScrollViewportTopInset;
-        float topEdge = TopRowY + slotSize.y * 0.5f;
-        float bottomEdge = TopRowY - (rows - 1) * stepY - slotSize.y * 0.5f;
-        float contentHeight = Mathf.Max(viewportHeight, topEdge - bottomEdge + 40f);
+        float contentHeight = PhotoContentHeight(viewportHeight, slotSize.y, rows, stepY);
         albumScrollMax = Mathf.Max(0f, contentHeight - viewportHeight);
         albumScrollOffset = 0f;
 
@@ -1093,17 +1110,33 @@ public class AlbumSceneController : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.E) && albumBoard != null && selectedEntries.Count > 0)
         {
-            foreach (AlbumPhotoEntry entry in selectedEntries)
-            {
-                albumBoard.PinPhoto(entry.Path);
-            }
-            ClearSelection();
+            TransferSelectedPhotosToBoard(openingBoard: false);
             return;
         }
 
         if (Input.GetKeyDown(KeyCode.Delete) && selectedEntries.Count > 0)
         {
             DeleteSelectedPhotos();
+        }
+    }
+
+    internal void TransferSelectedPhotosToBoard(bool openingBoard)
+    {
+        if (albumBoard == null || selectedEntries.Count == 0)
+            return;
+
+        bool moved = false;
+        foreach (AlbumPhotoEntry entry in selectedEntries.ToArray())
+        {
+            if (!albumBoard.StagePhoto(entry.Path))
+                continue;
+            RemoveAlbumEntry(entry);
+            moved = true;
+        }
+        if (moved)
+        {
+            albumBoard.FinishPhotoTransfer(openingBoard);
+            ReflowAlbumPhotos();
         }
     }
 
@@ -1161,17 +1194,22 @@ public class AlbumSceneController : MonoBehaviour
             return;
         }
 
-        foreach (AlbumPhotoEntry entry in selectedEntries)
+        foreach (AlbumPhotoEntry entry in selectedEntries.ToArray())
         {
-            if (entry != null)
-            {
-                PhotoStorage.Delete(entry.Path);
-                RemoveCachedTexture(entry.Path);
-            }
+            if (!PhotoStorage.Delete(entry.Path))
+                continue;
+            RemoveAlbumEntry(entry);
+            RemoveCachedTexture(entry.Path);
         }
+        ReflowAlbumPhotos();
+    }
 
-        selectedEntries.Clear();
-        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    private void RemoveAlbumEntry(AlbumPhotoEntry entry)
+    {
+        selectedEntries.Remove(entry);
+        albumPhotoEntries.Remove(entry);
+        entry.Rect.gameObject.SetActive(false);
+        Destroy(entry.Rect.gameObject);
     }
 
     private void HandleAlbumScroll()
@@ -1889,7 +1927,7 @@ public class AlbumSceneController : MonoBehaviour
         photoTextureCache.Clear();
     }
 
-    private static void RemoveCachedTexture(string path)
+    internal static void RemoveCachedTexture(string path)
     {
         if (photoTextureCache.TryGetValue(path, out Texture2D texture))
         {

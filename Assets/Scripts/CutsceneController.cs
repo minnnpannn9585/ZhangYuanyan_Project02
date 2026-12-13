@@ -23,6 +23,7 @@ public class CutsceneController : MonoBehaviour
     [SerializeField] private TMP_Text dialogueText;
     [SerializeField] private float fadeDuration = 0.6f;
     [SerializeField] private string nextSceneName = LevelProgress.LevelSelectSceneName;
+    [SerializeField] private AudioSource backSound;
     [SerializeField] private CutsceneStep[] steps = Array.Empty<CutsceneStep>();
 
     private readonly Dictionary<Image, float> imageTargetAlphas = new Dictionary<Image, float>();
@@ -75,7 +76,11 @@ public class CutsceneController : MonoBehaviour
     private void ReturnToMainMenu()
     {
         if (!hasFinished)
+        {
             hasFinished = SceneFade.TryLoadScene(StartMenu.MenuSceneName, 0.25f, 0.25f);
+            if (hasFinished)
+                backSound?.Play();
+        }
     }
 
     private void Start()

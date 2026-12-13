@@ -56,6 +56,7 @@ public sealed partial class AlbumBoardController : MonoBehaviour
     [SerializeField] private Sprite confirmSprite;
     [SerializeField] private GameObject guide;
     [SerializeField] private Text guideSubtitle;
+    private DialogueTypingAudio guideTypingAudio;
     [SerializeField] private TutorialTip tip;
 
     private readonly Dictionary<string, RectTransform> cards = new Dictionary<string, RectTransform>();
@@ -111,6 +112,7 @@ public sealed partial class AlbumBoardController : MonoBehaviour
 
     private void Awake()
     {
+        LoadBoardLayout();
         boardOverlay.gameObject.SetActive(false);
         backdrop.gameObject.SetActive(false);
         guide.SetActive(false);
@@ -414,9 +416,10 @@ public sealed partial class AlbumBoardController : MonoBehaviour
     private void Start()
     {
         album = GetComponent<AlbumSceneController>();
-        LoadBoardLayout();
         var available = new HashSet<string>(PhotoStorage.GetPhotoPaths());
-        bool removedMissingPhotos = FinalInvestigation.Active && NormalizeInvestigation(available);
+        bool removedMissingPhotos = CandidatePhotos.RemoveAll(path => !available.Contains(path)) > 0;
+        if (FinalInvestigation.Active)
+            removedMissingPhotos |= NormalizeInvestigation(available);
         foreach (string path in new List<string>(PinnedPhotos.Keys))
         {
             if (!available.Contains(path) || !CreateCard(path, PinnedPhotos[path]))
@@ -444,65 +447,18 @@ public sealed partial class AlbumBoardController : MonoBehaviour
             SaveBoardLayout();
         }
         RebuildThreads();
+        CreatePhotoRail();
+        KeepPinnedPhotosBelowRail();
         if (FinalInvestigation.Active)
             CreateGuidedInterface();
+        RefreshPhotoRail();
         if (ShouldPlayGuide)
         {
             StartCoroutine(PlayGuide());
         }
     }
 
-    public void PinPhoto(string path)
-    {
-        if (PinnedPhotos.ContainsKey(path))
-        {
-            return;
-        }
-        if (FinalInvestigation.Active)
-        {
-            StageCandidate(path);
-            return;
-        }
-
-        for (int index = 0; index < Columns * boardRows; index++)
-        {
-            Vector2 position = SlotPosition(index);
-            if (IsFreePosition(position))
-            {
-                if (CreateCard(path, position))
-                {
-                    PinnedPhotos.Add(path, position);
-                    SaveBoardLayout();
-                }
-                return;
-            }
-        }
-
-        if (!CreateCard(path, Vector2.zero))
-        {
-            return;
-        }
-
-        PinnedPhotos.Add(path, Vector2.zero);
-        boardRows = Mathf.Max(boardRows, Mathf.CeilToInt(PinnedPhotos.Count / (float)Columns));
-        int slot = 0;
-        foreach (string pinnedPath in new List<string>(PinnedPhotos.Keys))
-        {
-            Vector2 position = SlotPosition(slot++);
-            PinnedPhotos[pinnedPath] = position;
-            cards[pinnedPath].anchoredPosition = position;
-            cards[pinnedPath].localScale = Vector3.one * CardScale;
-        }
-        UpdateThreads();
-        SaveBoardLayout();
-    }
-
-    private Vector2 SlotPosition(int index)
-    {
-        Vector2 cell = new Vector2(evidenceArea.rect.width / Columns, evidenceArea.rect.height / boardRows);
-        return new Vector2((index % Columns - (Columns - 1) * 0.5f) * cell.x,
-            ((boardRows - 1) * 0.5f - index / Columns) * cell.y);
-    }
+    internal bool OwnsPhoto(string path) => PinnedPhotos.ContainsKey(path) || CandidatePhotos.Contains(path);
 
     public void PlaceIconAboveAlbumPhotos()
     {
@@ -521,10 +477,12 @@ public sealed partial class AlbumBoardController : MonoBehaviour
         guide.SetActive(true);
         guide.transform.SetAsLastSibling();
         TutorialInputShield.Show(ref guideInputShield, boardIcon.transform.parent);
+        guideTypingAudio = DialogueTypingAudio.Find(this);
+        guideTypingAudio?.Begin(this, line);
 
         float elapsed = 0f;
         int visible = 0;
-        while (!IsOpen && visible < line.Length)
+        while (isActiveAndEnabled && guide.activeInHierarchy && !IsOpen && visible < line.Length)
         {
             elapsed += Time.unscaledDeltaTime;
             int next = Mathf.Min(line.Length, Mathf.FloorToInt(elapsed * 32f));
@@ -532,14 +490,20 @@ public sealed partial class AlbumBoardController : MonoBehaviour
             {
                 visible = next;
                 guideSubtitle.text = line.Substring(0, visible);
+                if (visible == line.Length)
+                    break;
             }
 
             yield return null;
         }
 
+        guideTypingAudio?.End(this);
         TutorialInputShield.Hide(guideInputShield);
-        tip.ShowAtUpperRight(boardIcon.rectTransform);
+        if (isActiveAndEnabled && guide.activeInHierarchy && !IsOpen)
+            tip.ShowAtUpperRight(boardIcon.rectTransform);
     }
+
+    private void OnDisable() => guideTypingAudio?.End(this);
 
     [SerializeField] private AudioSource boardClick;
     [SerializeField] private AudioSource binSound;
@@ -560,6 +524,8 @@ public sealed partial class AlbumBoardController : MonoBehaviour
         PlaceIconAboveAlbumPhotos();
         backdrop.transform.SetAsLastSibling();
         boardOverlay.SetAsLastSibling();
+        album?.TransferSelectedPhotosToBoard(openingBoard: true);
+        RefreshPhotoRail();
         StartCoroutine(SlideBoard(true));
     }
 
@@ -630,20 +596,6 @@ public sealed partial class AlbumBoardController : MonoBehaviour
         float fit = Mathf.Min(1f, size.x / BoardDesignSize.x, size.y / BoardDesignSize.y);
         if (!Mathf.Approximately(boardOverlay.localScale.x, fit))
             boardOverlay.localScale = Vector3.one * fit;
-    }
-
-    private bool IsFreePosition(Vector2 position)
-    {
-        foreach (Vector2 other in PinnedPhotos.Values)
-        {
-            if (Mathf.Abs(position.x - other.x) < CardSize.x * CardScale &&
-                Mathf.Abs(position.y - other.y) < CardSize.y * CardScale)
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private bool CreateCard(string path, Vector2 position)
@@ -735,7 +687,9 @@ public sealed partial class AlbumBoardController : MonoBehaviour
         else
         {
             draggingOverTrash = IsOverTrash(data);
-            draggedCard.anchoredPosition = ClampPinnedPosition(pointer + dragOffset);
+            Vector2 position = pointer + dragOffset;
+            railInsertionIndex = draggingOverTrash ? -1 : GetRailInsertionIndex(pointer, position);
+            draggedCard.anchoredPosition = ClampLoosePhoto(draggedCard, position);
             UpdateThreads();
         }
     }
@@ -749,6 +703,7 @@ public sealed partial class AlbumBoardController : MonoBehaviour
         }
 
         draggingOverTrash = false;
+        railInsertionIndex = -1;
         int dragThreshold = EventSystem.current.pixelDragThreshold;
         bool moved = data.dragging || (data.position - data.pressPosition).sqrMagnitude >= dragThreshold * dragThreshold;
         if (!moved)
@@ -762,20 +717,8 @@ public sealed partial class AlbumBoardController : MonoBehaviour
 
         if (!connecting && IsOverTrash(data))
         {
-            binSound?.Play();
-            PopTrashLid();
-            if (FinalInvestigation.Active)
-            {
-                ReturnInvestigationPhoto(path);
-            }
-            else
-            {
-                Destroy(draggedCard.gameObject);
-                cards.Remove(path);
-                ForgetPhoto(path);
-                RebuildThreads();
-                SaveBoardLayout();
-            }
+            if (!DeleteBoardPhoto(path))
+                draggedCard.anchoredPosition = PinnedPhotos[path];
         }
         else if (connecting)
         {
@@ -783,15 +726,52 @@ public sealed partial class AlbumBoardController : MonoBehaviour
         }
         else
         {
-            Vector2 position = ClampPinnedPosition(PointerPosition(data) + dragOffset);
-            PinnedPhotos[path] = position;
-            draggedCard.anchoredPosition = position;
-            UpdateThreads();
-            SaveBoardLayout();
+            Vector2 pointer = PointerPosition(data);
+            Vector2 position = pointer + dragOffset;
+            int insertion = GetRailInsertionIndex(pointer, position);
+            if (insertion >= 0)
+                ReturnPinnedPhotoToRail(path, insertion);
+            else
+            {
+                position = ClampPinnedPosition(position);
+                PinnedPhotos[path] = position;
+                draggedCard.anchoredPosition = position;
+                UpdateThreads();
+                SaveBoardLayout();
+            }
         }
 
         ClearPreviewThread();
         draggedCard = null;
+    }
+
+    private bool DeleteBoardPhoto(string path)
+    {
+        if (!PhotoStorage.Delete(path))
+            return false;
+
+        binSound?.Play();
+        PopTrashLid();
+        AlbumSceneController.RemoveCachedTexture(path);
+        CandidatePhotos.Remove(path);
+        RemovePinnedPhoto(path);
+        return true;
+    }
+
+    private void RemovePinnedPhoto(string path)
+    {
+        if (FinalInvestigation.Active && InvestigationOrder.Contains(path))
+            RemoveInvestigationPhoto(path);
+        else
+        {
+            if (cards.TryGetValue(path, out RectTransform card))
+                Destroy(card.gameObject);
+            cards.Remove(path);
+            ForgetPhoto(path);
+            RebuildThreads();
+            RefreshPhotoRail();
+            SaveBoardLayout();
+        }
     }
 
     private Vector2 ClampPinnedPosition(Vector2 position)

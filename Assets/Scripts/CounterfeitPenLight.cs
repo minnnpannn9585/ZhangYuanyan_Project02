@@ -10,15 +10,17 @@ public sealed class CounterfeitPenLight : MonoBehaviour, IPointerClickHandler
     private Sprite beamSprite;
     private Texture2D beamTexture;
     private Action onLit;
+    private AudioSource toggleSound;
     internal bool IsLit
     {
         get => beam.activeSelf;
         set => beam.SetActive(value);
     }
 
-    public void Initialize(Action onLit)
+    public void Initialize(Action onLit, AudioSource lightSound = null)
     {
         this.onLit = onLit;
+        toggleSound = lightSound;
         beam = new GameObject("UV Beam", typeof(RectTransform), typeof(Image));
         beam.layer = gameObject.layer;
         var rect = (RectTransform)beam.transform;
@@ -47,6 +49,7 @@ public sealed class CounterfeitPenLight : MonoBehaviour, IPointerClickHandler
 
         bool turnOn = !beam.activeSelf;
         beam.SetActive(turnOn);
+        toggleSound?.Play();
         if (turnOn)
             onLit?.Invoke();
     }

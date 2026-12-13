@@ -20,6 +20,7 @@ public sealed class StoryControls : MonoBehaviour
     private Action autoChanged;
     private RectTransform viewport;
     private AudioSource clickSound;
+    private AudioSource backSound;
 
     public static bool AutoEnabled { get; private set; }
     internal bool Leaving => leaving;
@@ -52,10 +53,11 @@ public sealed class StoryControls : MonoBehaviour
                 continue;
 
             clickSound = root.transform.Find("SFX - Story Controls Click")?.GetComponent<AudioSource>();
+            backSound = root.transform.Find("SFX - Back")?.GetComponent<AudioSource>();
             break;
         }
         FitToViewport();
-        Image back = Bind("menu", ReturnToLevelSelect, true);
+        Image back = Bind("menu", ReturnToLevelSelect, true, playClickSound: false);
         ReplaceKeyLabel(back, "A", 1341f / 1920f, 23f);
         Bind("load", SaveAndOpen, true);
         autoOff = Bind("auto1", ToggleAuto, false);
@@ -90,7 +92,8 @@ public sealed class StoryControls : MonoBehaviour
 
     private void ReturnToLevelSelect()
     {
-        Navigate(LevelProgress.LevelSelectSceneName);
+        if (Navigate(LevelProgress.LevelSelectSceneName))
+            backSound?.Play();
     }
 
     // The original sprites include keycaps. Replace their lettering in the UI.
@@ -121,7 +124,7 @@ public sealed class StoryControls : MonoBehaviour
         label.text = key;
     }
 
-    private Image Bind(string controlName, UnityEngine.Events.UnityAction click, bool dimOnPress)
+    private Image Bind(string controlName, UnityEngine.Events.UnityAction click, bool dimOnPress, bool playClickSound = true)
     {
         Image image = transform.Find(controlName)?.GetComponent<Image>();
         if (image == null)
@@ -156,7 +159,7 @@ public sealed class StoryControls : MonoBehaviour
             if (!CanUse)
                 return;
 
-            if (clickSound != null && clickSound.clip != null)
+            if (playClickSound && clickSound != null && clickSound.clip != null)
                 clickSound.PlayOneShot(clickSound.clip);
             click();
         });

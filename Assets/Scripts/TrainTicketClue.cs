@@ -18,6 +18,7 @@ internal sealed class TrainTicketClue : MonoBehaviour, IBeginDragHandler, IDragH
     private Image ticketImage;
     private NotebookPullHint hint;
     private Action onExtracted;
+    private AudioSource returnSound;
     private Gesture gesture;
     private Vector2 pressPoint;
     private Vector2 ticketDragOffset;
@@ -25,12 +26,14 @@ internal sealed class TrainTicketClue : MonoBehaviour, IBeginDragHandler, IDragH
     private bool animating;
     private bool draggingTicket;
 
-    internal void Initialize(DragFoldItem stack, RectTransform lowerDesk, Sprite artwork, Action showClue)
+    internal void Initialize(DragFoldItem stack, RectTransform lowerDesk, Sprite artwork, Action showClue,
+        AudioSource ticketReturnSound)
     {
         bundle = stack;
         desk = lowerDesk;
         bundleRect = (RectTransform)transform;
         onExtracted = showClue;
+        returnSound = ticketReturnSound;
         bundle.MovementLocked = () => extracted;
         bundle.KeepLowerImageBelowDividerWhileLocked = true;
         GetComponent<DragFoldProxy>().enabled = false;
@@ -131,6 +134,7 @@ internal sealed class TrainTicketClue : MonoBehaviour, IBeginDragHandler, IDragH
     private IEnumerator ReturnTicket()
     {
         animating = true;
+        returnSound?.Play();
         Image image = ticket.GetComponent<Image>();
         image.raycastTarget = false;
         Vector2 start = ticket.anchoredPosition;

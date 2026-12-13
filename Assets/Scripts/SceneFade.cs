@@ -9,15 +9,17 @@ using UnityEngine.UI;
 /// </summary>
 public static class SceneFade
 {
-    public static void LoadScene(string sceneName, float fadeOutDuration = 0.8f, float fadeInDuration = 1.2f)
+    public static void LoadScene(string sceneName, float fadeOutDuration = 0.8f, float fadeInDuration = 1.2f,
+        float blackHoldAfterLoad = 0f)
     {
-        TryLoadScene(sceneName, fadeOutDuration, fadeInDuration);
+        TryLoadScene(sceneName, fadeOutDuration, fadeInDuration, blackHoldAfterLoad);
     }
 
-    public static bool TryLoadScene(string sceneName, float fadeOutDuration, float fadeInDuration)
+    public static bool TryLoadScene(string sceneName, float fadeOutDuration, float fadeInDuration,
+        float blackHoldAfterLoad = 0f)
     {
         SceneFadeRunner runner = SceneFadeRunner.GetOrCreate();
-        return runner.FadeAndLoad(sceneName, fadeOutDuration, fadeInDuration);
+        return runner.FadeAndLoad(sceneName, fadeOutDuration, fadeInDuration, blackHoldAfterLoad);
     }
 }
 
@@ -78,7 +80,7 @@ public class SceneFadeRunner : MonoBehaviour
         overlay.raycastTarget = false;
     }
 
-    public bool FadeAndLoad(string sceneName, float fadeOutDuration, float fadeInDuration)
+    public bool FadeAndLoad(string sceneName, float fadeOutDuration, float fadeInDuration, float blackHoldAfterLoad)
     {
         if (isBusy)
         {
@@ -93,22 +95,23 @@ public class SceneFadeRunner : MonoBehaviour
         }
 
         isBusy = true;
-        StartCoroutine(FadeAndLoadRoutine(sceneName, fadeOutDuration, fadeInDuration));
+        StartCoroutine(FadeAndLoadRoutine(sceneName, fadeOutDuration, fadeInDuration, blackHoldAfterLoad));
         return true;
     }
 
-    private IEnumerator FadeAndLoadRoutine(string sceneName, float fadeOutDuration, float fadeInDuration)
+    private IEnumerator FadeAndLoadRoutine(string sceneName, float fadeOutDuration, float fadeInDuration,
+        float blackHoldAfterLoad)
     {
-        overlay.raycastTarget = false;
-        float musicFade = SceneMusic.FadeOutForExit(fadeOutDuration);
-        if (fadeOutDuration <= 0f && musicFade > 0f)
-            yield return new WaitForSecondsRealtime(musicFade);
-        yield return Fade(0f, 1f, fadeOutDuration > 0f ? Mathf.Max(fadeOutDuration, musicFade) : 0f);
+        overlay.raycastTarget = true;
+        float musicFade = SceneMusic.FadeOutForExit(fadeOutDuration, sceneName);
+        yield return Fade(0f, 1f, Mathf.Max(fadeOutDuration, musicFade));
 
         SceneManager.LoadScene(sceneName);
 
         // Let the new scene render one frame while the screen is still black.
         yield return null;
+        if (blackHoldAfterLoad > 0f)
+            yield return new WaitForSecondsRealtime(blackHoldAfterLoad);
         yield return Fade(1f, 0f, fadeInDuration);
 
         overlay.raycastTarget = false;

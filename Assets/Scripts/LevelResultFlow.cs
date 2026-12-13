@@ -45,6 +45,11 @@ public class LevelResultFlow : MonoBehaviour
     private GameObject selectionOverlayCanvas;
     private Transform selectionGroup;
 
+    internal AudioSource Wrong1Sound { private get; set; }
+    internal AudioSource Wrong2Sound { private get; set; }
+    internal AudioSource WrongChoiceHover { private get; set; }
+    internal AudioSource WrongChoiceClick { private get; set; }
+
     public void Initialize(FolderPageController pages)
     {
         folderPages = pages;
@@ -312,6 +317,8 @@ public class LevelResultFlow : MonoBehaviour
         // Each PNG spans the canvas, but the printed button occupies this rectangle.
         SetupArtworkButton(wrong1Retry, Rect.MinMaxRect(0.381f, 0.251f, 0.621f, 0.324f), OnSelectWrongRetry);
         SetupArtworkButton(wrong1End, Rect.MinMaxRect(0.381f, 0.138f, 0.621f, 0.211f), OnSelectWrongEnd);
+        BindWrongChoiceHover(wrong1Retry);
+        BindWrongChoiceHover(wrong1End);
         SetupClickable(wrongChooseRetry, OnRetry);
         SetupClickable(wrongChooseEnd, OnEndGame);
 
@@ -415,6 +422,21 @@ public class LevelResultFlow : MonoBehaviour
         button.transition = Selectable.Transition.None;
         button.onClick.RemoveAllListeners();
         button.onClick.AddListener(action);
+    }
+
+    private void BindWrongChoiceHover(Transform option)
+    {
+        if (option == null)
+            return;
+
+        EventTrigger trigger = option.GetComponent<EventTrigger>() ?? option.gameObject.AddComponent<EventTrigger>();
+        var hover = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+        hover.callback.AddListener(_ =>
+        {
+            if (!isWrongChoiceResolving && !isLeavingLevel)
+                WrongChoiceHover?.Play();
+        });
+        trigger.triggers.Add(hover);
     }
 
     private void CreateWrong2Catcher()
@@ -715,6 +737,11 @@ public class LevelResultFlow : MonoBehaviour
 
         wrong1Root.gameObject.SetActive(true);
         wrong1Root.SetAsLastSibling();
+        if (Wrong1Sound != null && Wrong1Sound.clip != null)
+        {
+            SceneMusic.DuckForResult();
+            Wrong1Sound.Play();
+        }
 
         if (wrong1Retry != null)
         {
@@ -750,6 +777,11 @@ public class LevelResultFlow : MonoBehaviour
 
         wrong2Root.gameObject.SetActive(true);
         wrong2Root.SetAsLastSibling();
+        if (Wrong2Sound != null && Wrong2Sound.clip != null)
+        {
+            SceneMusic.DuckForResult();
+            Wrong2Sound.Play();
+        }
 
         if (wrong2Text != null)
         {
@@ -772,6 +804,7 @@ public class LevelResultFlow : MonoBehaviour
         }
 
         isWrongChoiceResolving = true;
+        WrongChoiceClick?.Play();
         if (wrongChooseEnd != null) wrongChooseEnd.gameObject.SetActive(false);
 
         if (wrongChooseRetry != null)
@@ -791,6 +824,7 @@ public class LevelResultFlow : MonoBehaviour
         }
 
         isWrongChoiceResolving = true;
+        WrongChoiceClick?.Play();
         if (wrongChooseRetry != null) wrongChooseRetry.gameObject.SetActive(false);
 
         if (wrongChooseEnd != null)

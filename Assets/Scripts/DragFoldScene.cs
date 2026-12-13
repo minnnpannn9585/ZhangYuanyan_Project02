@@ -49,7 +49,23 @@ public class DragFoldScene : MonoBehaviour
         new Queue<(string, float, System.Func<IEnumerator>)>();
     public RectTransform LowerDesk { get; private set; }
 
-    public void Initialize(GameObject clueNoticePrefab)
+    [System.Serializable]
+    internal sealed class Sounds
+    {
+        public AudioSource paper;
+        public AudioSource calendarSwipe;
+        public AudioSource calendarTurn;
+        public AudioSource vanDocuments;
+        public AudioSource familyPhotoToFront;
+        public AudioSource familyPhotoToBack;
+        public AudioSource ledgerOpen;
+        public AudioSource ledgerClose;
+        public AudioSource knifeToggle;
+        public AudioSource laserToggle;
+        public AudioSource caseToggle;
+    }
+
+    internal void Initialize(GameObject clueNoticePrefab, Sounds sounds)
     {
         if (initialized)
         {
@@ -264,9 +280,23 @@ public class DragFoldScene : MonoBehaviour
             savedItems.Add(id, item);
             item.DraggedBelowFold += () => examinedItems.Add(item);
 
+            switch (prop.name)
+            {
+                case "关卡一 合照" when levelOne:
+                    item.DraggedBelowFold += () => sounds.paper?.Play();
+                    break;
+                case "关卡三 病例" when levelThree:
+                case "关卡三 挂号单" when levelThree:
+                case "关卡五 存折1" when levelFive:
+                    item.DraggedBelowFold += () => sounds.paper?.Play();
+                    item.DraggedAboveFold += () => sounds.paper?.Play();
+                    break;
+            }
+
             if (levelOne && prop.name == "关卡一 合照" && imagesByName.TryGetValue("关卡一 合照1-1", out Image photoBack))
                 item.LowerImage.gameObject.AddComponent<FamilyPhotoClue>().Initialize(item, LowerDesk,
-                    photoBack.sprite, ShowFamilyPhotoFront, ShowFamilyPhotoBack);
+                    photoBack.sprite, ShowFamilyPhotoFront, ShowFamilyPhotoBack,
+                    sounds.familyPhotoToFront, sounds.familyPhotoToBack);
             if (levelThree && prop.name == "关卡三 挂号单")
             {
                 Rect receiptArt = Rect.MinMaxRect(0.407f, 0.25f, 0.60f, 0.705f);
@@ -275,7 +305,8 @@ public class DragFoldScene : MonoBehaviour
                 item.DraggedBelowFold += ShowBankQueueTicket;
             }
             if (levelFour && prop.name == "关卡四 折叠刀关闭" && imagesByName.TryGetValue("关卡四 折叠刀打开", out Image openKnife))
-                item.LowerImage.gameObject.AddComponent<FoldingKnifeClue>().Initialize(item, openKnife.sprite, ShowFoldingKnife);
+                item.LowerImage.gameObject.AddComponent<FoldingKnifeClue>()
+                    .Initialize(item, openKnife.sprite, ShowFoldingKnife, sounds.knifeToggle);
             if (levelFive)
                 InitializeLevelFiveArtwork(item, image, imagesByName);
 
@@ -291,12 +322,13 @@ public class DragFoldScene : MonoBehaviour
             if (levelThree && prop.name == "关卡三 报纸" && clueSubtitle != null)
                 item.DraggedBelowFold += ShowNewspaperClue;
             if (laserPen)
-                item.AddCounterfeitPenLight(ShowCounterfeitPenClue);
+                item.AddCounterfeitPenLight(ShowCounterfeitPenClue, sounds.laserToggle);
             if (image == closedCase && closedCase != null)
-                cigaretteCase.Initialize(item, item.LowerImage, LowerDesk, ShowPaperClue);
+                cigaretteCase.Initialize(item, item.LowerImage, LowerDesk, ShowPaperClue,
+                    sounds.paper, sounds.calendarSwipe, sounds.calendarTurn, sounds.caseToggle);
             if (hasNotebookClue && image == notebook)
                 gameObject.AddComponent<NotebookClue>().Initialize(item, notebookCorner,
-                    deathCertificate, LowerDesk, ShowNotebookClue);
+                    deathCertificate, LowerDesk, ShowNotebookClue, sounds.paper);
             if (levelFive && prop.name == "关卡五 布钱包" && clueSubtitle != null)
                 item.DraggedBelowFold += ShowCoinPurseClue;
             if (levelFive && prop.name == "关卡五 车票")
@@ -304,7 +336,7 @@ public class DragFoldScene : MonoBehaviour
                 Sprite ticketArtwork = Resources.Load<Sprite>("Level5SingleTrainTicket");
                 if (ticketArtwork != null)
                     item.LowerImage.gameObject.AddComponent<TrainTicketClue>().Initialize(item, LowerDesk,
-                        ticketArtwork, ShowTrainTicketClue);
+                        ticketArtwork, ShowTrainTicketClue, sounds.paper);
             }
             if (hasLedgerClue)
             {
@@ -325,7 +357,8 @@ public class DragFoldScene : MonoBehaviour
         if (ledgerItem != null)
         {
             ledgerClue = gameObject.AddComponent<StoreLedgerClue>();
-            ledgerClue.Initialize(ledgerItem, LowerDesk, ledgerSpread, vanForm, vanPhoto, ShowLedgerClue);
+            ledgerClue.Initialize(ledgerItem, LowerDesk, ledgerSpread, vanForm, vanPhoto, ShowLedgerClue,
+                sounds.vanDocuments, sounds.ledgerOpen, sounds.ledgerClose);
         }
 
         RestoreDesk(unexaminedProps);

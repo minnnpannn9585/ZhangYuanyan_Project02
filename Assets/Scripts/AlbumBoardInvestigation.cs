@@ -11,6 +11,7 @@ public sealed partial class AlbumBoardController
     private const float HangingPhotoAngle = 9f;
     private const float CordSag = 13f;
     private const float RailHeight = 155f;
+    private const float RailDropTolerance = 42f;
     private const float GestureThreshold = 14f;
     private const float InvestigationHintDuration = 5f;
     private const string PhotoTransferNoticeSeenKey = "AlbumBoard.PhotoTransferNoticeSeen";
@@ -65,6 +66,7 @@ public sealed partial class AlbumBoardController
     private PhotoGesture photoGesture;
     private float railOffset;
     private float railOffsetAtPress;
+    private int railInsertionIndex = -1;
     private float railSwing;
     private float railSwingVelocity;
     private Vector2 photoDragOffset;
@@ -145,16 +147,19 @@ public sealed partial class AlbumBoardController
         return changed;
     }
 
-    private void StageCandidate(string path)
+    internal bool StagePhoto(string path)
     {
-        if (string.IsNullOrEmpty(path) || CandidatePhotos.Contains(path))
-            return;
+        if (string.IsNullOrEmpty(path) || OwnsPhoto(path))
+            return false;
 
         CandidatePhotos.Add(path);
+        return true;
+    }
+
+    internal void FinishPhotoTransfer(bool openingBoard)
+    {
         SaveBoardLayout();
-        if (IsOpen)
-            RefreshPhotoRail();
-        else if (PlayerPrefs.GetInt(PhotoTransferNoticeSeenKey) == 0)
+        if (!openingBoard && PlayerPrefs.GetInt(PhotoTransferNoticeSeenKey) == 0)
         {
             ShowAlbumNotice("Open the Display Board to see your photos on the cord.");
             PlayerPrefs.SetInt(PhotoTransferNoticeSeenKey, 1);
@@ -164,8 +169,6 @@ public sealed partial class AlbumBoardController
 
     private void CreateGuidedInterface()
     {
-        CreatePhotoRail();
-        KeepPinnedPhotosBelowRail();
         float toolY = photoRail.anchoredPosition.y + RailHeight * 0.5f + 25f;
         float centerX = photoRail.anchoredPosition.x;
 
@@ -173,8 +176,6 @@ public sealed partial class AlbumBoardController
             new Vector2(centerX, toolY + 20f), 29);
         investigationProgress.color = GuideInk;
         investigationProgress.fontStyle = FontStyle.Bold;
-        railInstructions = CreateGuideText(boardOverlay, "", new Vector2(730f, 26f),
-            new Vector2(centerX, toolY - 9f), 19);
         GameObject notice = Instantiate(investigationNoticePrefab, boardOverlay, false);
         notice.name = "Investigation Hint";
         var noticeRect = (RectTransform)notice.transform;
@@ -186,7 +187,7 @@ public sealed partial class AlbumBoardController
         investigationHint.resizeTextForBestFit = false;
         investigationHintOpacity = notice.AddComponent<CanvasGroup>();
         investigationHintOpacity.blocksRaycasts = false;
-        RefreshGuidedInterface();
+        investigationProgress.text = $"{InvestigationOrder.Count} / {FinalInvestigation.ClueCount}";
     }
 
     private void KeepPinnedPhotosBelowRail()
@@ -233,6 +234,8 @@ public sealed partial class AlbumBoardController
         photoRail.sizeDelta = new Vector2(evidenceArea.rect.width + 28f, RailHeight);
         photoRail.anchoredPosition = evidenceArea.anchoredPosition +
             Vector2.up * (evidenceArea.rect.yMax - RailHeight * 0.5f);
+        railInstructions = CreateGuideText(boardOverlay, "", new Vector2(730f, 26f),
+            photoRail.anchoredPosition + Vector2.up * (RailHeight * 0.5f + 16f), 19);
 
         // A shallow sag keeps the clips on the cord as they move across the board.
         const int segments = 28;
@@ -347,17 +350,58 @@ public sealed partial class AlbumBoardController
         album?.OpenBoardPhotoDetail(path, thumbnail);
     }
 
-    private float MaxRailOffset => Mathf.Max(0f, hangingPhotos.Count * HangingPhotoSpacing - photoRail.rect.width + 20f);
+    private float FirstClipX => -photoRail.rect.width * 0.5f + 10f + HangingPhotoSpacing * 0.5f;
 
-    private void PositionHangingPhotos()
+    private float MaxRailOffset => MaxRailOffsetFor(hangingPhotos.Count);
+
+    private float MaxRailOffsetFor(int count) =>
+        Mathf.Max(0f, count * HangingPhotoSpacing - photoRail.rect.width + 20f);
+
+    private float RailOffsetWithInsertion =>
+        Mathf.Min(railOffset + HangingPhotoSpacing * 0.5f, MaxRailOffsetFor(hangingPhotos.Count + 1));
+
+    private void PositionHangingPhotos(float blend = 1f)
     {
-        float first = -photoRail.rect.width * 0.5f + 10f + HangingPhotoSpacing * 0.5f;
+        float offset = railInsertionIndex >= 0 ? RailOffsetWithInsertion : railOffset;
+        // Give both neighbors a little movement even when the cord cannot scroll.
+        if (railInsertionIndex > 0 && railInsertionIndex < hangingPhotos.Count)
+            offset = Mathf.Max(offset, railOffset + 12f);
         for (int i = 0; i < hangingPhotos.Count; i++)
         {
             HangingPhoto item = hangingPhotos[i];
-            float x = first + i * HangingPhotoSpacing - railOffset;
-            item.Clip.anchoredPosition = new Vector2(x, CordHeight(x));
+            int slot = railInsertionIndex >= 0 && i >= railInsertionIndex ? i + 1 : i;
+            float x = FirstClipX + slot * HangingPhotoSpacing - offset;
+            item.Clip.anchoredPosition = Vector2.Lerp(
+                item.Clip.anchoredPosition, new Vector2(x, CordHeight(x)), blend);
         }
+    }
+
+    private int GetRailInsertionIndex(Vector2 pointer, Vector2 photoPosition)
+    {
+        if (photoRail == null)
+            return -1;
+
+        Vector2 pin = photoRail.InverseTransformPoint(evidenceArea.TransformPoint(photoPosition + PinOffset * CardScale));
+        Vector2 cursor = photoRail.InverseTransformPoint(evidenceArea.TransformPoint(pointer));
+        bool cursorOnCord = IsNearCord(cursor);
+        if (!cursorOnCord && !IsNearCord(pin))
+            return -1;
+
+        float x = cursorOnCord ? cursor.x : pin.x;
+        return Mathf.Clamp(Mathf.FloorToInt((x - FirstClipX + railOffset) / HangingPhotoSpacing) + 1,
+            0, hangingPhotos.Count);
+    }
+
+    private bool IsNearCord(Vector2 point) =>
+        point.x >= photoRail.rect.xMin && point.x <= photoRail.rect.xMax &&
+        Mathf.Abs(point.y - CordHeight(point.x)) <= RailDropTolerance;
+
+    private void ReturnPinnedPhotoToRail(string path, int index)
+    {
+        railOffset = RailOffsetWithInsertion;
+        CandidatePhotos.Insert(index, path);
+        railSwingVelocity = 24f;
+        RemovePinnedPhoto(path);
     }
 
     private void BrushHangingPhoto(HangingPhoto item, PointerEventData data)
@@ -448,6 +492,7 @@ public sealed partial class AlbumBoardController
             return;
 
         float blend = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 13f);
+        PositionHangingPhotos(blend);
         float swingStep = Mathf.Min(Time.unscaledDeltaTime, 0.035f);
         StepHangingSwing(ref railSwing, ref railSwingVelocity, swingStep);
         foreach (HangingPhoto item in hangingPhotos)
@@ -497,14 +542,36 @@ public sealed partial class AlbumBoardController
         RectTransform moving = candidateDrag;
         candidateDrag = null;
         Vector2 pointer = PointerPosition(data);
+        if (!connecting && IsOverTrash(data) && DeleteBoardPhoto(path))
+        {
+            Destroy(moving.gameObject);
+            return;
+        }
+
         if (evidenceArea.rect.Contains(pointer) && pointer.y < PhotoRailBottom &&
-            !IsOverTrash(data) && TryPinInvestigation(path, pointer + photoDragOffset))
+            !IsOverTrash(data) && TryPinHangingPhoto(path, pointer + photoDragOffset))
         {
             Destroy(moving.gameObject);
             return;
         }
 
         StartCoroutine(ReturnPhotoToClip(moving, item));
+    }
+
+    private bool TryPinHangingPhoto(string path, Vector2 position)
+    {
+        if (FinalInvestigation.Active)
+            return TryPinInvestigation(path, position);
+
+        position = ClampPinnedPosition(position);
+        if (!CandidatePhotos.Contains(path) || !CreateCard(path, position))
+            return false;
+
+        PinnedPhotos.Add(path, position);
+        CandidatePhotos.Remove(path);
+        RefreshPhotoRail();
+        SaveBoardLayout();
+        return true;
     }
 
     private IEnumerator ReturnPhotoToClip(RectTransform moving, HangingPhoto item)
@@ -638,7 +705,7 @@ public sealed partial class AlbumBoardController
         ShowGuidedFeedback(CurrentInvestigationHint());
     }
 
-    private void ReturnInvestigationPhoto(string path)
+    private void RemoveInvestigationPhoto(string path)
     {
         int index = InvestigationOrder.IndexOf(path);
         if (index < 0)
@@ -647,7 +714,7 @@ public sealed partial class AlbumBoardController
         for (int i = index; i < InvestigationOrder.Count; i++)
         {
             string returned = InvestigationOrder[i];
-            if (!CandidatePhotos.Contains(returned))
+            if (returned != path && !CandidatePhotos.Contains(returned))
                 CandidatePhotos.Add(returned);
             if (cards.TryGetValue(returned, out RectTransform card))
                 Destroy(card.gameObject);

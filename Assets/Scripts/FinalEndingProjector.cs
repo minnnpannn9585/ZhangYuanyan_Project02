@@ -23,9 +23,12 @@ public sealed class FinalEndingProjector : MonoBehaviour
     [Header("Mother's last words")]
     [SerializeField] private Text intertitle;
     [SerializeField, TextArea] private string firstLine =
-        "It was all our fault. I couldn't bring myself to come see you. You were happy.";
+        "It was all our fault. I couldn't bring myself to come see you.";
+    [SerializeField] private string happyLine = "You were happy.";
     [SerializeField, TextArea] private string secondLine =
-        "Parents who love you. A steady job. A bright future... As long as you're happy, I'm willing to let it all go.";
+        "Parents who love you. A steady job. A bright future...";
+    [SerializeField, TextArea] private string lastLine =
+        "As long as you are happy, I'm willing to let it all go.";
 
     [Header("Screening room")]
     [SerializeField] private CanvasGroup room;
@@ -48,7 +51,6 @@ public sealed class FinalEndingProjector : MonoBehaviour
     [Header("Closing cards")]
     [SerializeField] private Text finalWish;
     [SerializeField] private Text endTitle;
-    [SerializeField] private AudioSource closingWordsMusic;
     [SerializeField] private AudioSource postScreeningMusic;
     [SerializeField] private AudioSource finalWishMusic;
 
@@ -67,24 +69,19 @@ public sealed class FinalEndingProjector : MonoBehaviour
     {
         Screening firstFilm = Array.Find(films, film => film?.Clip != null);
         InitializeScreen(firstFilm);
+        yield return new WaitForSecondsRealtime(0.55f);
+        yield return ShowCard(intertitle, firstLine, 3.8f);
+        yield return new WaitForSecondsRealtime(0.35f);
+        yield return ShowCard(intertitle, happyLine, 2.1f);
+        yield return new WaitForSecondsRealtime(0.35f);
+        yield return ShowCard(intertitle, secondLine, 3.4f);
+        yield return new WaitForSecondsRealtime(0.35f);
+        yield return ShowCard(intertitle, lastLine, 3.8f);
+        intertitle.gameObject.SetActive(false);
         if (firstFilm != null)
             PrepareFilm(firstFilm);
-        BeginMusic(closingWordsMusic);
-        StartCoroutine(Fade(1.2f, value => SceneAudioLevels.SetEnvelope(closingWordsMusic, value)));
-        yield return new WaitForSecondsRealtime(0.55f);
-        yield return ShowCard(intertitle, firstLine, 4.6f);
-        yield return new WaitForSecondsRealtime(0.35f);
-        yield return ShowCard(intertitle, secondLine, 5.4f);
-        intertitle.gameObject.SetActive(false);
         yield return new WaitForSecondsRealtime(0.40f);
-        yield return Fade(1.5f, value =>
-        {
-            room.alpha = value;
-            SceneAudioLevels.SetEnvelope(closingWordsMusic, 1f - value);
-        });
-        if (closingWordsMusic != null)
-            closingWordsMusic.Stop();
-
+        yield return Fade(1.5f, value => room.alpha = value);
         if (startupSound != null)
             startupSound.Play();
         yield return new WaitForSecondsRealtime(startupSeconds);
@@ -97,11 +94,14 @@ public sealed class FinalEndingProjector : MonoBehaviour
         {
             if (film?.Clip == null)
                 continue;
+            if (shownFirstFilm)
+                SceneMusicBridge.Play();
             yield return PlayFilm(film, !shownFirstFilm);
             shownFirstFilm |= !filmFailed;
         }
 
         BeginMusic(postScreeningMusic);
+        SceneMusicBridge.Play();
         if (shutdownSound != null)
             shutdownSound.Play();
         projectionOn = false;
@@ -114,29 +114,26 @@ public sealed class FinalEndingProjector : MonoBehaviour
         screeningMusic?.Stop();
         yield return new WaitForSecondsRealtime(0.40f);
         yield return Fade(1.5f, value => room.alpha = 1f - value);
-        yield return new WaitForSecondsRealtime(0.75f);
+        bool hasWishMusic = finalWishMusic != null && finalWishMusic.clip != null;
+        if (hasWishMusic && postScreeningMusic != null && postScreeningMusic.isPlaying)
+            SceneMusicBridge.Play();
+        yield return Fade(0.75f, value =>
+        {
+            if (hasWishMusic)
+                SceneAudioLevels.SetEnvelope(postScreeningMusic, 1f - value);
+        });
+        if (hasWishMusic)
+            postScreeningMusic?.Stop();
+
         finalWish.gameObject.SetActive(true);
         BeginMusic(finalWishMusic);
-        StartCoroutine(CrossfadeEndingMusic());
+        if (hasWishMusic)
+            StartCoroutine(Fade(0.55f, value => SceneAudioLevels.SetEnvelope(finalWishMusic, value)));
         yield return ShowCard(finalWish, finalWish.text, 6.0f);
         finalWish.gameObject.SetActive(false);
         yield return new WaitForSecondsRealtime(0.80f);
         endTitle.gameObject.SetActive(true);
         yield return Fade(1.25f, value => SetTextOpacity(endTitle, value));
-    }
-
-    private IEnumerator CrossfadeEndingMusic()
-    {
-        if (finalWishMusic == null || finalWishMusic.clip == null)
-            yield break;
-
-        yield return Fade(1.6f, value =>
-        {
-            SceneAudioLevels.SetEnvelope(postScreeningMusic, Mathf.Sqrt(1f - value));
-            SceneAudioLevels.SetEnvelope(finalWishMusic, Mathf.Sqrt(value));
-        });
-        if (postScreeningMusic != null)
-            postScreeningMusic.Stop();
     }
 
     private static void BeginMusic(AudioSource source)

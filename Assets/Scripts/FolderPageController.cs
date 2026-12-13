@@ -133,6 +133,7 @@ public class FolderPageController : MonoBehaviour
         }
 
         tutorial?.OnMiddleOpened();
+        OwnerListSound?.Play();
         GameObject canvasObject = new GameObject(
             "MiddleDetailCanvas",
             typeof(Canvas),
@@ -770,6 +771,8 @@ public class FolderPageController : MonoBehaviour
     }
 
     internal AudioSource PageTurnSound { get; set; }
+    internal AudioSource OwnerListSound { get; set; }
+    internal AudioSource BackSound { get; set; }
 
     private void NextPage()
     {
@@ -792,7 +795,7 @@ public class FolderPageController : MonoBehaviour
         }
 
         ShowPage(currentPage - 1);
-        PageTurnSound?.Play();
+        BackSound?.Play();
         tutorial?.OnFolderPageTurned(false, nextButton != null ? nextButton.transform as RectTransform : null, null);
     }
 

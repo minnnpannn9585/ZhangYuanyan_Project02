@@ -20,6 +20,12 @@ public class LevelSceneController : MonoBehaviour
     [SerializeField] private AudioSource toolOpenSound;
     [SerializeField] private AudioSource toolCloseSound;
     [SerializeField] private AudioSource winSound;
+    [SerializeField] private AudioSource wrong1Sound;
+    [SerializeField] private AudioSource wrong2Sound;
+    [SerializeField] private AudioSource wrongChoiceHover;
+    [SerializeField] private AudioSource wrongChoiceClick;
+    [SerializeField] private AudioSource ownerListSound;
+    [SerializeField] private DragFoldScene.Sounds propSounds = new DragFoldScene.Sounds();
     private CameraPhotoController photoCamera;
     private bool isLeaving;
 
@@ -80,8 +86,12 @@ public class LevelSceneController : MonoBehaviour
             flow = gameObject.AddComponent<LevelResultFlow>();
         }
 
-        flow.Initialize(folderPageController);
         flow.WinSound = winSound;
+        flow.Wrong1Sound = wrong1Sound;
+        flow.Wrong2Sound = wrong2Sound;
+        flow.WrongChoiceHover = wrongChoiceHover;
+        flow.WrongChoiceClick = wrongChoiceClick;
+        flow.Initialize(folderPageController);
     }
 
     private void SetupOwnerListHover()
@@ -174,7 +184,7 @@ public class LevelSceneController : MonoBehaviour
             dragFold = gameObject.AddComponent<DragFoldScene>();
         }
 
-        dragFold.Initialize(clueNoticePrefab);
+        dragFold.Initialize(clueNoticePrefab, propSounds);
     }
 
     private void InitializeCamera()
@@ -419,6 +429,8 @@ public class LevelSceneController : MonoBehaviour
         }
 
         pageController.PageTurnSound = folderPageSound;
+        pageController.OwnerListSound = ownerListSound;
+        pageController.BackSound = deskBackSound;
         pageController.Initialize(folderPanel, tutorial);
         pageController.MiddleDetailDismissed += OnMiddleDetailDismissed;
         folderPageController = pageController;

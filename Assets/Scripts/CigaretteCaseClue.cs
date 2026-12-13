@@ -41,6 +41,11 @@ public sealed class CigaretteCaseClue : MonoBehaviour
     private float turn;
     private float previousAngle;
     private bool hasAngle;
+    private bool playedTurnSound;
+    private AudioSource paperSound;
+    private AudioSource swipeSound;
+    private AudioSource turnSound;
+    private AudioSource toggleSound;
 
     internal Image FindOrCreateClosedCase(RectTransform levelRoot)
     {
@@ -55,11 +60,17 @@ public sealed class CigaretteCaseClue : MonoBehaviour
         return image;
     }
 
-    internal void Initialize(DragFoldItem item, Image largeCase, RectTransform desk, Action showClue)
+    internal void Initialize(DragFoldItem item, Image largeCase, RectTransform desk, Action showClue,
+        AudioSource returnSound, AudioSource calendarSwipeSound, AudioSource calendarTurnSound,
+        AudioSource caseSound)
     {
         caseImage = largeCase;
         lowerDesk = desk;
         onCaseOpened = showClue;
+        paperSound = returnSound;
+        swipeSound = calendarSwipeSound;
+        turnSound = calendarTurnSound;
+        toggleSound = caseSound;
 
         // While the case is being examined (opened until it is closed again)
         // the whole cigarette case cannot be dragged back above the fold.
@@ -151,6 +162,7 @@ public sealed class CigaretteCaseClue : MonoBehaviour
 
         if (step == PaperStep.Closed)
         {
+            toggleSound?.Play();
             step = PaperStep.Open;
             caseImage.sprite = caseWithNote;
             noteTab.gameObject.SetActive(true);
@@ -165,6 +177,7 @@ public sealed class CigaretteCaseClue : MonoBehaviour
 
     private void CloseCase()
     {
+        toggleSound?.Play();
         step = PaperStep.Closed;
         caseImage.sprite = closedCase;
         noteTab.gameObject.SetActive(false);
@@ -247,6 +260,7 @@ public sealed class CigaretteCaseClue : MonoBehaviour
         face.gameObject.SetActive(true);
         fold.gameObject.SetActive(false);
         swipeHint.gameObject.SetActive(false);
+        swipeSound?.Play();
         StartCoroutine(UnfoldCalendar());
     }
 
@@ -270,6 +284,7 @@ public sealed class CigaretteCaseClue : MonoBehaviour
 
         turn = 0f;
         hasAngle = false;
+        playedTurnSound = false;
         TrackTurn(pointer.pressPosition);
     }
 
@@ -298,6 +313,11 @@ public sealed class CigaretteCaseClue : MonoBehaviour
             {
                 turn += delta;
                 face.rectTransform.localRotation *= Quaternion.Euler(0f, 0f, delta);
+                if (!playedTurnSound && Mathf.Abs(turn) >= 8f)
+                {
+                    playedTurnSound = true;
+                    turnSound?.Play();
+                }
             }
         }
 
@@ -391,6 +411,7 @@ public sealed class CigaretteCaseClue : MonoBehaviour
     /// </summary>
     private void ReturnPaperToCase()
     {
+        paperSound?.Play();
         step = PaperStep.Returned;
         reveal.gameObject.SetActive(false);
         face.gameObject.SetActive(false);

@@ -15,6 +15,8 @@ internal sealed class FamilyPhotoClue : MonoBehaviour, IBeginDragHandler, IDragH
     private Sprite back;
     private NotebookPullHint hint;
     private Action onBack;
+    private AudioSource flipToFrontSound;
+    private AudioSource flipToBackSound;
     private Vector2 press;
     private Gesture gesture;
     private bool introRequested;
@@ -22,12 +24,15 @@ internal sealed class FamilyPhotoClue : MonoBehaviour, IBeginDragHandler, IDragH
     private bool isBack;
     private bool turning;
 
-    internal void Initialize(DragFoldItem item, RectTransform lowerDesk, Sprite reverse, Action<Action> showIntro, Action showBack)
+    internal void Initialize(DragFoldItem item, RectTransform lowerDesk, Sprite reverse,
+        Action<Action> showIntro, Action showBack, AudioSource toFrontSound, AudioSource toBackSound)
     {
         prop = item;
         desk = lowerDesk;
         back = reverse;
         onBack = showBack;
+        flipToFrontSound = toFrontSound;
+        flipToBackSound = toBackSound;
         Image host = item.LowerImage;
         front = host.sprite;
         host.rectTransform.sizeDelta = new Vector2(315f, 315f * front.rect.height / front.rect.width);
@@ -137,6 +142,7 @@ internal sealed class FamilyPhotoClue : MonoBehaviour, IBeginDragHandler, IDragH
     private IEnumerator TurnPhoto()
     {
         turning = true;
+        (isBack ? flipToFrontSound : flipToBackSound)?.Play();
         yield return DeskPropArt.Flip(artwork, isBack ? front : back);
         isBack = !isBack;
         turning = false;

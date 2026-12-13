@@ -64,6 +64,7 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
     private float pulseStartedAt;
     private RectTransform middleTarget;
     private DialogueAdvancePrompt advancePrompt;
+    private DialogueTypingAudio typingAudio;
     internal bool IsDialogueVisible => dialogueBox.activeInHierarchy;
 
     public bool CanToggleCamera =>
@@ -392,7 +393,10 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
     private void SetDialogueVisible(bool visible)
     {
         if (!visible)
+        {
             advancePrompt?.Show(false);
+            typingAudio?.End(this);
+        }
         dialogueBox.SetActive(visible);
         portraitBox.SetActive(visible);
         if (visible)
@@ -408,7 +412,13 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         visibleCharacters = 0;
         subtitle.text = string.Empty;
         TutorialInputShield.Show(ref inputShield, transform);
+        typingAudio ??= DialogueTypingAudio.Find(this);
+        typingAudio?.End(this);
+        if (dialogueBox.activeInHierarchy)
+            typingAudio?.Begin(this, line);
     }
+
+    private void OnDisable() => typingAudio?.End(this);
 
     private void UpdateTyping()
     {
@@ -423,6 +433,8 @@ public sealed class TutorialDialogueIntro : MonoBehaviour
         {
             visibleCharacters = count;
             subtitle.text = line.Substring(0, count);
+            if (count == line.Length)
+                typingAudio?.End(this);
         }
     }
 }

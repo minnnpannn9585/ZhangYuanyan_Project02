@@ -27,6 +27,7 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
     internal bool HasMoved => hasDragged;
 
     public event Action DraggedBelowFold;
+    internal event Action DraggedAboveFold;
     internal Image LowerImage => cloneImage;
     internal bool IsBelowFold => canvasRect.InverseTransformPoint(propRect.position).y < dividerCanvasY;
     /// <summary>
@@ -122,12 +123,12 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         clone.SetActive(false);
     }
 
-    public void AddCounterfeitPenLight(Action onLit)
+    public void AddCounterfeitPenLight(Action onLit, AudioSource toggleSound = null)
     {
         if (cloneRect != null)
         {
             var light = cloneRect.gameObject.AddComponent<CounterfeitPenLight>();
-            light.Initialize(onLit);
+            light.Initialize(onLit, toggleSound);
             SaveClue = saved => saved.step = light.IsLit ? 1 : 0;
             RestoreClue = saved => light.IsLit = saved.step == 1 && IsBelowFold;
         }
@@ -182,6 +183,8 @@ public class DragFoldItem : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
             propRect.position = canvasRect.TransformPoint(position);
             if (previousY >= dividerCanvasY && position.y < dividerCanvasY)
                 DraggedBelowFold?.Invoke();
+            else if (previousY < dividerCanvasY && position.y >= dividerCanvasY)
+                DraggedAboveFold?.Invoke();
         }
     }
 

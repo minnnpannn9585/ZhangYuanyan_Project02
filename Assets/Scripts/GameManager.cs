@@ -11,6 +11,9 @@ public class GameManager : MonoBehaviour
     [Header("Level Select")]
     [SerializeField] private GameObject levelSelectCanvas;
     [SerializeField] private TransitionImage transitionImage;
+    [SerializeField] private Graphic backIcon;
+    [SerializeField] private Graphic backLabel;
+    [SerializeField] private AudioSource backSound;
 
     [Header("Scenes")]
     [SerializeField] private string level1SceneName = LevelProgress.Level1SceneName;
@@ -38,6 +41,30 @@ public class GameManager : MonoBehaviour
     private void Start()
     {
         RefreshLevelSelect();
+        BindBack(backIcon);
+        BindBack(backLabel);
+    }
+
+    private void BindBack(Graphic graphic)
+    {
+        if (graphic == null)
+            return;
+
+        Button button = graphic.GetComponent<Button>();
+        if (button == null)
+            button = graphic.gameObject.AddComponent<Button>();
+        button.targetGraphic = graphic;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        button.onClick.AddListener(ReturnToMenu);
+    }
+
+    private void ReturnToMenu()
+    {
+        if (isLeavingLevelSelect || !SceneFade.TryLoadScene(StartMenu.MenuSceneName, 0.65f, 0.5f))
+            return;
+
+        backSound?.Play();
+        isLeavingLevelSelect = true;
     }
 
     public void RefreshLevelSelect()

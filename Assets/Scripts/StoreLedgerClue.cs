@@ -37,6 +37,10 @@ internal sealed class StoreLedgerClue : MonoBehaviour
     private Vector2 pieceOffset;
     private Vector2 pieceDragStart;
     private Image movingPiece;
+    private AudioSource moveSound;
+    private AudioSource openSound;
+    private AudioSource closeSound;
+    private bool playedMoveSound;
     private bool photoClipped;
     private bool photoExamined;
     private bool rightPageExamined;
@@ -47,7 +51,8 @@ internal sealed class StoreLedgerClue : MonoBehaviour
     private readonly Queue<Dialogue> pendingDialogue = new Queue<Dialogue>();
 
     internal void Initialize(DragFoldItem ledgerItem, RectTransform lowerDesk, Image openBook,
-        Image application, Image vanPicture, Action<Dialogue> showDialogue)
+        Image application, Image vanPicture, Action<Dialogue> showDialogue, AudioSource documentsSound,
+        AudioSource ledgerOpenSound, AudioSource ledgerCloseSound)
     {
         item = ledgerItem;
         desk = lowerDesk;
@@ -56,6 +61,9 @@ internal sealed class StoreLedgerClue : MonoBehaviour
         form = application;
         photo = vanPicture;
         playDialogue = showDialogue;
+        moveSound = documentsSound;
+        openSound = ledgerOpenSound;
+        closeSound = ledgerCloseSound;
         item.MovementLocked = () => state != BookState.Closed;
         item.KeepLowerImageBelowDividerWhileLocked = true;
 
@@ -202,6 +210,7 @@ internal sealed class StoreLedgerClue : MonoBehaviour
     private IEnumerator FlipBook(bool opening)
     {
         state = BookState.Turning;
+        (opening ? openSound : closeSound)?.Play();
         spreadGroup.blocksRaycasts = false;
         coverGroup.blocksRaycasts = false;
         form.gameObject.SetActive(false);
@@ -329,6 +338,7 @@ internal sealed class StoreLedgerClue : MonoBehaviour
             if (state != BookState.Open || !IsLeft(pointer))
                 return;
             movingPiece = piece;
+            playedMoveSound = false;
             pieceDragStart = piece.rectTransform.anchoredPosition;
             pieceOffset = pieceDragStart - DeskPoint(pointer.pressPosition, pointer.pressEventCamera);
         });
@@ -359,6 +369,11 @@ internal sealed class StoreLedgerClue : MonoBehaviour
         rect.anchoredPosition = ClampToDesk(DeskPoint(pointer.position, pointer.pressEventCamera) + pieceOffset,
             rect.rect.size * 0.5f);
         bool moved = (rect.anchoredPosition - pieceDragStart).sqrMagnitude >= 1f;
+        if (moved && !playedMoveSound)
+        {
+            playedMoveSound = true;
+            moveSound?.Play();
+        }
         if (piece == photo)
         {
             if (moved && formMoved && !photoExamined)

@@ -15,15 +15,17 @@ internal sealed class FoldingKnifeClue : MonoBehaviour
     private Sprite opened;
     private Sprite bladeCrop;
     private Action onOpened;
+    private AudioSource toggleSound;
     private bool isOpen;
     private bool turning;
 
-    internal void Initialize(DragFoldItem item, Sprite openSprite, Action showClue)
+    internal void Initialize(DragFoldItem item, Sprite openSprite, Action showClue, AudioSource bladeSound)
     {
         host = item.LowerImage;
         closed = host.sprite;
         opened = openSprite;
         onOpened = showClue;
+        toggleSound = bladeSound;
         float height = host.rectTransform.rect.height;
         host.rectTransform.sizeDelta = new Vector2(height * closed.rect.width / closed.rect.height, height);
         DeskPropArt.HitArea(host, ClosedArt);
@@ -53,6 +55,7 @@ internal sealed class FoldingKnifeClue : MonoBehaviour
     private IEnumerator TurnBlade(bool opening)
     {
         turning = true;
+        toggleSound?.Play();
         artwork.sprite = closed;
         blade.gameObject.SetActive(true);
         const float duration = 0.26f;
