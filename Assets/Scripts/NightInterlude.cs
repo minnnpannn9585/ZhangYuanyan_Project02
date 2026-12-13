@@ -18,6 +18,7 @@ internal sealed class NightInterlude : MonoBehaviour
     private const float WordExit = 1.34f;
     private const float WordStagger = 0.068f;
     private const float ExitStagger = 0.085f;
+    private const float LineGapSeconds = 2f;
     private static readonly Color Ink = Color.white;
     private static readonly Color BackInk = new Color(0.50f, 0.51f, 0.53f);
 
@@ -33,11 +34,11 @@ internal sealed class NightInterlude : MonoBehaviour
 
         yield return new WaitForSecondsRealtime(0.35f);
         yield return PlayWords(firstLine, 1.6f);
-        yield return new WaitForSecondsRealtime(2f);
+        yield return new WaitForSecondsRealtime(LineGapSeconds);
         yield return PlayWords(secondLine, 2f);
-        yield return new WaitForSecondsRealtime(2f);
+        yield return new WaitForSecondsRealtime(LineGapSeconds);
         yield return PlayWords(thirdLine, 1.35f);
-        yield return new WaitForSecondsRealtime(3.5f);
+        yield return new WaitForSecondsRealtime(3f);
 
         Text day = CreateText(nextDay, transform);
         day.rectTransform.sizeDelta = new Vector2(day.preferredWidth + 4f, fontSize * 1.5f);

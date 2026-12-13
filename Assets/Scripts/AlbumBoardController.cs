@@ -215,6 +215,7 @@ public sealed partial class AlbumBoardController : MonoBehaviour
         labelRect.anchorMax = new Vector2(0.93f, 0.65f);
         labelRect.offsetMin = labelRect.offsetMax = Vector2.zero;
         label.text = "Confirm";
+        label.color = Color.white;
         label.raycastTarget = false;
         confirmButton.gameObject.SetActive(false);
     }

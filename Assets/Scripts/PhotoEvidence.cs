@@ -25,10 +25,18 @@ internal sealed class PhotoEvidence
     internal const string RightLedgerEntry = "June 15";
     internal const string PaidMark = "Paid mark";
     internal const string CertificateBirthDate = "Date of birth";
+    private const string ElectricianHandbook = "Electrician’s Handbook";
     private const int MaskSize = 96;
     private static readonly Dictionary<Texture2D, Color32[]> AlphaMasks = new Dictionary<Texture2D, Color32[]>();
 
     internal bool HasClue(int level, string clue) => Level == level && Clues != null && Clues.Contains(clue);
+
+    internal void UpdateSavedObjectNames()
+    {
+        int oldName = Objects?.IndexOf("Hospital Workbook") ?? -1;
+        if (oldName >= 0)
+            Objects[oldName] = ElectricianHandbook;
+    }
 
     internal static PhotoEvidence Identify(int level, Rect frame, List<Image> images)
     {
@@ -210,7 +218,7 @@ internal sealed class PhotoEvidence
         string name = sprite + " " + objectName;
         if (name.Contains("合照")) return FamilyPhoto;
         if (name.Contains("对讲机")) return "Walkie-Talkie";
-        if (name.Contains("医院牛皮工作册")) return "Hospital Workbook";
+        if (name.Contains("医院牛皮工作册")) return ElectricianHandbook;
         if (name.Contains("牛皮纸笔记本")) return "Kraft-Paper Notebook";
         if (name.Contains("毛巾") || sprite.StartsWith("Stage1Towel", StringComparison.Ordinal)) return "Towel";
         if (name.Contains("记号笔")) return "Marker";

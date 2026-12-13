@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 internal sealed class EndingTimeline : MonoBehaviour
@@ -69,65 +70,65 @@ internal sealed class EndingTimeline : MonoBehaviour
     private static readonly Caption[][] Script =
     {
         new Caption[] {
-            new Caption("March 1995\nI was born in a mountain valley. My parents were farmers.", 1),
-            "I had two older sisters.",
+            new Caption("March 1995\nI was born in a valley in the mountains. My parents were farmers. I had two older sisters.", 1),
             new Caption("No one came to see me when I was born. Mom brought me home.", 2),
             "She said...",
-            "“As long as we're all together, there's still hope.”",
+            "“As long as we still have each other, there's hope.”",
             new Caption("Hope?", fadeOnly: true)
         },
         new Caption[] {
             new Caption("June 1995\nDad went to the tavern for a drink. He'd had too much by the time the owner pressured him into gambling.", 3),
-            "They accused him of cheating. He hadn't cheated, and he'd already lost every yuan he had.",
-            "Everyone there was with the owner. The owner made Dad write an IOU.",
+            "They falsely accused him of cheating. He lost every yuan he had.",
+            "The owner demanded an IOU.",
             "He was scared. So he signed.",
             "Then they threw him out.",
-            "By the time he sobered up at home, he was terrified. He knew the owner was a thug. If he didn't pay, the man would break his legs. He'd never be able to work again...",
+            "Dad sobered up at home, and panic set in. He knew the tavern owner was a thug. If he didn't pay up, they'd cripple him.",
             "What would happen to his family? Who'd do the work? Who'd feed us?",
-            "And he'd signed his name...",
-            "When he told Mom, she was furious. But she still told him the same thing.",
-            "“As long as we're all together, there's still hope.”",
-            "He looked at me, bundled up and fast asleep beside her.",
-            "And that's when he came up with a plan.",
-            "A plan for a girl who was only three months old."
+            "When he told Mom, she was furious. She still said the same thing.",
+            "“As long as we still have each other, there's hope.”",
+            "But Dad was already thinking about the baby girl, still asleep in her blankets...",
+            "He had a plan for her. She was only three months old."
         },
         new Caption[] {
-            "June 14, 1995\nHe got in touch with the nurse who delivered me. She was already in the business of selling children. She found someone to drive me and a couple willing to buy me. They became my adoptive parents.",
-            "Then the nurse changed my record. She made up a story about how I'd caught a chill at home and died."
+            "June 14, 1995\nDad called the nurse who'd delivered me. She was already selling children. She lined up a driver and a couple to buy me. They became my adoptive parents. Then she quietly changed my birth record and got away with a ridiculous lie."
         },
         new Caption[] {
-            "The owner of the van service agreed to drive me. He charged six hundred yuan for the trip.",
-            "He said it wasn't much for the risk he was taking. If anything went wrong, he'd be finished too.",
+            "The owner of the van service was in charge of getting me there. That's what the 600 yuan was for.",
+            "At first, he said the money wasn't enough to take on that kind of risk. If anything went wrong, he'd be finished too.",
             new Caption("Night of June 15, 1995\nThey went through with it.", 6),
             "They took me to the old waterworks dormitory. My adoptive parents were waiting there.",
-            "Twelve hundred yuan. That was my price.",
-            "Mom said I always cried in the hours before dawn. My adoptive mother used to tell me the same thing. That night, Mom didn't hear me. She switched on the light and found the bed empty.",
-            "Dad pushed the door open. He just stood there, looking at her with this vacant stare.",
-            "Mom understood. She'd never stood up to him before. That night, she slapped him for the first time."
+            "1,200 yuan. That was my price."
         },
         new Caption[] {
-            "2008\nThat was the year of the crackdown on child trafficking. The man who drove me got scared and filed to scrap the van. It didn't even look that old."
+            "2008\nA nationwide crackdown on the trafficking of women and children began.",
+            "The owner of the van service got scared and applied to have the van scrapped. It didn't even look that old.",
+            "His son was the one who came to the police station for the bag.",
+            "That night in 1995, Mom never heard the crying she'd grown used to before dawn. All she saw was...",
+            "Dad pushing open the door. He stood there, staring at her with empty eyes.",
+            "Mom understood everything.",
+            "She'd never stood up to him before. That night, she slapped him for the first time."
         },
         new Caption[] {
-            new Caption("Mom said a new official came to the village later on. She helped people find work and learn a trade.", 4)
+            new Caption("Mom said a new official came to the village later on. She helped people find work and learn new trades.", 4)
         },
         new Caption[] {
-            "Mom learned to make tofu. She could finally earn a bit more on her own. Things started looking up.",
-            "Dad still drank. Mom said he'd settled down some by then. Maybe he felt guilty. He helped her out at the tofu shop."
+            "The family started making tofu and finally earned a little more. Life got easier.",
+            "Dad still drank, though he'd settled down a lot. He helped out at the tofu shop."
         },
         new Caption[] {
-            new Caption("Once Mom was earning her own money, she went from place to place asking about me. I'd been right there in a nearby city all along. By then, she and my adoptive mother knew about each other.", 7)
+            new Caption("Once things got a little better at home, Mom had money of her own. She went from place to place, asking where I was and how I was doing.", 7)
         },
         new Caption[] {
-            "So all those years, she knew where I was. She just never came to see me."
+            "She found out I'd been sold to a family in a nearby city. She and my adoptive mother learned about each other."
         },
         new Caption[] {
+            "All those years, she knew about me. She just never came to see me.",
             "She never told me the truth.",
             "Until today..."
         },
         new Caption[] {
             new Caption("Oh, and they had a son later. He was the boy who came to the station with her.", StationBackground),
-            "Yeah... he has my eyes."
+            "His eyes look just like mine..."
         }
     };
 
@@ -204,7 +205,7 @@ internal sealed class EndingTimeline : MonoBehaviour
                 Caption caption = captions[j];
                 if (j > 0)
                     ShowBackground(caption.Background);
-                if (beat.Drawing != null && j == (last ? 1 : 0))
+                if (beat.Drawing != null && j == 0)
                 {
                     if (last)
                     {
@@ -240,7 +241,8 @@ internal sealed class EndingTimeline : MonoBehaviour
                     room.sprite = station;
                     room.preserveAspect = true;
                     room.enabled = station != null;
-                    yield return EndingBlink.Play(stage, room);
+                    yield return EndingBlink.Play(stage, room,
+                        () => SceneMusic.FadeOutForExit(1.55f, closingTalkScene));
                     EndingBlink.LoadAfterOpening(closingTalkScene);
                 }
                 else
@@ -820,7 +822,7 @@ internal sealed class EndingBlink : MaskableGraphic
     internal static void LoadAfterOpening(string scene)
     {
         openedForScene = scene;
-        SceneFade.LoadScene(scene, 0f, 0f);
+        SceneManager.LoadScene(scene);
     }
 
     internal static bool ConsumeOpening(string scene)
@@ -837,7 +839,7 @@ internal sealed class EndingBlink : MaskableGraphic
         SetVerticesDirty();
     }
 
-    internal static IEnumerator Play(RectTransform canvas, Image room)
+    internal static IEnumerator Play(RectTransform canvas, Image room, Action onFinalOpening = null)
     {
         var overlay = new GameObject("First-person eyelids", typeof(RectTransform), typeof(CanvasRenderer), typeof(EndingBlink));
         var rect = (RectTransform)overlay.transform;
@@ -860,6 +862,7 @@ internal sealed class EndingBlink : MaskableGraphic
         yield return new WaitForSecondsRealtime(0.39f);
         yield return lids.Move(0.91f, 0f, 0.30f, 3.4f, 3.2f);
         yield return new WaitForSecondsRealtime(0.08f);
+        onFinalOpening?.Invoke();
         yield return lids.Move(0f, 1f, 1.16f, 3.2f, 1.4f);
         yield return lids.Move(1f, 1f, 0.42f, 1.4f, 0f);
         yield return new WaitForSecondsRealtime(0.14f);

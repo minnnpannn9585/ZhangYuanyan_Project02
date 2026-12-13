@@ -24,6 +24,8 @@ public class CutsceneController : MonoBehaviour
     [SerializeField] private float fadeDuration = 0.6f;
     [SerializeField] private string nextSceneName = LevelProgress.LevelSelectSceneName;
     [SerializeField] private AudioSource backSound;
+    [SerializeField] private AudioSource hospitalAmbience;
+    [SerializeField] private AudioSource childrenAmbience;
     [SerializeField] private CutsceneStep[] steps = Array.Empty<CutsceneStep>();
 
     private readonly Dictionary<Image, float> imageTargetAlphas = new Dictionary<Image, float>();
@@ -31,6 +33,10 @@ public class CutsceneController : MonoBehaviour
     private bool isTransitioning;
     private bool hasFinished;
     private RectTransform backButtonRect;
+    private AudioSource activeAmbience;
+    private Coroutine ambienceFade;
+    private float hospitalEnvelope;
+    private float childrenEnvelope;
 
     private void Awake()
     {
@@ -79,7 +85,10 @@ public class CutsceneController : MonoBehaviour
         {
             hasFinished = SceneFade.TryLoadScene(StartMenu.MenuSceneName, 0.25f, 0.25f);
             if (hasFinished)
+            {
                 backSound?.Play();
+                SetAmbience(null);
+            }
         }
     }
 
@@ -130,6 +139,7 @@ public class CutsceneController : MonoBehaviour
         isTransitioning = true;
         currentStepIndex = stepIndex;
         CutsceneStep step = steps[stepIndex];
+        SetAmbience(stepIndex < 4 ? hospitalAmbience : stepIndex < 7 ? childrenAmbience : null);
 
         if (dialogueText != null && dialogueText.color.a > 0.01f)
         {
@@ -176,6 +186,70 @@ public class CutsceneController : MonoBehaviour
         }
 
         hasFinished = SceneFade.TryLoadScene(targetScene, 0.8f, 1.2f);
+        if (hasFinished)
+            SetAmbience(null);
+    }
+
+    private void SetAmbience(AudioSource next)
+    {
+        if (activeAmbience == next)
+            return;
+
+        activeAmbience = next;
+        if (ambienceFade != null)
+            StopCoroutine(ambienceFade);
+        if (next != null && next.clip != null && !next.isPlaying)
+        {
+            SceneAudioLevels.SetEnvelope(next, 0f);
+            next.Play();
+        }
+        ambienceFade = StartCoroutine(FadeAmbience(next));
+    }
+
+    private IEnumerator FadeAmbience(AudioSource next)
+    {
+        const float duration = 0.45f;
+        float hospitalStart = hospitalEnvelope;
+        float childrenStart = childrenEnvelope;
+        float hospitalTarget = next != null && next == hospitalAmbience ? 1f : 0f;
+        float childrenTarget = next != null && next == childrenAmbience ? 1f : 0f;
+        float start = Time.unscaledTime;
+        while (Time.unscaledTime - start < duration)
+        {
+            float t = (Time.unscaledTime - start) / duration;
+            ApplyAmbience(Mathf.SmoothStep(hospitalStart, hospitalTarget, t),
+                Mathf.SmoothStep(childrenStart, childrenTarget, t));
+            yield return null;
+        }
+        ApplyAmbience(hospitalTarget, childrenTarget);
+        if (hospitalTarget == 0f && hospitalAmbience != null)
+            hospitalAmbience.Stop();
+        if (childrenTarget == 0f && childrenAmbience != null)
+            childrenAmbience.Stop();
+        ambienceFade = null;
+    }
+
+    private void ApplyAmbience(float hospitalGain, float childrenGain)
+    {
+        hospitalEnvelope = hospitalGain;
+        childrenEnvelope = childrenGain;
+        SceneAudioLevels.SetEnvelope(hospitalAmbience, hospitalEnvelope);
+        SceneAudioLevels.SetEnvelope(childrenAmbience, childrenEnvelope);
+    }
+
+    private void OnDisable()
+    {
+        if (ambienceFade != null)
+        {
+            StopCoroutine(ambienceFade);
+            ambienceFade = null;
+        }
+        activeAmbience = null;
+        if (hospitalAmbience != null)
+            hospitalAmbience.Stop();
+        if (childrenAmbience != null)
+            childrenAmbience.Stop();
+        ApplyAmbience(0f, 0f);
     }
 
     private void AutoAssignReferences()

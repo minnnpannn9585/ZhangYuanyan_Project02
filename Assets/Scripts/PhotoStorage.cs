@@ -61,7 +61,12 @@ public static class PhotoStorage
         try
         {
             string metadata = path + ".json";
-            return File.Exists(metadata) ? JsonUtility.FromJson<PhotoEvidence>(File.ReadAllText(metadata)) : null;
+            if (!File.Exists(metadata))
+                return null;
+
+            var evidence = JsonUtility.FromJson<PhotoEvidence>(File.ReadAllText(metadata));
+            evidence?.UpdateSavedObjectNames();
+            return evidence;
         }
         catch (Exception exception)
         {

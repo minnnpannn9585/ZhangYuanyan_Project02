@@ -28,6 +28,7 @@ public class CameraPhotoController : MonoBehaviour
     private RectTransform window;
     private RectTransform zoomRoot;
     private Image frameArtwork;
+    private CameraShutterGraphic shutterArtwork;
     private CanvasGroup sideControls;
     private float zoom;
     private Vector2 focus;
@@ -111,13 +112,14 @@ public class CameraPhotoController : MonoBehaviour
     private void CreateShutter(RectTransform frame)
     {
         RectTransform rect = CreateRect("Camera Shutter", frame);
-        rect.anchorMin = rect.anchorMax = new Vector2(0.516f, 0.073f);
+        // Center the shutter in the black strip between the exposure readouts.
+        rect.anchorMin = rect.anchorMax = new Vector2(0.516f, WindowMin.y * 0.5f);
         rect.anchoredPosition = Vector2.zero;
-        rect.sizeDelta = new Vector2(120f, 49f);
-        var artwork = rect.gameObject.AddComponent<CameraShutterGraphic>();
-        artwork.color = Color.white;
+        rect.sizeDelta = Vector2.one * 104f;
+        shutterArtwork = rect.gameObject.AddComponent<CameraShutterGraphic>();
+        shutterArtwork.color = Color.white;
         var button = rect.gameObject.AddComponent<Button>();
-        button.targetGraphic = artwork;
+        button.targetGraphic = shutterArtwork;
         button.navigation = new Navigation { mode = Navigation.Mode.None };
         button.onClick.AddListener(TakePhoto);
     }
@@ -338,6 +340,7 @@ public class CameraPhotoController : MonoBehaviour
     {
         isCapturing = true;
         frameArtwork.enabled = false;
+        shutterArtwork.enabled = false;
         cameraIcon.enabled = false;
         sideControls.alpha = 0f;
         Texture2D photo = null;
@@ -374,6 +377,7 @@ public class CameraPhotoController : MonoBehaviour
             if (photo != null)
                 Destroy(photo);
             frameArtwork.enabled = true;
+            shutterArtwork.enabled = true;
             cameraIcon.enabled = true;
             sideControls.alpha = 1f;
             isCapturing = false;
@@ -387,33 +391,29 @@ internal sealed class CameraShutterGraphic : MaskableGraphic
     protected override void OnPopulateMesh(VertexHelper mesh)
     {
         mesh.Clear();
-        Rect outer = GetPixelAdjustedRect();
-        Color32 ink = new Color32(36, 32, 31, 255);
-        RoundedRect(mesh, outer, 8f, color);
-        Vector2 center = outer.center;
-        RoundedRect(mesh, new Rect(center.x - 16f, center.y - 10f, 32f, 20f), 3f, ink);
-        RoundedRect(mesh, new Rect(center.x - 8f, center.y + 6f, 14f, 8f), 2f, ink);
-        RoundedRect(mesh, new Rect(center.x - 6.5f, center.y - 6.5f, 13f, 13f), 6.5f, color);
-        RoundedRect(mesh, new Rect(center.x - 4f, center.y - 4f, 8f, 8f), 4f, ink);
-    }
+        Rect bounds = GetPixelAdjustedRect();
+        const int segments = 64;
+        float outerRadius = Mathf.Min(bounds.width, bounds.height) * (48f / 104f);
+        float rimRadius = outerRadius * (44.5f / 48f);
+        float discRadius = outerRadius * (35f / 48f);
+        Color32 tint = color;
 
-    private static void RoundedRect(VertexHelper mesh, Rect bounds, float radius, Color32 tint)
-    {
-        const int arcSegments = 5;
-        int start = mesh.currentVertCount;
         mesh.AddVert(bounds.center, tint, Vector2.zero);
-        for (int corner = 0; corner < 4; corner++)
+        for (int i = 0; i < segments; i++)
         {
-            Vector2 center = new Vector2(corner < 2 ? bounds.xMax - radius : bounds.xMin + radius,
-                corner == 1 || corner == 2 ? bounds.yMax - radius : bounds.yMin + radius);
-            for (int segment = 0; segment <= arcSegments; segment++)
-            {
-                float angle = (-90f + 90f * (corner + segment / (float)arcSegments)) * Mathf.Deg2Rad;
-                mesh.AddVert(center + radius * new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)), tint, Vector2.zero);
-            }
+            float angle = 2f * Mathf.PI * i / segments;
+            Vector2 ray = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+            mesh.AddVert(bounds.center + ray * discRadius, tint, Vector2.zero);
+            mesh.AddVert(bounds.center + ray * rimRadius, tint, Vector2.zero);
+            mesh.AddVert(bounds.center + ray * outerRadius, tint, Vector2.zero);
         }
-        const int count = 4 * (arcSegments + 1);
-        for (int i = 0; i < count; i++)
-            mesh.AddTriangle(start, start + 1 + i, start + 1 + (i + 1) % count);
+        for (int i = 0; i < segments; i++)
+        {
+            int current = 1 + i * 3;
+            int next = 1 + ((i + 1) % segments) * 3;
+            mesh.AddTriangle(0, current, next);
+            mesh.AddTriangle(current + 1, current + 2, next + 2);
+            mesh.AddTriangle(current + 1, next + 2, next + 1);
+        }
     }
 }

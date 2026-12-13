@@ -178,6 +178,13 @@ public class TalkSceneController : MonoBehaviour
         if (!EndingBlink.ConsumeOpening(gameObject.scene.name))
             yield return EndingBlink.Play((RectTransform)transform, backgroundImage);
 
+        Image portrait = FindCharacterImage(firstLine.character);
+        if (portrait != null)
+        {
+            SetCharacter(firstLine.character, portrait, 0f);
+            yield return FadeOpacity(portrait, 0f, 1f, characterFadeDuration);
+        }
+
         CanvasGroup box = firstPersonOpeningDialogueBox.GetComponent<CanvasGroup>();
         if (box == null)
             box = firstPersonOpeningDialogueBox.AddComponent<CanvasGroup>();
@@ -190,13 +197,6 @@ public class TalkSceneController : MonoBehaviour
             yield return null;
         }
         box.alpha = 1f;
-
-        Image portrait = FindCharacterImage(firstLine.character);
-        if (portrait != null)
-        {
-            SetCharacter(firstLine.character, portrait, 0f);
-            yield return FadeOpacity(portrait, 0f, 1f, characterFadeDuration);
-        }
 
         yield return new WaitForSecondsRealtime(0.10f);
         ApplyLineContent(firstLine, easeInTyping: true);
