@@ -216,8 +216,8 @@ public class FolderPageController : MonoBehaviour
         RectTransform detailCanvasRect = canvasObject.GetComponent<RectTransform>();
         Vector3[] copyCorners = new Vector3[4];
         copyRect.GetWorldCorners(copyCorners);
-        Vector3 closeWorld = copyCorners[2] + new Vector3(-18f, -18f, 0f);
-        closeRect.anchoredPosition = detailCanvasRect.InverseTransformPoint(closeWorld);
+        Vector2 paperTopRight = detailCanvasRect.InverseTransformPoint(copyCorners[2]);
+        closeRect.anchoredPosition = paperTopRight + new Vector2(-3f, 32f);
 
         Image closeImage = closeObject.GetComponent<Image>();
         closeImage.color = Color.white;

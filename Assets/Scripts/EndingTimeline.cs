@@ -159,11 +159,14 @@ internal sealed class EndingTimeline : MonoBehaviour
     private Image standbyBackdrop;
     private Material foldedCalendarMaterial;
     private Sprite softDot;
+    private EndingEvidenceInteraction evidenceInteraction;
     private readonly List<Sprite> croppedClues = new List<Sprite>();
 
     private IEnumerator Start()
     {
         BuildStage();
+        evidenceInteraction = gameObject.AddComponent<EndingEvidenceInteraction>();
+        evidenceInteraction.Initialize(stage);
         var beats = new[] {
             CreateBeat(new Vector2(0, 0), false, familyPhoto),
             CreateDebtBeat(),
@@ -191,14 +194,11 @@ internal sealed class EndingTimeline : MonoBehaviour
             Beat beat = beats[i];
             Caption[] captions = Script[i];
             ShowBackground(captions[0].Background);
-            yield return Reveal(beat, last);
+            yield return Reveal(beat, last, i == 0);
             if (beat.Opened != null)
                 yield return UnfoldEvidence(beat);
-            if (beat.Portrait != null && locketBack != null)
-            {
-                yield return new WaitForSecondsRealtime(0.35f);
-                yield return DeskPropArt.Flip(beat.Portrait, CropClue(locketBack, LocketPortraitCrop));
-            }
+            if (i == 0)
+                yield return evidenceInteraction.StageFamily(familyPhoto, beat.Evidence);
             Coroutine illustrationMotion = null;
             for (int j = 0; j < captions.Length; j++)
             {
@@ -220,6 +220,9 @@ internal sealed class EndingTimeline : MonoBehaviour
                 Vector2 wind = CaptionWinds[i % CaptionWinds.Length];
                 Vector2 exit = new Vector2(-wind.x, Mathf.Abs(wind.y) + 0.42f);
                 yield return PlayCaption(caption, beat.SubtitleX, wind, exit, i == 0);
+                IEnumerator interaction = InteractionAfterCaption(i, j, beat);
+                if (interaction != null)
+                    yield return interaction;
             }
             if (illustrationMotion != null)
                 yield return illustrationMotion;
@@ -250,6 +253,28 @@ internal sealed class EndingTimeline : MonoBehaviour
             }
             if (!last)
                 yield return new WaitForSecondsRealtime(0.4f);
+        }
+    }
+
+    private IEnumerator InteractionAfterCaption(int beatIndex, int captionIndex, Beat beat)
+    {
+        switch (beatIndex)
+        {
+            case 0 when captionIndex == 0:
+                return evidenceInteraction.Family(beat.Evidence);
+            case 1 when captionIndex == 2:
+                return evidenceInteraction.Debt(debtNote, foldedCalendar, beat.Evidence);
+            case 2 when captionIndex == 0:
+                return evidenceInteraction.Certificate(deathCertificate, beat.Evidence);
+            case 3 when captionIndex == 0:
+                return evidenceInteraction.Ledger(openLedger, beat.Evidence);
+            case 4 when captionIndex == 0:
+                return evidenceInteraction.Newspaper(newspaper, beat.Evidence);
+            case 8 when captionIndex == 0 && beat.Portrait != null && locketBack != null:
+                return evidenceInteraction.Locket(beat.Portrait.sprite, CropClue(locketBack, LocketPortraitCrop),
+                    beat.Portrait, beat.Evidence);
+            default:
+                return null;
         }
     }
 
@@ -552,7 +577,7 @@ internal sealed class EndingTimeline : MonoBehaviour
         line.Commit(route);
     }
 
-    private IEnumerator Reveal(Beat beat, bool last)
+    private IEnumerator Reveal(Beat beat, bool last, bool splitPhoto)
     {
         yield return new WaitForSecondsRealtime(0.12f);
         Image[] motes = beat.Dust == null ? Array.Empty<Image>() : new Image[22];
@@ -566,7 +591,7 @@ internal sealed class EndingTimeline : MonoBehaviour
             float reveal = Mathf.SmoothStep(0f, 1f, t);
             float shine = 0.75f + 0.25f * Mathf.Sin(t * Mathf.PI);
             SetMarker(beat, shine, beat.Evidence != null || beat.Drawing != null ? 1f - reveal : 1f);
-            if (beat.Evidence != null)
+            if (beat.Evidence != null && !splitPhoto)
                 beat.Evidence.alpha = reveal;
             for (int i = 0; i < motes.Length; i++)
             {
