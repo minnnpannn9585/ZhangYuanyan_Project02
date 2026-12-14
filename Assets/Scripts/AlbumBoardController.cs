@@ -168,21 +168,6 @@ public sealed partial class AlbumBoardController : MonoBehaviour
         canvas.Find("delete")?.gameObject.SetActive(false);
         canvas.Find("select")?.gameObject.SetActive(false);
         canvas.Find("ESC")?.gameObject.SetActive(false);
-
-        Sprite artwork = Resources.Load<Sprite>("AlbumDisplayBoardIcon");
-        if (artwork != null)
-            boardIcon.sprite = artwork;
-
-        RectTransform icon = boardIcon.rectTransform;
-        icon.anchorMin = icon.anchorMax = new Vector2(0.875f, 1f);
-        icon.anchoredPosition = new Vector2(0f, -49f);
-        icon.sizeDelta = new Vector2(94f, 70f);
-        boardIcon.preserveAspect = true;
-        Text label = CreateGuideText(icon, "BOARD", new Vector2(88f, 23f), new Vector2(0f, -22f), 21);
-        label.fontStyle = FontStyle.Bold;
-
-        var tipRect = (RectTransform)tip.transform;
-        tipRect.anchorMin = tipRect.anchorMax = icon.anchorMin;
     }
 
     private void CreateConfirmButton()

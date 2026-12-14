@@ -6,6 +6,8 @@ public sealed class TutorialTip : MonoBehaviour
     private const float CycleSeconds = 1.65f;
     private const float BumpSeconds = 0.7f;
 
+    [SerializeField] private Vector2 upperRightOffset = new Vector2(40f, 43f);
+
     private RectTransform rect;
     private Vector3 baseScale;
     private float shownAt;
@@ -36,7 +38,7 @@ public sealed class TutorialTip : MonoBehaviour
     public void ShowAtUpperRight(RectTransform icon)
     {
         gameObject.SetActive(true);
-        rect.position = icon.position + rect.parent.TransformVector(new Vector3(40f, 43f, 0f));
+        rect.position = icon.position + rect.parent.TransformVector(upperRightOffset);
         rect.localScale = baseScale;
         rect.SetAsLastSibling();
         shownAt = Time.unscaledTime;

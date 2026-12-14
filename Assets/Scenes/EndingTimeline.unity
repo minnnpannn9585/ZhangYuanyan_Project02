@@ -230,6 +230,7 @@ MonoBehaviour:
   openLedger: {fileID: 21300000, guid: 05b743e9ba5570b44a50c95dd7055c3f, type: 3}
   vanScrapForm: {fileID: 21300000, guid: 510ac9936153b8945891c730dd5c72c8, type: 3}
   vanPhoto: {fileID: 21300000, guid: d01350aba2d81bd4cb965631752043b9, type: 3}
+  ledgerVanDrawing: {fileID: 2800000, guid: 56b4f9fb074f466a9d63b92770e204e3, type: 3}
   coinPurse: {fileID: 21300000, guid: a084afac6bdfba0479f02605ca497369, type: 3}
   trainTicket: {fileID: 21300000, guid: 918e8d69a5764ff42a551c8ebdd0f7c1, type: 3}
   newspaper: {fileID: 21300000, guid: a1ae0726554d452459d38adf031654b4, type: 3}

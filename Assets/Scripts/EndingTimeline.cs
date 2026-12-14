@@ -19,6 +19,7 @@ internal sealed class EndingTimeline : MonoBehaviour
     [SerializeField] private Sprite openLedger;
     [SerializeField] private Sprite vanScrapForm;
     [SerializeField] private Sprite vanPhoto;
+    [SerializeField] private Texture2D ledgerVanDrawing;
     [SerializeField] private Sprite coinPurse;
     [SerializeField] private Sprite trainTicket;
     [SerializeField] private Sprite newspaper;
@@ -149,6 +150,7 @@ internal sealed class EndingTimeline : MonoBehaviour
         public RectTransform TurningLeaf;
         public CanvasGroup Opened;
         public CanvasGroup Details;
+        public Image Artwork;
         public Image Portrait;
     }
 
@@ -198,7 +200,7 @@ internal sealed class EndingTimeline : MonoBehaviour
             if (beat.Opened != null)
                 yield return UnfoldEvidence(beat);
             if (i == 0)
-                yield return evidenceInteraction.StageFamily(familyPhoto, beat.Evidence);
+                yield return evidenceInteraction.StageFamily(beat.Artwork, beat.Evidence);
             Coroutine illustrationMotion = null;
             for (int j = 0; j < captions.Length; j++)
             {
@@ -260,19 +262,14 @@ internal sealed class EndingTimeline : MonoBehaviour
     {
         switch (beatIndex)
         {
-            case 0 when captionIndex == 0:
+            case 0 when captionIndex == Script[0].Length - 1:
                 return evidenceInteraction.Family(beat.Evidence);
             case 1 when captionIndex == 2:
-                return evidenceInteraction.Debt(debtNote, foldedCalendar, beat.Evidence);
-            case 2 when captionIndex == 0:
-                return evidenceInteraction.Certificate(deathCertificate, beat.Evidence);
-            case 3 when captionIndex == 0:
-                return evidenceInteraction.Ledger(openLedger, beat.Evidence);
-            case 4 when captionIndex == 0:
-                return evidenceInteraction.Newspaper(newspaper, beat.Evidence);
-            case 8 when captionIndex == 0 && beat.Portrait != null && locketBack != null:
-                return evidenceInteraction.Locket(beat.Portrait.sprite, CropClue(locketBack, LocketPortraitCrop),
-                    beat.Portrait, beat.Evidence);
+                return evidenceInteraction.Debt(debtNote, beat.Evidence);
+            case 3 when captionIndex == Script[3].Length - 1:
+                return evidenceInteraction.LedgerJourney(beat.Opened, beat.Artwork, ledgerVanDrawing, beat.Evidence);
+            case 8 when captionIndex == Script[8].Length - 1 && beat.Portrait != null && locketBack != null:
+                return evidenceInteraction.TurnLocketPhoto(beat.Portrait, CropClue(locketBack, LocketPortraitCrop));
             default:
                 return null;
         }
@@ -430,6 +427,7 @@ internal sealed class EndingTimeline : MonoBehaviour
         beat.Opened.alpha = 0f;
         Vector2 spriteSize = opened.rect.size;
         Vector2 size = spriteSize * Mathf.Min(bounds.x / spriteSize.x, bounds.y / spriteSize.y);
+        spread.sizeDelta = size;
         float hinge = (split - 0.5f) * size.x;
         float rightWidth = size.x * (1f - split);
         AddClue(CropClue(opened, new Rect(split, 0f, 1f - split, 1f)), spread,
@@ -512,7 +510,7 @@ internal sealed class EndingTimeline : MonoBehaviour
             }
             else if (!composite)
             {
-                AddClue(picture, artwork, Vector2.zero, pictureSize ?? new Vector2(668f, 411f));
+                beat.Artwork = AddClue(picture, artwork, Vector2.zero, pictureSize ?? new Vector2(668f, 411f));
             }
             beat.Dust = AddRect("Gold dust", node, Vector2.zero, Vector2.zero);
         }
