@@ -64,7 +64,6 @@ public class LevelSceneController : MonoBehaviour
         ApplySelectedLevel();
         ConfigureAlbumButton();
         ConfigureFolderPanel();
-        SetupOwnerListHover();
         CreateDeskNavigation();
         InitializeResultFlow();
         InitializePropDrag();
@@ -92,17 +91,6 @@ public class LevelSceneController : MonoBehaviour
         flow.WrongChoiceHover = wrongChoiceHover;
         flow.WrongChoiceClick = wrongChoiceClick;
         flow.Initialize(folderPageController);
-    }
-
-    private void SetupOwnerListHover()
-    {
-        OwnerListHoverController controller = GetComponent<OwnerListHoverController>();
-        if (controller == null)
-        {
-            controller = gameObject.AddComponent<OwnerListHoverController>();
-        }
-
-        controller.Initialize();
     }
 
     /// <summary>

@@ -18,14 +18,18 @@ public class CutsceneController : MonoBehaviour
 
         [Tooltip("Fade these images out. Leave empty to keep previous images.")]
         public Image[] imagesToFadeOut = Array.Empty<Image>();
+
+        [Tooltip("Reuse the same looping source across adjacent steps for continuous ambience.")]
+        public AudioSource ambience;
+
+        [Tooltip("Play once when this step's images appear.")]
+        public AudioSource soundEffect;
     }
 
     [SerializeField] private TMP_Text dialogueText;
     [SerializeField] private float fadeDuration = 0.6f;
     [SerializeField] private string nextSceneName = LevelProgress.LevelSelectSceneName;
     [SerializeField] private AudioSource backSound;
-    [SerializeField] private AudioSource hospitalAmbience;
-    [SerializeField] private AudioSource childrenAmbience;
     [SerializeField] private CutsceneStep[] steps = Array.Empty<CutsceneStep>();
 
     private readonly Dictionary<Image, float> imageTargetAlphas = new Dictionary<Image, float>();
@@ -34,9 +38,9 @@ public class CutsceneController : MonoBehaviour
     private bool hasFinished;
     private RectTransform backButtonRect;
     private AudioSource activeAmbience;
+    private AudioSource playingStepSound;
     private Coroutine ambienceFade;
-    private float hospitalEnvelope;
-    private float childrenEnvelope;
+    private readonly Dictionary<AudioSource, float> ambienceEnvelopes = new Dictionary<AudioSource, float>();
 
     private void Awake()
     {
@@ -88,6 +92,7 @@ public class CutsceneController : MonoBehaviour
             {
                 backSound?.Play();
                 SetAmbience(null);
+                StopStepSound();
             }
         }
     }
@@ -139,16 +144,26 @@ public class CutsceneController : MonoBehaviour
         isTransitioning = true;
         currentStepIndex = stepIndex;
         CutsceneStep step = steps[stepIndex];
-        SetAmbience(stepIndex < 4 ? hospitalAmbience : stepIndex < 7 ? childrenAmbience : null);
+        StopStepSound();
 
         if (dialogueText != null && dialogueText.color.a > 0.01f)
         {
             yield return FadeDialogue(dialogueText.color.a, 0f);
         }
 
+        if (hasFinished)
+            yield break;
+
         if (dialogueText != null)
         {
             dialogueText.text = step.dialogue ?? string.Empty;
+        }
+
+        SetAmbience(step.ambience);
+        if (step.soundEffect != null && step.soundEffect.clip != null)
+        {
+            playingStepSound = step.soundEffect;
+            playingStepSound.Play();
         }
 
         List<IEnumerator> visualFades = new List<IEnumerator>();
@@ -187,7 +202,10 @@ public class CutsceneController : MonoBehaviour
 
         hasFinished = SceneFade.TryLoadScene(targetScene, 0.8f, 1.2f);
         if (hasFinished)
+        {
             SetAmbience(null);
+            StopStepSound();
+        }
     }
 
     private void SetAmbience(AudioSource next)
@@ -200,6 +218,7 @@ public class CutsceneController : MonoBehaviour
             StopCoroutine(ambienceFade);
         if (next != null && next.clip != null && !next.isPlaying)
         {
+            ambienceEnvelopes[next] = 0f;
             SceneAudioLevels.SetEnvelope(next, 0f);
             next.Play();
         }
@@ -209,32 +228,44 @@ public class CutsceneController : MonoBehaviour
     private IEnumerator FadeAmbience(AudioSource next)
     {
         const float duration = 0.45f;
-        float hospitalStart = hospitalEnvelope;
-        float childrenStart = childrenEnvelope;
-        float hospitalTarget = next != null && next == hospitalAmbience ? 1f : 0f;
-        float childrenTarget = next != null && next == childrenAmbience ? 1f : 0f;
+        var envelopeStarts = new List<KeyValuePair<AudioSource, float>>(ambienceEnvelopes);
         float start = Time.unscaledTime;
         while (Time.unscaledTime - start < duration)
         {
             float t = (Time.unscaledTime - start) / duration;
-            ApplyAmbience(Mathf.SmoothStep(hospitalStart, hospitalTarget, t),
-                Mathf.SmoothStep(childrenStart, childrenTarget, t));
+            foreach (var entry in envelopeStarts)
+            {
+                float gain = Mathf.SmoothStep(entry.Value, entry.Key == next ? 1f : 0f, t);
+                ambienceEnvelopes[entry.Key] = gain;
+                SceneAudioLevels.SetEnvelope(entry.Key, gain);
+            }
             yield return null;
         }
-        ApplyAmbience(hospitalTarget, childrenTarget);
-        if (hospitalTarget == 0f && hospitalAmbience != null)
-            hospitalAmbience.Stop();
-        if (childrenTarget == 0f && childrenAmbience != null)
-            childrenAmbience.Stop();
+        foreach (var entry in envelopeStarts)
+        {
+            if (entry.Key == next)
+            {
+                ambienceEnvelopes[entry.Key] = 1f;
+                SceneAudioLevels.SetEnvelope(entry.Key, 1f);
+            }
+            else
+            {
+                ambienceEnvelopes.Remove(entry.Key);
+                if (entry.Key != null)
+                {
+                    SceneAudioLevels.SetEnvelope(entry.Key, 0f);
+                    entry.Key.Stop();
+                }
+            }
+        }
         ambienceFade = null;
     }
 
-    private void ApplyAmbience(float hospitalGain, float childrenGain)
+    private void StopStepSound()
     {
-        hospitalEnvelope = hospitalGain;
-        childrenEnvelope = childrenGain;
-        SceneAudioLevels.SetEnvelope(hospitalAmbience, hospitalEnvelope);
-        SceneAudioLevels.SetEnvelope(childrenAmbience, childrenEnvelope);
+        if (playingStepSound != null)
+            playingStepSound.Stop();
+        playingStepSound = null;
     }
 
     private void OnDisable()
@@ -245,11 +276,11 @@ public class CutsceneController : MonoBehaviour
             ambienceFade = null;
         }
         activeAmbience = null;
-        if (hospitalAmbience != null)
-            hospitalAmbience.Stop();
-        if (childrenAmbience != null)
-            childrenAmbience.Stop();
-        ApplyAmbience(0f, 0f);
+        foreach (AudioSource source in ambienceEnvelopes.Keys)
+            if (source != null)
+                source.Stop();
+        ambienceEnvelopes.Clear();
+        StopStepSound();
     }
 
     private void AutoAssignReferences()

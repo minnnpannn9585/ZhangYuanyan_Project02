@@ -274,7 +274,7 @@ public class FolderPageController : MonoBehaviour
     {
         middleOptionViews.Clear();
         if (middleCheckmark == null)
-            middleCheckmark = LoadCheckmarkSprite();
+            middleCheckmark = Resources.Load<Sprite>("Owner List Checkmark");
 
         foreach (Transform candidate in copy.GetComponentsInChildren<Transform>(true))
         {
@@ -322,21 +322,6 @@ public class FolderPageController : MonoBehaviour
             bounds.xMax - padding.z * scale.x, bounds.yMax - padding.w * scale.y);
     }
 
-    private static Sprite LoadCheckmarkSprite()
-    {
-        Sprite source = Resources.Load<Sprite>("勾勾");
-        if (source == null)
-            return null;
-
-        Rect bounds = source.rect;
-        Vector4 padding = DataUtility.GetPadding(source);
-        bounds.xMin += padding.x;
-        bounds.yMin += padding.y;
-        bounds.xMax -= padding.z;
-        bounds.yMax -= padding.w;
-        return Sprite.Create(source.texture, bounds, new Vector2(0.5f, 0.5f), source.pixelsPerUnit);
-    }
-
     private GameObject CreateMiddleCheckmark(RectTransform label, Rect row, int number)
     {
         if (middleCheckmark == null)
@@ -346,9 +331,13 @@ public class FolderPageController : MonoBehaviour
         check.gameObject.layer = label.gameObject.layer;
         RectTransform rect = check.rectTransform;
         rect.SetParent(label, false);
-        rect.localPosition = new Vector2(row.xMin + row.width * 0.073f, row.center.y);
-        rect.sizeDelta = Vector2.one * (row.height * 0.52f);
+        // Each row is cropped from the same 101-pixel-high artwork. The
+        // checkbox has the same offset even on the narrower, torn last row.
+        rect.localPosition = new Vector2(row.xMin + row.height * (59.5f / 101f),
+            row.center.y + row.height * (2f / 101f));
+        rect.sizeDelta = Vector2.one * (row.height * 0.39f);
         check.sprite = middleCheckmark;
+        check.color = new Color32(207, 70, 60, 255);
         check.preserveAspect = true;
         check.raycastTarget = false;
         check.gameObject.SetActive(false);
@@ -409,12 +398,6 @@ public class FolderPageController : MonoBehaviour
         }
 
         middleOptionViews.Clear();
-    }
-
-    private void OnDestroy()
-    {
-        if (middleCheckmark != null)
-            Destroy(middleCheckmark);
     }
 
     private void DismissMiddleDetail()
