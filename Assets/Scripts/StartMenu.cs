@@ -265,7 +265,12 @@ public static class SceneResumeBootstrap
 
     private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        if (mode == LoadSceneMode.Single)
-            StartMenu.SaveCheckpoint(scene.name);
+        if (mode != LoadSceneMode.Single)
+            return;
+
+        string checkpoint = scene.name == AlbumSceneController.SceneName && AlbumSceneController.OpenedFromLevelSelect
+            ? LevelProgress.LevelSelectSceneName
+            : scene.name;
+        StartMenu.SaveCheckpoint(checkpoint);
     }
 }

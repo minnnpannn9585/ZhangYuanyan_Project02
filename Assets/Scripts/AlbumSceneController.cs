@@ -14,6 +14,9 @@ using UnityEngine.UI;
 /// </summary>
 public class AlbumSceneController : MonoBehaviour
 {
+    internal const string SceneName = "AlbumScene";
+    internal static bool OpenedFromLevelSelect { get; private set; }
+
     private const int Columns = 6;
     private const float HorizontalSpacing = 15f;
     private const float VerticalSpacing = 20f;
@@ -60,7 +63,7 @@ public class AlbumSceneController : MonoBehaviour
     private AlbumBoardController albumBoard;
     private Coroutine detailOpening;
 
-    private bool isReturningToGame;
+    private bool isLeavingAlbum;
     private CanvasGroup[] backVisuals;
     private bool backHintActive;
     private float backHintStartedAt;
@@ -91,6 +94,18 @@ public class AlbumSceneController : MonoBehaviour
         isOpeningDetail || isClosingDetail || (detailRoot != null && detailRoot.activeSelf);
 
     private bool AlbumInputBlocked => IsViewingPhoto || (albumBoard != null && albumBoard.BlocksAlbumInput);
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetEntryPoint() => OpenedFromLevelSelect = false;
+
+    internal static bool TryOpenFromLevelSelect()
+    {
+        if (!SceneFade.TryLoadScene(SceneName, 0.2f, 0.2f))
+            return false;
+
+        OpenedFromLevelSelect = true;
+        return true;
+    }
 
     private void Start()
     {
@@ -335,7 +350,7 @@ public class AlbumSceneController : MonoBehaviour
         button.targetGraphic = image;
         button.transition = Selectable.Transition.None;
         button.onClick.RemoveAllListeners();
-        button.onClick.AddListener(ReturnToGameScene);
+        button.onClick.AddListener(ReturnFromAlbum);
 
         var visuals = new List<CanvasGroup>();
         foreach (string name in new[] { "back", "BACK" })
@@ -353,14 +368,15 @@ public class AlbumSceneController : MonoBehaviour
         backVisuals = visuals.ToArray();
     }
 
-    private void ReturnToGameScene()
+    private void ReturnFromAlbum()
     {
-        if (isReturningToGame || AlbumInputBlocked)
+        if (isLeavingAlbum || AlbumInputBlocked)
         {
             return;
         }
 
-        string sceneName = FinalInvestigation.Active
+        bool openedFromLevelSelect = OpenedFromLevelSelect;
+        string sceneName = openedFromLevelSelect || FinalInvestigation.Active
             ? LevelProgress.LevelSelectSceneName
             : LevelProgress.GetLevelSceneName(LevelProgress.SelectedLevel);
         if (string.IsNullOrEmpty(sceneName))
@@ -368,9 +384,10 @@ public class AlbumSceneController : MonoBehaviour
             sceneName = LevelProgress.Level1SceneName;
         }
 
-        isReturningToGame = true;
+        OpenedFromLevelSelect = false;
+        isLeavingAlbum = true;
         albumBoard?.PlayAlbumClose();
-        if (albumBoard != null && !albumBoard.BlocksAlbumInput)
+        if (!openedFromLevelSelect && albumBoard != null && !albumBoard.BlocksAlbumInput)
         {
             TutorialDialogueIntro.OnBoardTutorialFinished();
         }
@@ -1077,7 +1094,7 @@ public class AlbumSceneController : MonoBehaviour
 
     private void UpdateBackHint()
     {
-        bool show = !isReturningToGame && !AlbumInputBlocked && albumBoard != null &&
+        bool show = !OpenedFromLevelSelect && !isLeavingAlbum && !AlbumInputBlocked && albumBoard != null &&
                     TutorialDialogueIntro.WaitingForBoardReturn;
         if (!show && !backHintActive)
         {
@@ -1954,7 +1971,7 @@ public static class AlbumSceneBootstrap
 
     private static void OnSceneLoaded(Scene scene, LoadSceneMode loadSceneMode)
     {
-        if (scene.name != "AlbumScene")
+        if (scene.name != AlbumSceneController.SceneName)
         {
             return;
         }

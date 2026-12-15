@@ -13,6 +13,7 @@ public class GameManager : MonoBehaviour
     [SerializeField] private TransitionImage transitionImage;
     [SerializeField] private Graphic backIcon;
     [SerializeField] private Graphic backLabel;
+    [SerializeField] private Graphic albumIcon;
     [SerializeField] private AudioSource backSound;
 
     [Header("Scenes")]
@@ -41,11 +42,12 @@ public class GameManager : MonoBehaviour
     private void Start()
     {
         RefreshLevelSelect();
-        BindBack(backIcon);
-        BindBack(backLabel);
+        BindNavigation(backIcon, ReturnToMenu);
+        BindNavigation(backLabel, ReturnToMenu);
+        BindNavigation(albumIcon, OpenAlbum);
     }
 
-    private void BindBack(Graphic graphic)
+    private static void BindNavigation(Graphic graphic, UnityEngine.Events.UnityAction action)
     {
         if (graphic == null)
             return;
@@ -55,7 +57,13 @@ public class GameManager : MonoBehaviour
             button = graphic.gameObject.AddComponent<Button>();
         button.targetGraphic = graphic;
         button.navigation = new Navigation { mode = Navigation.Mode.None };
-        button.onClick.AddListener(ReturnToMenu);
+        button.onClick.AddListener(action);
+    }
+
+    private void OpenAlbum()
+    {
+        if (!isLeavingLevelSelect && AlbumSceneController.TryOpenFromLevelSelect())
+            isLeavingLevelSelect = true;
     }
 
     private void ReturnToMenu()

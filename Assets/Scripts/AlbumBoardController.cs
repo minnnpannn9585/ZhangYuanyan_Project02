@@ -47,6 +47,9 @@ public sealed partial class AlbumBoardController : MonoBehaviour
     }
 
     [SerializeField] private Image boardIcon;
+    private RectTransform boardIconArtwork;
+    private bool boardIconHovered;
+    private bool boardIconPressed;
     [SerializeField] private RectTransform boardOverlay;
     [SerializeField] private RectTransform evidenceArea;
     [SerializeField] private Image backdrop;
@@ -91,7 +94,8 @@ public sealed partial class AlbumBoardController : MonoBehaviour
     private Text notice;
 
     private bool IsOpen => boardOverlay.gameObject.activeSelf;
-    private bool ShouldPlayGuide => !FinalInvestigation.Active && TutorialDialogueIntro.WaitingForBoardReturn && !guideCompleted;
+    private bool ShouldPlayGuide => !AlbumSceneController.OpenedFromLevelSelect && !FinalInvestigation.Active &&
+        TutorialDialogueIntro.WaitingForBoardReturn && !guideCompleted;
     public bool BlocksAlbumInput => ShouldPlayGuide || IsOpen;
     internal Font ToolFont => connectLabel.font;
     private float CardScale => Mathf.Clamp((evidenceArea.rect.height / boardRows - 10f) / CardSize.y, 0.16f, 1.27f);
@@ -122,20 +126,7 @@ public sealed partial class AlbumBoardController : MonoBehaviour
         guide.SetActive(false);
         tip.Hide();
         ConfigureAlbumNavigation();
-
-        Button button = boardIcon.GetComponent<Button>();
-        if (button == null)
-        {
-            button = boardIcon.gameObject.AddComponent<Button>();
-        }
-
-        button.targetGraphic = boardIcon;
-        button.navigation = new Navigation { mode = Navigation.Mode.None };
-        ColorBlock iconColors = button.colors;
-        iconColors.highlightedColor = new Color(1f, 0.89f, 0.72f);
-        iconColors.pressedColor = new Color(0.76f, 0.69f, 0.60f);
-        button.colors = iconColors;
-        button.onClick.AddListener(OpenBoard);
+        ConfigureBoardIcon();
         connectArtwork = ConfigureBoardTool(connectButton.image, connectLabel, false);
         connectButton.transition = Selectable.Transition.None;
         connectButton.onClick.AddListener(ToggleConnectMode);
@@ -160,6 +151,54 @@ public sealed partial class AlbumBoardController : MonoBehaviour
         threadLayer = CreateThreadLayer("Red Threads");
         numberLayer = CreateThreadLayer("Investigation Numbers");
         CreateConfirmButton();
+    }
+
+    private void ConfigureBoardIcon()
+    {
+        // Keep the pointer hit area fixed while the artwork moves.
+        var artworkObject = new GameObject("Artwork", typeof(RectTransform), typeof(Image));
+        artworkObject.layer = boardIcon.gameObject.layer;
+        Image artwork = artworkObject.GetComponent<Image>();
+        artwork.sprite = boardIcon.sprite;
+        artwork.color = boardIcon.color;
+        artwork.preserveAspect = boardIcon.preserveAspect;
+        artwork.raycastTarget = false;
+        boardIconArtwork = artwork.rectTransform;
+        boardIconArtwork.SetParent(boardIcon.rectTransform, false);
+        boardIconArtwork.anchorMin = Vector2.zero;
+        boardIconArtwork.anchorMax = Vector2.one;
+        boardIconArtwork.offsetMin = boardIconArtwork.offsetMax = Vector2.zero;
+        boardIcon.color = Color.clear;
+
+        Button button = boardIcon.GetComponent<Button>();
+        if (button == null)
+            button = boardIcon.gameObject.AddComponent<Button>();
+
+        button.targetGraphic = boardIcon;
+        button.navigation = new Navigation { mode = Navigation.Mode.None };
+        button.transition = Selectable.Transition.None;
+        button.onClick.AddListener(OpenBoard);
+
+        var pointer = boardIcon.gameObject.AddComponent<EventTrigger>();
+        BindPointer(EventTriggerType.PointerEnter, _ => boardIconHovered = true);
+        BindPointer(EventTriggerType.PointerExit, _ => boardIconHovered = false);
+        BindPointer(EventTriggerType.PointerDown, data =>
+        {
+            if (data.button == PointerEventData.InputButton.Left)
+                boardIconPressed = true;
+        });
+        BindPointer(EventTriggerType.PointerUp, data =>
+        {
+            if (data.button == PointerEventData.InputButton.Left)
+                boardIconPressed = false;
+        });
+
+        void BindPointer(EventTriggerType type, Action<PointerEventData> action)
+        {
+            var entry = new EventTrigger.Entry { eventID = type };
+            entry.callback.AddListener(data => action((PointerEventData)data));
+            pointer.triggers.Add(entry);
+        }
     }
 
     private void ConfigureAlbumNavigation()
@@ -329,6 +368,10 @@ public sealed partial class AlbumBoardController : MonoBehaviour
 
     private void Update()
     {
+        float iconDepth = boardIconHovered ? (boardIconPressed ? 4f : 2f) : 0f;
+        boardIconArtwork.anchoredPosition = Vector2.MoveTowards(
+            boardIconArtwork.anchoredPosition, Vector2.down * iconDepth, Time.unscaledDeltaTime * 48f);
+
         if (!IsOpen)
         {
             return;
