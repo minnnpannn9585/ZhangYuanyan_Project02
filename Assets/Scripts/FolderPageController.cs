@@ -331,11 +331,12 @@ public class FolderPageController : MonoBehaviour
         check.gameObject.layer = label.gameObject.layer;
         RectTransform rect = check.rectTransform;
         rect.SetParent(label, false);
-        // Each row is cropped from the same 101-pixel-high artwork. The
-        // checkbox has the same offset even on the narrower, torn last row.
-        rect.localPosition = new Vector2(row.xMin + row.height * (59.5f / 101f),
-            row.center.y + row.height * (2f / 101f));
-        rect.sizeDelta = Vector2.one * (row.height * 0.39f);
+        // The checkbox starts at the same offset on every 94 px row,
+        // including the narrower, torn last row.
+        float artworkScale = row.height / 94f;
+        rect.localPosition = new Vector2(row.xMin + 47f * artworkScale,
+            row.center.y - 0.5f * artworkScale);
+        rect.sizeDelta = Vector2.one * (32f * artworkScale);
         check.sprite = middleCheckmark;
         check.color = new Color32(207, 70, 60, 255);
         check.preserveAspect = true;
