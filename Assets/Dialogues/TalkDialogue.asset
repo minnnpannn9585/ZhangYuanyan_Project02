@@ -22,38 +22,49 @@ MonoBehaviour:
 
       The car door clicks
       shut.'
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
   - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
     character: {fileID: 21300000, guid: 326d1d5975d3dfc4fa99aa536cb2c9c0, type: 3}
     speakerName: "          \uFF1F"
-    dialogueText: "You\u2019re Tian Xiaocan, right? I just got back from a call.
+    dialogueText: "You\u2019re Xiaocan Tian, right? I just got back from a call.
       Didn\u2019t expect to run into you here."
+    fadeOutCharacterOnAdvance: 0
     fadeInCharacterOnShow: 1
   - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
     character: {fileID: 21300000, guid: 069e5c8ff0ae2be4fba241c5c638aa24, type: 3}
     speakerName: Officer Wang
     dialogueText: "Welcome aboard. I\u2019m Officer Wang, your field training officer.
       My name\u2019s Wang Hai. You can call me Master Wang."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
   - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
     character: {fileID: 21300000, guid: 628678150f114f047af381da558183f4, type: 3}
     speakerName: '        Me'
-    dialogueText: "Hello, Officer Wang. I\u2019m Tian Xiaocan, a recent graduate
+    dialogueText: "Hello, Officer Wang. I\u2019m Xiaocan Tian, a recent graduate
       from the Municipal Police Academy. I\u2019d appreciate your guidance \ngoing
       forward."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
   - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
     character: {fileID: 21300000, guid: 628678150f114f047af381da558183f4, type: 3}
     speakerName: Officer Wang
     dialogueText: Haha, hello. I know about you. The academy sent over your file
       already. Impressive work, kid.
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
   - background: {fileID: 21300000, guid: 2cab697e1c702e64aaa5160efb0cbddb, type: 3}
     character: {fileID: 21300000, guid: 628678150f114f047af381da558183f4, type: 3}
     speakerName: Officer Wang
     dialogueText: Let me show you around and walk you through the work.
     fadeOutCharacterOnAdvance: 1
+    fadeInCharacterOnShow: 0
   - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
     character: {fileID: 21300000, guid: 069e5c8ff0ae2be4fba241c5c638aa24, type: 3}
     speakerName: Officer Wang
     dialogueText: This is the office. We usually gather here to discuss cases. We
       also handle smaller matters here on a day-to-day basis...
+    fadeOutCharacterOnAdvance: 0
     fadeInCharacterOnShow: 1
   - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
     character: {fileID: 21300000, guid: 628678150f114f047af381da558183f4, type: 3}
@@ -61,46 +72,65 @@ MonoBehaviour:
     dialogueText: "This county stays pretty quiet most days. Work is usually laid-back.
       We get the occasional lost-and-found calls. That\u2019ll likely be \nyour starting
       work."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
   - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
     character: {fileID: 21300000, guid: 4434f804f5f75014a8d18496a2ec9e82, type: 3}
     speakerName: Officer Wang
     dialogueText: "We won\u2019t pile tough assignments on you as the new recruit.
       Just start small, take it step by step."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
   - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
     character: {fileID: 21300000, guid: 069e5c8ff0ae2be4fba241c5c638aa24, type: 3}
     speakerName: '        Me'
     dialogueText: Thanks, sir. Is there anything I can get started on today?
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
   - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
     character: {fileID: 21300000, guid: 4434f804f5f75014a8d18496a2ec9e82, type: 3}
     speakerName: Officer Wang
     dialogueText: "You\u2019re eager! That\u2019s the spirit for a young officer.
       Speaking of work, a few locals reported missing bags recently. You can help
       \nthem claim their belongings."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
   - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
     character: {fileID: 21300000, guid: 628678150f114f047af381da558183f4, type: 3}
     speakerName: '        Me'
     dialogueText: "Oh\u2026 Alright. Thanks\u2026 Master Wang."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
   - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
     character: {fileID: 21300000, guid: 4434f804f5f75014a8d18496a2ec9e82, type: 3}
     speakerName: Officer Wang
     dialogueText: "Alright, go ahead and get to it. I\u2019ve got other things to
       take care of, so I\u2019ll leave you to it. Look around, get settled, and do
       good \nwork."
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
   - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
     character: {fileID: 21300000, guid: 4434f804f5f75014a8d18496a2ec9e82, type: 3}
     speakerName: '        Me'
     dialogueText: Ah, over here...
     fadeOutCharacterOnAdvance: 1
+    fadeInCharacterOnShow: 0
   - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
     character: {fileID: 0}
     speakerName: '        Me'
     dialogueText: "Everything looks so worn\u2026 Nothing seems updated. It feels
       like stepping back more than a decade ago\u2026"
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
   - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
     character: {fileID: 0}
     speakerName: '        Me'
     dialogueText: "\uFF08Stares at the bags piled on the bench by the entrance\uFF09"
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
   - background: {fileID: 21300000, guid: 5978dcc7452cc1747882f6b0c335868f, type: 3}
     character: {fileID: 0}
     speakerName: '        Me'
     dialogueText: Better get to work!
+    fadeOutCharacterOnAdvance: 0
+    fadeInCharacterOnShow: 0
