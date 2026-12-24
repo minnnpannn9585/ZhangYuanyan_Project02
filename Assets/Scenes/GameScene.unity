@@ -7772,7 +7772,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -4.67414, y: -6.47188}
-  m_SizeDelta: {x: 175.81945, y: 33.79760}
+  m_SizeDelta: {x: 175.81944, y: 33.7976}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &937189371
 MonoBehaviour:
@@ -9252,7 +9252,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -4.67414, y: 38.47174}
-  m_SizeDelta: {x: 175.81945, y: 33.79760}
+  m_SizeDelta: {x: 175.81944, y: 33.7976}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1392730427
 MonoBehaviour:
@@ -9477,7 +9477,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -4.67414, y: -53.21325}
-  m_SizeDelta: {x: 175.81945, y: 33.79760}
+  m_SizeDelta: {x: 175.81944, y: 33.7976}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1438077098
 MonoBehaviour:
@@ -10002,7 +10002,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -7.55053, y: -99.59507}
-  m_SizeDelta: {x: 170.06667, y: 33.79760}
+  m_SizeDelta: {x: 170.06667, y: 33.7976}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1600098008
 MonoBehaviour:
@@ -10849,7 +10849,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b4a6fa399185acd419fca6781df04b94, type: 3}
+  m_Sprite: {fileID: 21300000, guid: cffba00f2c3a21b4da148586d2890f83, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -11427,7 +11427,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -4.67414, y: 83.41536}
-  m_SizeDelta: {x: 175.81945, y: 33.79760}
+  m_SizeDelta: {x: 175.81944, y: 33.7976}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1888058547
 MonoBehaviour:
@@ -11788,7 +11788,7 @@ MonoBehaviour:
   noteArtwork: {fileID: 21300000, guid: e6720b7eb8781b44eb3bb8cdea28fd5f, type: 3}
   foldedPaper: {fileID: 21300000, guid: 7b4c30e00132dc24ab8050d4964548a8, type: 3}
   calendarFace: {fileID: 21300000, guid: 608ac9c93481d964c84338178233ddbc, type: 3}
-  revealedPaper: {fileID: 21300000, guid: b4a6fa399185acd419fca6781df04b94, type: 3}
+  revealedPaper: {fileID: 21300000, guid: cffba00f2c3a21b4da148586d2890f83, type: 3}
   localizedPaperShader: {fileID: 4800000, guid: 4aaa553afdbe4309826aa028a76cbc41, type: 3}
   paperFont: {fileID: 12800000, guid: 2063d863a2444a17924df3550a649f30, type: 3}
 --- !u!1 &1900100100

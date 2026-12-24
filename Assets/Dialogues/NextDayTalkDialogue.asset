@@ -101,7 +101,7 @@ MonoBehaviour:
   - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
     character: {fileID: 21300000, guid: 32898591c5e61db41b77b870da89cdfc, type: 3}
     speakerName: '        Me'
-    dialogueText: "Xiaocao xu\uFF1F"
+    dialogueText: "Xiaocao\uFF1F"
     fadeOutCharacterOnAdvance: 0
     fadeInCharacterOnShow: 0
   - background: {fileID: 21300000, guid: fc747a98dc9e2ff4f9ab896a0bc8980c, type: 3}
